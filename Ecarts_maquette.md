@@ -1,97 +1,98 @@
 # Écarts Maquette et Compléments Fonctionnels — PREUVILEO-MANAGE
 
-Ce document recense tous les écrans, fenêtres modales, dialogues d'alerte et parcours utilisateurs qui ne sont **pas représentés** ou qui ne sont que **partiellement esquissés** dans les maquettes Figma / PDF, mais qui sont **strictement exigés** par le Cahier des Charges (CDC), les Règles de Gestion (RG-01 à RG-51) et le Backlog (66 user stories).
+Ce document recense tous les formulaires, fenêtres modales, dialogues d'alerte et parcours utilisateurs qui ne sont **pas représentés** ou qui ne sont que **partiellement esquissés** dans les maquettes Figma / PNG, mais qui sont **strictement exigés** par le Cahier des Charges (CDC), les Règles de Gestion (RG-01 à RG-51) et le Backlog (66 user stories).
 
-Il sera complété et tenu à jour tout au long du développement.
+> [!NOTE]
+> **Charte visuelle des modales à concevoir** :
+> Chaque modale conçue réutilise rigoureusement les tokens et composants de la maquette :
+> - Conteneur blanc `--bg-surface: #FFFFFF` avec coins arrondis `--radius-xl: 16px` et ombre portée `--shadow-modal`.
+> - En-tête avec titre en police serif `--font-serif` (Playfair Display SemiBold) et croix de fermeture sobre.
+> - Champs de formulaire sur fond `--bg-input: #F2F5FA`, bordure `--border-subtle: #DDE3F0`, focus avec anneau bleu `rgba(21, 101, 192, 0.15)`.
+> - Bouton d'action principal CTA orange `--accent-primary: #E8631A`, texte blanc gras 16 px minimum.
+> - Badges d'état pilules conformes (`#EAF3ED` vert, `#F5EEDF` ambre, `#FAECE8` rouge).
 
 ---
 
-## 1. Liste des écrans et composants ajoutés ou complétés
+## 1. Liste Exhaustive des Modales et Formulaires à Concevoir
 
-### 1.1 Sécurité & Authentification (Lot 1 — E1, E2)
+### 1.1 Référentiels & Baux (Lot 1 & Lot 2 — E1, E3, E4)
 
-| Écran / Composant ajouté | Story concernée | Règle CDC | Raison de l'ajout |
+| Composant à concevoir | Story | Règle CDC | Description & Fonctionnalité |
 |---|---|---|---|
-| **Écran de récupération de mot de passe (`PasswordRecoveryModal`)** | US-015, US-003 | RG-51, BF-52 | La maquette de connexion ne montre qu'un lien texte "Mot de passe oublié ?". *Choix de conception à confirmer avec la cliente* : proposition simulée par question/réponse secrète en l'absence de serveur mail/SMS dans la version initiale. |
-| **Bannière et écran de compte bloqué (`AccountLockedAlert`)** | US-011, US-002 | RG-50, BF-53 | La maquette ne prévoit aucun retour visuel en cas de dépassement des tentatives infructueuses (paramètre réglable, ex. : 5 tentatives). Un écran d'information avec consigne de contacter l'administrateur est nécessaire. |
-| **Écran de verrouillage de session pour inactivité (`SessionLockScreen`)** | US-011, US-004 | RG-49, BF-54 | Absent de la maquette. Après un délai d'inactivité paramétrable, l'écran doit se verrouiller avec saisie du mot de passe pour reprendre le travail sans perdre la page en cours. |
-| **Modale d'affectation des propriétés par utilisateur (`PropertyAssignmentModal`)** | US-014 | RG-46, ENF-07 | Le diagramme de classes et la story US-014 stipulent qu'un gestionnaire peut être restreint à certaines propriétés. La maquette montre une modale utilisateur simple sans ce sélecteur de périmètre. |
+| **`OwnerModalForm`** | US-001 | RG-01, BF-01 | Formulaire de création / modification d'un propriétaire : Nom, Prénoms, Téléphone principal, Téléphone secondaire, Adresse, Coordonnées de paiement (Mobile Money ou Virement bancaire). Code auto-généré `PROP-XXXX`. |
+| **`OwnerArchiveDialog`** | US-001 | RG-01, BF-01 | Boîte de dialogue de confirmation d'archivage d'un propriétaire. Le propriétaire archivé disparaît des listes de gestion active mais son historique et ses baux restent consultables. |
+| **`MandatFormModal`** | US-002 | RG-03, BF-02 | Formulaire d'enregistrement du mandat de gestion : sélection de la propriété, date d'effet, durée, taux de commission (10% par défaut modifiable). Non applicable aux propriétés RAMIA GROUP. |
+| **`PropertyModalForm`** | US-003 | RG-05, BF-04 | Création / modification d'une propriété : Nom du bien, Adresse précise, Localité (Samo, Bassam, Port-Bouët, Abobo, Marcory), Propriétaire rattaché (avec choix direct de RAMIA GROUP), Description. Code auto-généré `BIEN-XXXX`. |
+| **`UnitModalForm`** | US-004 | RG-06, BF-05 | Création / modification d'un logement au sein d'une propriété : Désignation (ex: PAL-01), Type (studio, 2 pièces, 3 pièces...), Loyer mensuel fixe en FCFA entier, Compteur d'eau, Compteur d'électricité, Statut initial (Vacant ou En travaux). Code `LOG-XXXX`. |
+| **`RentRevisionModal`** | US-008 | RG-07, BF-06 | Dialogue de révision du loyer d'un bail : saisie du nouveau montant mensuel et de la date d'effet. Avertissement explicite que les échéances passées restent intactes (aucun impact rétroactif). |
+| **`TenantModalForm`** | US-005 | RG-09, BF-08 | Création / modification d'un locataire : Nom, Prénoms, Téléphone(s), Pièce d'identité officielle (type CNI/Passeport/Attestation et numéro), Profession. *Conformité Loi 2013-450* : recueil limité aux données strictement nécessaires (aucun contact d'urgence superflu). Code `LOC-XXXX`. |
+| **`LeaseCreateModal`** | US-006, US-030 | RG-10, RG-12, BF-09 | Création d'un bail pour un logement vacant : Locataire, Date d'entrée, Loyer convenu, Caution (2 mois par défaut), Avance sur loyer (2 mois par défaut), Frais d'entrée (1 mois de loyer). Bascule automatique du logement à « Occupé ». |
+| **`LeaseRenewModal`** | US-006 | RG-11, BF-09 | Renouvellement de bail avec mise à jour éventuelle des conditions tout en conservant l'historique complet. |
+| **`LeaseCloseModal`** | US-006, US-014 | RG-11, RG-13, BF-11 | Clôture de bail à la sortie du locataire : enregistrement de la date de départ, liaison avec l'état des lieux de sortie et déclenchement de la restitution de caution. |
+| **`InspectionModal`** | US-007, US-015, US-016 | RG-13, RG-38, BF-11 | Saisie de l'état des lieux (entrée ou sortie) : Date, Observations par pièce, Photos justificatives, Responsable. Permet la comparaison côte-à-côte entrée/sortie pour justifier les retenues sur caution. |
 
 ---
 
-### 1.2 Référentiels & Contrats (Lot 1 — E1)
+### 1.2 Sécurité & Administration (Lot 1 — E2)
 
-| Écran / Composant ajouté | Story concernée | Règle CDC | Raison de l'ajout |
+| Composant à concevoir | Story | Règle CDC | Description & Fonctionnalité |
 |---|---|---|---|
-| **Modale d'état des lieux d'entrée et de sortie (`InspectionModal`)** | US-007, US-015, US-016 | RG-13, RG-38, BF-11 | La maquette du dossier locataire mentionne les états des lieux mais n'offre aucun écran pour saisir les constatations, joindre des photos et comparer l'entrée avec la sortie. |
-| **Modale de révision de loyer d'un logement (`RentRevisionModal`)** | US-008, US-010 | RG-07, BF-06 | La modification de loyer doit s'appliquer uniquement aux échéances futures sans altérer les échéances passées ni les quittances émises. Un dialogue dédié avec confirmation d'impact est indispensable. |
-| **Formulaire de création / renouvellement de mandat (`MandatFormModal`)** | US-002, US-007 | RG-03, RG-04, BF-02 | Permet de fixer la date de début, la durée, le taux de commission (10% par défaut) et d'exclure automatiquement les propriétés propres de RAMIA GROUP. *Conformité Loi 2013-450* : pas de clauses superflues, recueil strict des données du mandat. |
+| **`UserModalForm`** | US-012 | RG-46, BF-47 | Création / modification d'un utilisateur : Nom, Prénom, Identifiant unique, Mot de passe initial, Rôle (Gestionnaire, Agent). Le compte directrice (Administrateur) est protégé (non modifiable/non supprimable). |
+| **`PropertyAssignmentModal`** | US-014 | RG-46, ENF-07 | Affectation d'un périmètre de propriétés spécifiques à un gestionnaire ou agent. L'utilisateur restreint ne visualise et ne gère que les biens autorisés. |
+| **`PasswordRecoveryModal`** | US-015 | RG-51, BF-52 | *Proposition simulée (choix de conception à confirmer)* : Récupération du mot de passe par question secrète paramétrée lors de la première connexion. |
+| **`AccountLockedAlert`** | US-011 | RG-50, BF-53 | Alerte et écran de blocage après dépassement du nombre paramétrable d'échecs consécutifs (5 par défaut). Consigne de déblocage par la directrice. |
+| **`SessionLockScreen`** | US-004 | RG-49, BF-54 | Écran de verrouillage de session après inactivité paramétrable. Saisie du mot de passe requise pour reprendre la session sans perdre le travail en cours. |
 
 ---
 
-### 1.3 Loyers, Paiements & Quittances (Lot 2 — E3, E4)
+### 1.3 Paiements, Quittances & Cautions (Lot 2 — E3, E4)
 
-| Écran / Composant ajouté | Story concernée | Règle CDC | Raison de l'ajout |
+| Composant à concevoir | Story | Règle CDC | Description & Fonctionnalité |
 |---|---|---|---|
-| **Alerte interactive de doublon de paiement (`DuplicatePaymentAlertModal`)** | US-021, US-019 | RG-19, BF-14 | Le diagramme de séquence montre l'alternative [Doublon probable] : même locataire, même montant, même jour. L'utilisateur peut annuler ou forcer avec le flag `confirmerDoublon`. |
-| **Modale d'annulation de paiement avec motif obligatoire (`PaymentCancelModal`)** | US-023, US-020 | RG-20, BF-15, US-065 | Aucune suppression physique n'est permise. Le paiement doit être marqué "annulé", le motif enregistré dans le journal d'audit, et les échéances réouvertes. Absent de la maquette. |
-| **Modale d'annulation de quittance avec filigrane (`ReceiptCancelModal`)** | US-029, US-024 | RG-24, BF-22 | La quittance garde son numéro séquentiel mais reçoit le filigrane et badge rouge « ANNULÉE ». Un dialogue de confirmation avec saisie de motif est requis. |
-| **Générateur et visualiseur de duplicata (`ReceiptDuplicateView`)** | US-028, US-023 | RG-23, BF-21 | La maquette montre la quittance originale. Le duplicata doit afficher lisiblement la mention « DUPLICATA » en filigrane sans modifier le numéro original. |
-| **Modale de restitution de caution (`DepositRefundModal`)** | US-033, US-027 | RG-13, RG-39, RG-40, BF-37 | Permet de calculer le montant net à restituer : `Caution versée − Travaux de remise en état`, de solder la caution et de produire le reçu de restitution. |
-| **Dialogue de validation et clôture du mois (`MonthCloseModal`)** | US-040, US-064 | RG-16, BF-16 | Bilan récapitulatif du mois. Les chiffres sont figés, mais une correction ultérieure exceptionnelle reste possible et tracée obligatoirement au journal des opérations (la clôture n'est pas irréversible). |
+| **`PaymentModalForm`** | US-019 | RG-17, BF-13 | Saisie d'un paiement en 5 champs maximum : Locataire (recherche rapide), Montant (entier FCFA), Date, Mode (Espèces ou Mobile Money), Référence Mobile Money. Prévisualisation en direct de l'affectation FIFO sur les échéances et du solde restant. |
+| **`DuplicatePaymentAlertModal`** | US-021 | RG-19, BF-14 | Dialogue d'alerte immédiat lorsqu'un paiement identique (même locataire, même montant, même jour) est détecté. Boutons : « Annuler la saisie » ou « Confirmer le paiement » (flag `confirmerDoublon = true`). |
+| **`PaymentCancelModal`** | US-023 | RG-20, BF-15, US-065 | Annulation d'un paiement avec saisie obligatoire du motif. Aucune suppression physique : le paiement est marqué `annule = true`, le numéro de quittance est marqué « ANNULÉE », les échéances retrouvent leur état antérieur et l'action est consignée au journal. |
+| **`ReceiptCancelModal`** | US-029 | RG-24, BF-22 | Annulation d'une quittance liée avec saisie de motif et affichage du filigrane rouge « ANNULÉE » tout en conservant son numéro séquentiel sans trou. |
+| **`DepositRefundModal`** | US-033 | RG-13, RG-40, BF-37 | Calcul et enregistrement de la restitution de caution à la sortie : `Montant restitué = Caution initiale − Coût des travaux de remise en état`. Génération du reçu officiel de restitution. |
 
 ---
 
-### 1.4 Frais d'entrée, Versements & Travaux (Lot 3 — E5, E6)
+### 1.4 Frais, Versements & Travaux (Lot 3 — E5, E6)
 
-| Écran / Composant ajouté | Story concernée | Règle CDC | Raison de l'ajout |
+| Composant à concevoir | Story | Règle CDC | Description & Fonctionnalité |
 |---|---|---|---|
-| **Modale de répartition des frais d'entrée (`EntryFeeSplitModal`)** | US-036, US-030 | RG-12, RG-26, BF-24 | Les frais d'entrée (1 mois de loyer) sont répartis librement à chaque dossier entre 2 ou 3 parties (démarcheur, propriétaire, agence). La somme des parts doit obligatoirement égaler le montant exact du mois de loyer. |
-| **Dialogue de validation d'un versement propriétaire (`DisbursementValidationModal`)** | US-039, US-032 | RG-28, BF-26 | Réservé à l'administrateur (directrice). Récapitule le calcul exact (`Loyers − Frais agence − Travaux`), saisit le mode et la référence. |
-| **Composant de téléversement de justificatifs de travaux (`WorkOrderAttachmentModal`)** | US-043, US-035 | RG-37, BF-33 | Permet de rattacher devis, factures d'artisans et photos avant/après aux travaux pour justification auprès du propriétaire. |
+| **`EntryFeeSplitModal`** | US-036 | RG-12, RG-26, BF-24 | Formulaire de ventilation des frais d'entrée (1 mois de loyer). La répartition se saisit librement entre 2 parties (démarcheur, propriétaire) ou 3 parties (démarcheur, propriétaire, agence). Règle stricte : la somme des parts doit égaler le montant exact du mois de loyer. |
+| **`DisbursementValidationModal`** | US-039 | RG-28, BF-26 | Validation du versement au propriétaire réservée à la directrice : récapitulatif `Loyers encaissés − Frais agence (10%) − Travaux = Net à verser`, mode de paiement et référence. Statut passe de « À verser » à « Versé ». |
+| **`MonthCloseModal`** | US-040 | RG-16, BF-16 | Dialogue de validation et clôture d'un mois de gestion. Fige les chiffres financiers du mois concerné. Une correction ultérieure reste possible mais obligatoirement tracée au journal d'audit (non irréversible). |
+| **`WorkOrderModalForm`** | US-042 | RG-37, BF-33 | Enregistrement d'un ordre de travail : Propriété / Logement, Description, Montant (entier FCFA), Date, Accord du propriétaire, Statut (En cours, Terminé), Type d'imputation (Travaux courants déduits du versement propriétaire OU remise en état déduite de la caution). |
+| **`WorkOrderAttachmentModal`** | US-043 | RG-37, BF-33 | Gestionnaire de pièces jointes pour les travaux : devis, factures d'artisans et photos avant/après. |
 
 ---
 
-### 1.5 Impayés & Procédures d'expulsion (Lot 4 — E7)
+### 1.5 Impayés & Procédures Légales (Lot 4 — E7, E8)
 
-| Écran / Composant ajouté | Story concernée | Règle CDC | Raison de l'ajout |
+| Composant à concevoir | Story | Règle CDC | Description & Fonctionnalité |
 |---|---|---|---|
-| **Modale de relance rapide avec copie du message (`QuickReminderModal`)** | US-047, US-038 | RG-31, BF-29 | Message pré-rédigé personnalisé avec nom, montant, période et numéro Mobile Money de l'agence, prêt à être copié d'un clic (pas d'envoi automatique). |
-| **Bannière et modale d'ouverture de dossier impayé (`OpenArrearsCaseModal`)** | US-048, US-039 | RG-32, BF-30 | Ouverture d'un dossier lorsque la tolérance paramétrable est dépassée (la tolérance est un paramètre réglable par la directrice, avec une valeur par défaut indicative/exemple). |
-| **Assistant de progression du dossier d'impayé (`ArrearsStageProgressionModal`)** | US-049, US-040 | RG-33, BF-30 | Permet d'avancer de Relance → Sommation → Mise en demeure → Huissier → Issue, avec date d'acte, document joint et responsable de l'action. |
-| **Générateur de courriers juridiques pré-remplis (`LegalNoticeLetterModal`)** | US-050, US-044 | US-050, BF-30 | Génération des modèles officiels de Sommation et de Mise en demeure pré-remplis au format imprimable / PDF. |
-| **Modale de saisie des frais de procédure (`ProcedureFeeModal`)** | US-051, US-041 | RG-34, BF-31 | Saisie des frais d'huissier et de justice imputés au relevé du propriétaire. |
-| **Modale de clôture et décision d'issue d'un impayé (`ArrearsCaseCloseModal`)** | US-052, US-042 | RG-35, BF-32 | Enregistre l'issue définitive : Règlement complet, Expulsion sans recouvrement, ou Poursuite judiciaire avec date et observations. |
-| **Pénalité de retard facultative (`LatePenaltySettings`)** | US-053, US-043 | RG-36, US-053 | Paramétrage d'une pénalité facultative (taux %, base de calcul, périodicité), inactive par défaut et activable uniquement sur décision de la directrice. |
+| **`QuickReminderModal`** | US-047 | RG-31, BF-29 | Message de relance amiable pré-rédigé et personnalisé (nom, logement, montant, mois dus, compte Mobile Money de l'agence) avec bouton de copie en 1 clic dans le presse-papiers pour SMS ou WhatsApp (aucun envoi automatique). |
+| **`OpenArrearsCaseModal`** | US-048 | RG-32, BF-30 | Ouverture formelle d'un dossier d'impayé lorsque la tolérance réglable est dépassée. Liaison automatique avec le bail et l'historique des impayés. |
+| **`ArrearsStageProgressionModal`** | US-049 | RG-33, BF-30 | Avancement d'étape dans la procédure légale : Relance → Sommation de payer → Mise en demeure → Huissier de justice → Issue. Enregistrement pour chaque étape : Date de l'acte, Document joint, Responsable. Réservé à la directrice pour sommation et huissier. |
+| **`LegalLetterGeneratorModal`** | US-050 | US-050, BF-30 | Générateur de courriers juridiques pré-remplis (Sommation et Mise en demeure) prêts pour impression et export PDF. |
+| **`ProcedureFeeModal`** | US-051 | RG-34, BF-31 | Saisie des frais de procédure (frais d'huissier, frais de justice) imputés au relevé de gestion du propriétaire. |
+| **`ArrearsCaseCloseModal`** | US-052 | RG-35, BF-32 | Enregistrement de la décision de clôture du dossier d'impayé : Règlement intégral par le locataire, Expulsion sans recouvrement, ou Poursuite en justice. |
+| **`ExcelImportWizard`** | US-054 | RG-44, RG-45, BF-41-43 | Assistant d'importation Excel en 4 étapes : (1) Sélection du fichier, (2) Analyse sans écriture, (3) Rapport interactif des anomalies (données manquantes, doublons), (4) Validation finale ou annulation totale en bloc sans altération de la base. |
 
 ---
 
-### 1.6 Reprise des données Excel (Lot 4 — E8)
+### 1.6 Logements Vacants & Candidats (Lot 6 — E10)
 
-| Écran / Composant ajouté | Story concernée | Règle CDC | Raison de l'ajout |
+| Composant à concevoir | Story | Règle CDC | Description & Fonctionnalité |
 |---|---|---|---|
-| **Assistant d'importation Excel en deux temps (`ExcelImportWizard`)** | US-054, US-053 | RG-44, RG-45, BF-41, BF-42, BF-43 | L'onglet de la maquette ne montre qu'un schéma. Le composant complet comprend : (1) Glisser-déposer du fichier, (2) Analyse sans écriture avec détection de doublons/incohérences, (3) Tableau interactif des anomalies filtrable par gravité, (4) Bouton d'écriture validée ou d'annulation totale en bloc. |
+| **`VisitRequestModal`** | US-060 | RG-42, BF-39 | Enregistrement d'une visite pour un logement vacant : Nom et prénom du candidat, Téléphone, Canal de contact (Téléphone, WhatsApp), Agent en charge, Date et heure convenues. |
+| **`ConvertCandidateModal`** | US-062 | RG-43, BF-40 | Transformation d'un candidat validé en locataire : reprise automatique des coordonnées dans le formulaire locataire et enchaînement direct vers la création du bail sans double saisie. |
 
 ---
 
-### 1.7 Reporting, Exports & Sauvegardes (Lot 5 — E9)
-
-| Écran / Composant ajouté | Story concernée | Règle CDC | Raison de l'ajout |
-|---|---|---|---|
-| **Page / Modale de l'état journalier des encaissements (`DailyCollectionsModalPage`)** | US-057, US-050 | BF-45 | Permet de pointer la caisse du jour : total espèces et total Mobile Money collectés sur une date choisie, indispensable pour le contrôle quotidien de caisse de Mme Guei. |
-| **Dialogue de confirmation de restauration avec alerte écrasement (`RestoreConfirmationModal`)** | US-058, US-060 | RG-48, BF-50 | Alerte critique avec confirmation explicite que la restauration d'une sauvegarde remplace l'intégralité des données actives. |
-
----
-
-### 1.8 Logements vacants & Candidats (Lot 6 — E10)
-
-| Écran / Composant ajouté | Story concernée | Règle CDC | Raison de l'ajout |
-|---|---|---|---|
-| **Modale de transformation candidat en locataire (`ConvertCandidateModal`)** | US-062, US-048 | RG-43, BF-40 | Pré-remplit les données du candidat (nom, téléphone) dans un formulaire de création de locataire et enchaîne directement avec la création du bail pour le logement vacant sans double saisie. |
-
----
-
-## 2. Thèmes d'affichage dérivés (Propositions optionnelles)
+## 2. Thèmes d'Affichage Dérivés (Propositions Optionnelles)
 
 - **Thème par défaut (Officiel de la maquette)** : Fond `#F4F6FB`, sidebar `#0D204C`, cartes `#FFFFFF`, accent `#E8631A`.
 - **Thème Sombre (Proposition dérivée)** : Déclinaison nocturne pour le travail prolongé ou en faible luminosité. Noté comme choix d'ergonomie dérivé, entièrement optionnel et paramétrable dans les Paramètres.
@@ -99,9 +100,9 @@ Il sera complété et tenu à jour tout au long du développement.
 
 ---
 
-## 3. États transversaux systématiques (Ergonomie & Robustesse)
+## 3. États Transversaux Systématiques
 
-Pour **chaque écran et tableau** de l'application :
+Pour chaque écran et tableau de l'application :
 1. **État de chargement (`LoadingSkeleton` / `Spinner`)** : Affichage d'un squelette visuel lors des transitions de données.
 2. **État vide (`EmptyState`)** : Message explicite, illustration discrète et bouton d'action contextuel (ex. : *"Aucun impayé ce mois-ci"*, *"Aucun logement vacant"*).
 3. **Bannières d'erreur (`ErrorAlert`)** : Messages d'erreur clairs en français avec bouton de réessai.

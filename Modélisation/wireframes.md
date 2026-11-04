@@ -1,0 +1,1 @@
+https://www.figma.com/design/GbVe9DsYVeSw755mTRnaF7/wireframes_preuvileo-manage?node-id=0-1&t=bGJYmPRVl1UzS0i3-1

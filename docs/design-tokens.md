@@ -3,12 +3,20 @@ Extrait directement des écrans officiels de la maquette (`Connexion.png`, `Tabl
 
 ---
 
-## 1. Polices de Caractères Définies (100% Embarquées en WOFF2 local)
+## 1. Polices de Caractères Définies (Variables CSS Unifiées)
 
-Conformément à la charte visuelle des maquettes :
-- **Police Titres (Serif)** : **`Playfair Display`** (Graisses : 600 SemiBold, 700 Bold).
+Les polices sont pilotées par deux variables CSS uniques pour permettre un changement global immédiat :
+
+```css
+:root {
+  --font-serif: 'Playfair Display', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+```
+
+- **Titres & Identité (`--font-serif`)** : **`Playfair Display`** (Graisses 600 SemiBold, 700 Bold).
   - Utilisée pour les titres d'ambiance et d'accroche : *« Des propriétaires bien accompagnés. »*, *« Chaque locataire, un suivi clair. »*, *« Une agence à votre mesure. »*, *« Les bons accès, pour chacun. »*, *« Résidence Les Palmiers »*.
-- **Police Interface & Données (Sans-serif)** : **`Plus Jakarta Sans`** (Graisses : 400 Regular, 500 Medium, 600 SemiBold, 700 Bold).
+- **Interface & Données (`--font-sans`)** : **`Plus Jakarta Sans`** (Graisses 400 Regular, 500 Medium, 600 SemiBold, 700 Bold).
   - Utilisée pour toute l'UI : navigation, formulaires, en-têtes de colonnes, chiffres financiers, boutons, badges.
 - **Règle d'alignement numérique** : `font-variant-numeric: tabular-nums;` systématique sur tous les montants FCFA, téléphones, dates et codes d'identification.
 
@@ -81,16 +89,31 @@ Conformément à la charte visuelle des maquettes :
 ## 3. Cartographie Complète des Badges & Statuts
 
 ### 3.1 Correspondance Statuts Échéances (Diagramme de classes ↔ Maquette)
-Dans le diagramme de classes, l'entité `Echeance` possède les 4 valeurs du type `StatutEcheance` :
-- **`A_ECHOIR`** : Échéance avant la date limite (le 10 du mois).
-  - Badge maquette : **« À échoir »** (Fond `--color-info-bg` `#EAF0FB`, Texte `--color-info` `#1565C0`).
-- **`SOLDEE`** : Montant restant dû = 0 FCFA.
-  - Badge maquette : **« Soldé »** ou **« À jour »** (Fond `--color-success-bg` `#EAF3ED`, Texte `--color-success` `#1A6B3E`).
-- **`PARTIELLE`** : Date limite passée, paiement partiel reçu (`0 < montant_paye < montant`).
-  - Badge maquette : **« Partiel »** ou **« Paiement partiel »** (Fond `--color-warning-bg` `#F5EEDF`, Texte `--color-warning` `#806240`).
-- **`IMPAYEE`** : Date limite passée, aucun paiement reçu (`montant_paye = 0`).
-  - **Rattachement de « En retard »** : Dans la maquette (`Loyers.png`, `Locataires.png`), le badge **« En retard »** matérialise directement le statut métier **`IMPAYEE`** (ex : Yao Serge qui doit 60 000 FCFA avec 0 FCFA payé après le 10 du mois).
-  - Badge maquette : **« En retard »** (Fond `--color-danger-bg` `#FAECE8`, Texte `--color-danger` `#B83A2E`).
+
+Dans le diagramme de classes, l'entité `Echeance` possède :
+- Un attribut stocké `statut: StatutEcheance` dont les 4 valeurs métier sont :
+  - **`A_ECHOIR`** : Échéance en attente avant la date limite du 10 du mois.
+  - **`SOLDEE`** : Montant restant dû = 0 FCFA.
+  - **`PARTIELLE`** : Échéance ayant reçu un règlement incomplet.
+  - **`IMPAYEE`** : Échéance sans règlement enregistré (y compris les mois d'avance futurs créés selon le diagramme de séquence).
+- Deux méthodes calculées dynamiques :
+  - `estEnRetard(dateReference: Date): boolean`
+  - `joursDeRetard(dateReference: Date): number`
+
+#### Règle de calcul et d'affichage du Badge « En retard »
+Le retard **n'est pas un statut stocké en base**. Il résulte d'une évaluation dynamique :
+- Une échéance est affichée avec le badge **« En retard »** (accompagné du nombre de jours de retard) si et seulement si :
+  `statut !== 'SOLDEE' && dateReference > dateLimite`
+- Cette règle s'applique à **toute échéance non soldée** dont la date limite est dépassée :
+  - Une échéance `IMPAYEE` après le 10 affiche **« En retard »** (ex: Yao Serge, 0 FCFA payé après le 10/10/2026).
+  - Une échéance `PARTIELLE` après le 10 affiche également l'indicateur de retard pour son solde restant.
+  - Une échéance future `IMPAYEE` (non échue) n'est **jamais** en retard tant que `dateReference <= dateLimite`.
+
+#### Rendu visuel des Badges d'Échéances
+- **« Soldé » / « À jour »** : Fond `--color-success-bg` (`#EAF3ED`), texte `--color-success` (`#1A6B3E`).
+- **« Partiel »** (non échue ou en cours) : Fond `--color-warning-bg` (`#F5EEDF`), texte `--color-warning` (`#806240`).
+- **« En retard »** (non soldée après date limite) : Fond `--color-danger-bg` (`#FAECE8`), texte `--color-danger` (`#B83A2E`) avec mention des jours de retard.
+- **« À échoir »** (avant le 10) : Fond `--color-info-bg` (`#EAF0FB`), texte `--color-info` (`#1565C0`).
 
 ### 3.2 Badges des Versements & Baux
 - **À verser** : Fond `#F5EEDF`, texte `#806240` (ambre pastel).

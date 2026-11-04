@@ -1,0 +1,78 @@
+@charset "UTF-8";
+
+/* ==========================================================================
+   STYLES D'IMPRESSION A4 STRICTS (QUITTANCES & RELEVÉS PROPRIÉTAIRES)
+   ========================================================================== */
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm 15mm 12mm 15mm;
+  }
+
+  /* Masquer tous les éléments d'interface utilisateur */
+  .no-print,
+  .windows-titlebar,
+  .app-sidebar,
+  .app-header,
+  .app-statusbar,
+  .action-buttons,
+  .filter-bar,
+  .pagination-bar,
+  button,
+  .modal-backdrop {
+    display: none !important;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    font-size: 11pt !important;
+    line-height: 1.4 !important;
+  }
+
+  #root {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .print-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    page-break-after: always;
+  }
+
+  .print-page-break {
+    page-break-before: always;
+  }
+
+  /* Filigranes d'impression */
+  .watermark-duplicata {
+    position: absolute;
+    top: 40%;
+    left: 20%;
+    font-size: 70pt;
+    font-weight: bold;
+    color: rgba(100, 116, 139, 0.12) !important;
+    transform: rotate(-35deg);
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .watermark-annulee {
+    position: absolute;
+    top: 40%;
+    left: 20%;
+    font-size: 70pt;
+    font-weight: bold;
+    color: rgba(220, 38, 38, 0.15) !important;
+    transform: rotate(-35deg);
+    pointer-events: none;
+    z-index: 10;
+  }
+}
