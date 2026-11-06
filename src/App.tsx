@@ -16,6 +16,7 @@ import { WorksPage } from '@/pages/works/WorksPage';
 import { ArrearsPage } from '@/pages/arrears/ArrearsPage';
 import { VacanciesPage } from '@/pages/vacancies/VacanciesPage';
 import { ReportsPage } from '@/pages/reports/ReportsPage';
+import { DesignSystemPage } from '@/pages/design-system/DesignSystemPage';
 
 const screenTitles: Record<string, string> = {
   dashboard: 'Tableau de bord',
@@ -31,6 +32,7 @@ const screenTitles: Record<string, string> = {
   administration: 'Administration',
   settings: 'Paramètres',
   reports: 'Rapports',
+  design_system: 'Design System',
 };
 
 function ActivePage({ screen }: { screen: string }) {
@@ -61,13 +63,35 @@ function ActivePage({ screen }: { screen: string }) {
       return <SettingsPage />;
     case 'reports':
       return <ReportsPage />;
+    case 'design_system':
+      return <DesignSystemPage />;
     default:
       return <DashboardPage />;
   }
 }
 
 export const App: React.FC = () => {
-  const { state } = useAppStore();
+  const { state, setActiveScreen } = useAppStore();
+
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('screen') === 'design-system' || window.location.hash === '#design-system') {
+        setActiveScreen('design_system');
+      }
+    }
+  }, [setActiveScreen]);
+
+  // 0. Accès direct au Design System (depuis la page de connexion, l'URL ?screen=design-system, ou l'admin)
+  const isDesignSystem =
+    state.activeScreen === 'design_system' ||
+    (typeof window !== 'undefined' &&
+      (new URLSearchParams(window.location.search).get('screen') === 'design-system' ||
+        window.location.hash === '#design-system'));
+
+  if (isDesignSystem) {
+    return <DesignSystemPage />;
+  }
 
   // 1. Pas d'utilisateur connecté → Login
   if (!state.currentUser) {

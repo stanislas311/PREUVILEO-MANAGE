@@ -62,7 +62,7 @@ function getInitialState(): AppState {
       const parsed = JSON.parse(raw);
       return {
         ...parsed,
-        currentUser: parsed.currentUser || SEED_USERS[0],
+        currentUser: parsed.currentUser !== undefined ? parsed.currentUser : null,
       };
     }
   } catch (e) {
@@ -74,9 +74,9 @@ function getInitialState(): AppState {
 function createDefaultState(): AppState {
   return {
     config: DEFAULT_CONFIG,
-    currentUser: SEED_USERS[0], // Mme Guei par défaut
+    currentUser: null, // Connexion requise au lancement
     isLocked: false,
-    activeScreen: 'dashboard',
+    activeScreen: 'login',
     proprietaires: SEED_PROPRIETAIRES,
     mandats: SEED_MANDATS,
     proprietes: SEED_PROPRIETES,
@@ -177,6 +177,9 @@ export function useAppStore() {
     user.derniereConnexion = new Date().toISOString();
     globalState.currentUser = user;
     globalState.isLocked = false;
+    if (globalState.activeScreen === 'login') {
+      globalState.activeScreen = 'dashboard';
+    }
     logAction('Connexion réussie', 'Utilisateur', user.id, `Connexion de ${user.prenom} ${user.nom}`);
     notify();
     return { success: true };

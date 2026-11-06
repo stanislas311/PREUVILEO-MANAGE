@@ -1,94 +1,97 @@
-import React from 'react';
+import * as React from 'react';
+import { Slot } from '@radix-ui/react-slot';
+import { cn } from '@/lib/utils';
+import { Loader2 } from 'lucide-react';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
-export type ButtonSize = 'sm' | 'md' | 'lg';
-
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
+export interface ButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  asChild?: boolean;
+  variant?:
+    | 'default'
+    | 'primary'
+    | 'accent'
+    | 'destructive'
+    | 'outline'
+    | 'secondary'
+    | 'ghost'
+    | 'link';
+  size?: 'default' | 'sm' | 'lg' | 'icon';
+  loading?: boolean;
+  isLoading?: boolean;
   icon?: React.ReactNode;
   iconLeft?: React.ReactNode;
   iconRight?: React.ReactNode;
-  children: React.ReactNode;
 }
 
-export const Button: React.FC<ButtonProps> = ({
-  variant = 'primary',
-  size = 'md',
-  icon,
-  iconLeft,
-  iconRight,
-  children,
-  style,
-  disabled,
-  ...props
-}) => {
-  // Styles de base
-  const baseStyle: React.CSSProperties = {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '8px',
-    borderRadius: '8px',
-    fontWeight: 700, // Texte des boutons en gras
-    fontSize: '16px', // 16 px minimum exigé par le CDC / Consignes
-    cursor: disabled ? 'not-allowed' : 'pointer',
-    transition: 'all 0.15s ease-in-out',
-    border: 'none',
-    userSelect: 'none',
-    whiteSpace: 'nowrap',
-    opacity: disabled ? 0.6 : 1,
-  };
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  (
+    {
+      className,
+      variant = 'default',
+      size = 'default',
+      asChild = false,
+      loading = false,
+      isLoading = false,
+      disabled,
+      icon,
+      iconLeft,
+      iconRight,
+      children,
+      ...props
+    },
+    ref
+  ) => {
+    const isSpinnerActive = loading || isLoading;
+    const Comp = asChild ? Slot : 'button';
 
-  // Tailles
-  const sizeStyles: Record<ButtonSize, React.CSSProperties> = {
-    sm: { padding: '8px 14px', fontSize: '16px' },
-    md: { padding: '10px 20px', minHeight: '44px', fontSize: '16px' },
-    lg: { padding: '14px 28px', minHeight: '50px', fontSize: '17px' },
-  };
+    const baseStyles =
+      'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 select-none active:scale-[0.99]';
 
-  // Variantes
-  const variantStyles: Record<ButtonVariant, React.CSSProperties> = {
-    primary: {
-      backgroundColor: '#E8631A', // Orange CTA
-      color: '#FFFFFF',
-      boxShadow: '0 2px 6px rgba(232, 99, 26, 0.25)',
-    },
-    secondary: {
-      backgroundColor: '#1565C0',
-      color: '#FFFFFF',
-    },
-    outline: {
-      backgroundColor: '#FFFFFF',
-      color: '#1565C0',
-      border: '1px solid #DDE3F0',
-    },
-    danger: {
-      backgroundColor: '#B83A2E',
-      color: '#FFFFFF',
-    },
-    ghost: {
-      backgroundColor: 'transparent',
-      color: '#5A6A85',
-    },
-  };
+    const variants: Record<string, string> = {
+      default:
+        'bg-brand-600 text-white shadow-md shadow-brand-600/20 hover:bg-brand-700 active:bg-brand-800',
+      primary:
+        'bg-brand-600 text-white shadow-md shadow-brand-600/20 hover:bg-brand-700 active:bg-brand-800',
+      accent:
+        'bg-accent-500 text-white shadow-md shadow-accent-500/25 hover:bg-accent-600 active:bg-accent-700',
+      destructive:
+        'bg-rose-600 text-white shadow-md shadow-rose-600/20 hover:bg-rose-700 active:bg-rose-800',
+      outline:
+        'border border-slate-200 bg-white text-slate-800 shadow-sm hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800',
+      secondary:
+        'bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700',
+      ghost:
+        'hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100',
+      link: 'text-brand-600 underline-offset-4 hover:underline p-0 h-auto font-semibold',
+    };
 
-  const leadingIcon = iconLeft || icon;
+    const sizes: Record<string, string> = {
+      default: 'h-11 px-5 py-2.5',
+      sm: 'h-9 rounded-lg px-3.5 text-xs',
+      lg: 'h-12 lg:h-14 rounded-xl px-8 text-base font-bold',
+      icon: 'h-10 w-10 p-0 rounded-xl',
+    };
 
-  return (
-    <button
-      disabled={disabled}
-      style={{
-        ...baseStyle,
-        ...sizeStyles[size],
-        ...variantStyles[variant],
-        ...style,
-      }}
-      {...props}
-    >
-      {leadingIcon}
-      <span>{children}</span>
-      {iconRight}
-    </button>
-  );
-};
+    const leadingIcon = iconLeft || icon;
+
+    return (
+      <Comp
+        className={cn(baseStyles, variants[variant], sizes[size], className)}
+        ref={ref}
+        disabled={disabled || isSpinnerActive}
+        {...props}
+      >
+        {isSpinnerActive ? (
+          <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+        ) : (
+          leadingIcon && <span className="shrink-0">{leadingIcon}</span>
+        )}
+        {children && <span>{children}</span>}
+        {!isSpinnerActive && iconRight && <span className="shrink-0">{iconRight}</span>}
+      </Comp>
+    );
+  }
+);
+Button.displayName = 'Button';
+
+export { Button };
