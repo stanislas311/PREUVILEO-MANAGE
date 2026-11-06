@@ -97,7 +97,7 @@ export default {
         '4xl': '2rem',
       },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+        sans: ['"Inter Variable"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
       },
       boxShadow: {
         'soft': '0 2px 10px rgba(0, 38, 84, 0.04), 0 8px 30px rgba(0, 38, 84, 0.06)',

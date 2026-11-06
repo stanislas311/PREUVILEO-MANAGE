@@ -1,4 +1,12 @@
-@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/inter';
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+}
 
 @tailwind base;
 @tailwind components;
@@ -36,7 +44,7 @@
     --input: 214 32% 88%;
     --ring: 208 100% 42%;
 
-    --radius: 0.75rem;
+    --radius: 0.5rem; /* 8px conforme standard Stripe / Linear */
   }
 
   .dark {
@@ -75,8 +83,17 @@
     @apply border-border;
     box-sizing: border-box;
   }
+  html {
+    font-family: 'Inter Variable', Inter, system-ui, -apple-system, sans-serif;
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    font-family: 'Inter Variable', Inter, system-ui, -apple-system, sans-serif;
+    font-synthesis: none;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     text-rendering: optimizeLegibility;
     overflow-x: hidden;

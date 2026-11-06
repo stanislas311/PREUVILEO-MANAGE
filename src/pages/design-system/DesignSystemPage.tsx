@@ -1,19 +1,8 @@
 import React, { useState } from 'react';
-import { useAppStore } from '@/store/useAppStore';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
-import {
-  Sheet,
-  SheetTrigger,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter,
-  SheetClose,
-} from '@/components/ui/sheet';
 import {
   PieChart,
   Pie,
@@ -30,40 +19,49 @@ import {
   Legend,
 } from 'recharts';
 import {
-  ArrowLeft,
-  CheckCircle2,
-  XCircle,
   Search,
   Mail,
-  Sparkles,
-  Sliders,
-  DollarSign,
-  Info,
-  PanelRightOpen,
 } from 'lucide-react';
-import { toast } from 'sonner';
-import ramiaIcon from '@/assets/logo/ramia-icon.png';
 
 export const DesignSystemPage: React.FC = () => {
-  const { state, setActiveScreen } = useAppStore();
-  const [testInputNormal, setTestInputNormal] = useState('Abidjan - Résidence Les Palmiers');
-  const [testInputError, setTestInputError] = useState('contact@invalide');
-  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const [inputValue, setInputValue] = useState('Abidjan - Résidence Les Palmiers');
+  const [inputErrorValue, setInputErrorValue] = useState('contact@invalide');
 
-  // Données de démonstration Recharts pour les graphiques financiers
-  const collectionData = [
-    { name: 'Loyers encaissés', value: 4850000, color: '#10B981' }, // Emerald
-    { name: 'Soldes partiels', value: 650000, color: '#F59E0B' },  // Amber
-    { name: 'Retards / Impayés', value: 380000, color: '#EF4444' }, // Red
+  // Palette de travail
+  const colors = [
+    { label: 'Principal (Brand)', hex: '#0071D7', bg: 'bg-[#0071D7]', text: 'text-white' },
+    { label: 'Accent (Action)', hex: '#FC5A0F', bg: 'bg-[#FC5A0F]', text: 'text-white' },
+    { label: 'Sombre (Bureau)', hex: '#002B60', bg: 'bg-[#002B60]', text: 'text-white' },
+    { label: 'Neutre (Slate 900)', hex: '#0F172A', bg: 'bg-slate-900', text: 'text-white' },
+    { label: 'Neutre (Slate 600)', hex: '#475569', bg: 'bg-slate-600', text: 'text-white' },
+    { label: 'Bordure (Slate 200)', hex: '#E2E8F0', bg: 'bg-slate-200', text: 'text-slate-800' },
+    { label: 'Surface (Slate 50)', hex: '#F8FAFC', bg: 'bg-slate-50', text: 'text-slate-800' },
+    { label: 'Fond (Blanc)', hex: '#FFFFFF', bg: 'bg-white', text: 'text-slate-800 border' },
+  ];
+
+  const statusColors = [
+    { label: 'Soldé', hex: '#16A34A', bg: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    { label: 'Partiel', hex: '#F59E0B', bg: 'bg-amber-50 text-amber-700 border-amber-200' },
+    { label: 'En retard', hex: '#DC2626', bg: 'bg-red-50 text-red-700 border-red-200' },
+    { label: 'À échoir', hex: '#64748B', bg: 'bg-slate-100 text-slate-700 border-slate-200' },
+    { label: 'À verser', hex: '#FC5A0F', bg: 'bg-orange-50 text-orange-700 border-orange-200' },
+    { label: 'Versé', hex: '#475569', bg: 'bg-slate-100 text-slate-700 border-slate-200' },
+  ];
+
+  // Données graphiques : Une seule teinte de bleu en dégradés, l'orange pour la mise en avant, gris pour le reste
+  const pieData = [
+    { name: 'Loyers encaissés', value: 4850000, color: '#0071D7' },      // Bleu principal
+    { name: 'En retard / Impayés', value: 380000, color: '#FC5A0F' },   // Orange mis en avant
+    { name: 'Soldes restants', value: 650000, color: '#94A3B8' },       // Gris neutre
   ];
 
   const cashflowData = [
-    { mois: 'Nov 25', encaisse: 4200000, reverse: 3780000 },
-    { mois: 'Déc 25', encaisse: 5100000, reverse: 4590000 },
-    { mois: 'Jan 26', encaisse: 4800000, reverse: 4320000 },
-    { mois: 'Fév 26', encaisse: 5250000, reverse: 4725000 },
-    { mois: 'Mar 26', encaisse: 5600000, reverse: 5040000 },
-    { mois: 'Avr 26', encaisse: 5880000, reverse: 5292000 },
+    { mois: 'Nov', encaisse: 4200000, reverse: 3780000 },
+    { mois: 'Déc', encaisse: 5100000, reverse: 4590000 },
+    { mois: 'Jan', encaisse: 4800000, reverse: 4320000 },
+    { mois: 'Fév', encaisse: 5250000, reverse: 4725000 },
+    { mois: 'Mar', encaisse: 5600000, reverse: 5040000 },
+    { mois: 'Avr', encaisse: 5880000, reverse: 5292000 },
   ];
 
   const barData = [
@@ -75,575 +73,274 @@ export const DesignSystemPage: React.FC = () => {
     { mois: 'Avr', attendu: 6000000, percu: 5880000 },
   ];
 
-  const handleBack = () => {
-    if (state.currentUser) {
-      setActiveScreen('dashboard');
-    } else {
-      setActiveScreen('login');
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 pb-20 font-sans selection:bg-brand-500 selection:text-white">
-      {/* =========================================================================
-          BARRE D'EN-TÊTE FIXE DU DESIGN SYSTEM
-          ========================================================================= */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 px-6 py-4 shadow-sm">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleBack}
-              className="flex items-center gap-2 font-semibold text-slate-700 hover:text-slate-900 border-slate-300"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>{state.currentUser ? 'Retour au tableau de bord' : 'Retour à la connexion'}</span>
-            </Button>
-            <div className="h-6 w-px bg-slate-200" />
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-white p-1 border border-slate-200 shadow-xs flex items-center justify-center">
-                <img src={ramiaIcon} alt="RAMIA" className="w-full h-full object-contain" />
-              </div>
-              <div>
-                <h1 className="text-base font-extrabold text-slate-900 flex items-center gap-2 leading-none">
-                  PREUVILEO Design System
-                  <span className="text-[10px] font-bold uppercase tracking-wider bg-brand-100 text-brand-700 px-2 py-0.5 rounded-full">
-                    v2.0 Pro
-                  </span>
-                </h1>
-                <p className="text-xs text-slate-500 mt-1">
-                  Norme visuelle & composants de gestion locative · RAMIA GROUP SARLU
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Badge variant="actif" withDot>
-              Production Ready (100% Hors-ligne)
-            </Badge>
-          </div>
+    <div className="min-h-screen bg-slate-50 text-slate-900 p-8 font-sans selection:bg-[#0071D7] selection:text-white">
+      <div className="max-w-6xl mx-auto space-y-10">
+        
+        {/* En-tête simple */}
+        <div className="border-b border-slate-200 pb-4">
+          <h1 className="text-2xl font-semibold text-slate-900 tracking-normal">
+            Design System · PREUVILEO-MANAGE
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Page de référence technique des tokens, composants et visualisations de données.
+          </p>
         </div>
-      </header>
 
-      {/* CONTENU PRINCIPAL */}
-      <main className="max-w-7xl mx-auto px-6 pt-8 space-y-12">
-        {/* =========================================================================
-            SECTION 1 : IDENTITÉ & PALETTE DE MARQUE
-            ========================================================================= */}
-        <section className="space-y-6">
-          <div className="border-b border-slate-200 pb-3">
-            <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center text-sm font-black">
-                1
-              </span>
-              Identité visuelle & Palette de marque extraite du logo
-            </h2>
-            <p className="text-sm text-slate-500 mt-1">
-              Les couleurs proviennent directement de l'analyse spectrale du fichier officiel{' '}
-              <code className="text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-700 font-mono">
-                ramia_group-removebg-preview.png
-              </code>
-              .
-            </p>
+        {/* SECTION 1 : COULEURS */}
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-slate-900 tracking-normal">
+            Couleurs
+          </h2>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+            {colors.map((c) => (
+              <div key={c.label} className="border border-slate-200 bg-white rounded-lg p-2.5 space-y-2 shadow-xs">
+                <div className={`h-12 w-full rounded-md ${c.bg}`} />
+                <div>
+                  <div className="text-[13px] font-medium text-slate-900 truncate">{c.label}</div>
+                  <div className="text-xs text-slate-500 font-normal">{c.hex}</div>
+                </div>
+              </div>
+            ))}
           </div>
 
-          {/* Cartes d'explication de la palette */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-            {/* Bleu Royal Principal */}
-            <Card className="border-brand-200 overflow-hidden shadow-xs hover:shadow-md transition-shadow">
-              <div className="h-28 bg-[#0071D7] flex items-end justify-between p-4 text-white">
-                <span className="text-sm font-mono font-bold tracking-wider">#0071D7</span>
-                <span className="text-xs bg-white/20 px-2 py-0.5 rounded backdrop-blur-sm font-semibold">
-                  Principal
-                </span>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
+            {statusColors.map((s) => (
+              <div key={s.label} className={`border rounded-lg p-2.5 text-left shadow-xs ${s.bg}`}>
+                <div className="text-[13px] font-medium">{s.label}</div>
+                <div className="text-xs opacity-75 font-normal">{s.hex}</div>
               </div>
-              <CardContent className="pt-4 space-y-2">
-                <h3 className="font-bold text-slate-900 text-sm">Bleu Royal RAMIA</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  <strong>Raisonnement :</strong> Couleur dominante du logo. Inspire la confiance institutionnelle, la rigueur comptable et la stabilité financière indispensables à une agence de gestion de mandats.
-                </p>
-              </CardContent>
-            </Card>
-
-            {/* Orange Flamme Accent */}
-            <Card className="border-accent-200 overflow-hidden shadow-xs hover:shadow-md transition-shadow">
-              <div className="h-28 bg-[#FC5A0F] flex items-end justify-between p-4 text-white">
-                <span className="text-sm font-mono font-bold tracking-wider">#FC5A0F</span>
-                <span className="text-xs bg-white/20 px-2 py-0.5 rounded backdrop-blur-sm font-semibold">
-                  Accent
-                </span>
-              </div>
-              <CardContent className="pt-4 space-y-2">
-                <h3 className="font-bold text-slate-900 text-sm">Flamme Solaire (Accent)</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  <strong>Raisonnement :</strong> Deuxième teinte clé du logo. Réservée aux actions de premier plan (CTA encaisser, valider quittance, exporter relevé) pour guider l'œil sans surcharger.
-                </p>
-              </CardContent>
-            </Card>
-
-            {/* Bleu Nuit Profond */}
-            <Card className="border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-shadow">
-              <div className="h-28 bg-[#002B60] flex items-end justify-between p-4 text-white">
-                <span className="text-sm font-mono font-bold tracking-wider">#002B60</span>
-                <span className="text-xs bg-white/20 px-2 py-0.5 rounded backdrop-blur-sm font-semibold">
-                  Surfaces Sombres
-                </span>
-              </div>
-              <CardContent className="pt-4 space-y-2">
-                <h3 className="font-bold text-slate-900 text-sm">Bleu Nuit Foncé</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  <strong>Raisonnement :</strong> Couleur de contraste pour le menu latéral de bureau, les gros boutons de connexion et les barres de titre pour un look de progiciel bancaire.
-                </p>
-              </CardContent>
-            </Card>
-
-            {/* Neutres Slate */}
-            <Card className="border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-shadow">
-              <div className="h-28 bg-slate-900 flex items-end justify-between p-4 text-white">
-                <span className="text-sm font-mono font-bold tracking-wider">Slate 50–950</span>
-                <span className="text-xs bg-white/20 px-2 py-0.5 rounded backdrop-blur-sm font-semibold">
-                  Neutres
-                </span>
-              </div>
-              <CardContent className="pt-4 space-y-2">
-                <h3 className="font-bold text-slate-900 text-sm">Gris Ardoise Froid</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  <strong>Raisonnement :</strong> Léger reflet bleuté réduisant la fatigue visuelle comparé à un blanc aveuglant ou un gris neutre terne lors de longues sessions de saisie.
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Couleurs de statut métier */}
-          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
-            <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-brand-600" />
-              Sémantique des statuts de gestion locative (Conforme CDC)
-            </h3>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 flex flex-col gap-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                  <span>SOLDE</span>
-                </div>
-                <span className="text-[11px] text-emerald-700">Loyer intégralement payé</span>
-              </div>
-
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200/80 flex flex-col gap-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                  <span>PARTIEL</span>
-                </div>
-                <span className="text-[11px] text-amber-700">Acompte versé, solde dû</span>
-              </div>
-
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200/80 flex flex-col gap-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-rose-800">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
-                  <span>EN RETARD</span>
-                </div>
-                <span className="text-[11px] text-rose-700">Échéance passée non soldée</span>
-              </div>
-
-              <div className="p-3 rounded-xl bg-blue-50 border border-blue-200/80 flex flex-col gap-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-blue-800">
-                  <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
-                  <span>A_ECHOIR</span>
-                </div>
-                <span className="text-[11px] text-blue-700">Échéance future régulière</span>
-              </div>
-
-              <div className="p-3 rounded-xl bg-orange-50 border border-orange-200/80 flex flex-col gap-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-orange-800">
-                  <span className="w-2.5 h-2.5 rounded-full bg-orange-500" />
-                  <span>À VERSER</span>
-                </div>
-                <span className="text-[11px] text-orange-700">Attente versement proprio</span>
-              </div>
-
-              <div className="p-3 rounded-xl bg-teal-50 border border-teal-200/80 flex flex-col gap-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-teal-800">
-                  <span className="w-2.5 h-2.5 rounded-full bg-teal-500" />
-                  <span>VERSÉ</span>
-                </div>
-                <span className="text-[11px] text-teal-700">Propriétaire réglé (avant le 15)</span>
-              </div>
-            </div>
+            ))}
           </div>
         </section>
 
-        {/* =========================================================================
-            SECTION 2 : ÉCHELLE TYPOGRAPHIQUE & CHIFFRES COMPTABLES
-            ========================================================================= */}
-        <section className="space-y-6">
-          <div className="border-b border-slate-200 pb-3">
-            <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center text-sm font-black">
-                2
-              </span>
-              Typographie & Alignement des chiffres comptables
-            </h2>
-            <p className="text-sm text-slate-500 mt-1">
-              Police unique sans-serif géométrique : <strong>Plus Jakarta Sans</strong>, embarquée localement à 100% hors-ligne.
-            </p>
-          </div>
+        {/* SECTION 2 : TYPOGRAPHIE & MONTANTS TABULAIRES */}
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-slate-900 tracking-normal">
+            Typographie
+          </h2>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Échelle de tailles */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Échelle des titres et textes</CardTitle>
-                <CardDescription>
-                  Hiérarchie claire garantissant la lisibilité sur résolutions de bureau (1366x768 à 1920x1080).
-                </CardDescription>
+                <CardTitle>Échelle typographique (Inter)</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-3">
                 <div className="flex items-baseline justify-between border-b border-slate-100 pb-2">
-                  <span className="text-xs text-slate-400 font-mono">Display · 36px / Extrabold</span>
-                  <span className="text-3xl font-extrabold text-slate-900">PREUVILEO-MANAGE</span>
+                  <span className="text-xs text-slate-500">Titre page (24px, 600)</span>
+                  <span className="text-2xl font-semibold text-slate-900">Tableau de bord</span>
                 </div>
                 <div className="flex items-baseline justify-between border-b border-slate-100 pb-2">
-                  <span className="text-xs text-slate-400 font-mono">H1 Page · 28px / Bold</span>
-                  <span className="text-2xl font-bold text-slate-900">Tableau de bord</span>
+                  <span className="text-xs text-slate-500">Titre section (18px, 600)</span>
+                  <span className="text-lg font-semibold text-slate-900">Derniers encaissements</span>
                 </div>
                 <div className="flex items-baseline justify-between border-b border-slate-100 pb-2">
-                  <span className="text-xs text-slate-400 font-mono">H2 Section · 20px / Bold</span>
-                  <span className="text-xl font-bold text-slate-800">Derniers encaissements</span>
+                  <span className="text-xs text-slate-500">Titre carte (15px, 600)</span>
+                  <span className="text-[15px] font-semibold text-slate-900">Résidence Les Palmiers</span>
                 </div>
                 <div className="flex items-baseline justify-between border-b border-slate-100 pb-2">
-                  <span className="text-xs text-slate-400 font-mono">H3 Card · 16px / Semibold</span>
-                  <span className="text-base font-semibold text-slate-800">Résidence Les Cocotiers</span>
-                </div>
-                <div className="flex items-baseline justify-between border-b border-slate-100 pb-2">
-                  <span className="text-xs text-slate-400 font-mono">Body · 14px / Regular</span>
-                  <span className="text-sm text-slate-600">Bail signé le 01/02/2026 pour 2 ans</span>
+                  <span className="text-xs text-slate-500">Texte courant (14px, 400)</span>
+                  <span className="text-sm text-slate-700">Bail actif signé le 01/02/2026 pour 24 mois</span>
                 </div>
                 <div className="flex items-baseline justify-between">
-                  <span className="text-xs text-slate-400 font-mono">Caption · 12px / Medium</span>
-                  <span className="text-xs font-medium text-slate-500">Mise à jour il y a 5 min</span>
+                  <span className="text-xs text-slate-500">Étiquette / Secondaire (13px, 500)</span>
+                  <span className="text-[13px] font-medium text-slate-600">Loyer mensuel charges comprises</span>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Règle d'or : Chiffres tabulaires */}
-            <Card className="border-brand-200 bg-brand-50/30">
+            <Card>
               <CardHeader>
-                <CardTitle className="text-base text-brand-900 flex items-center gap-2">
-                  <Info className="w-4 h-4 text-brand-600" />
-                  Règle impérative : Chiffres tabulaires (<code className="text-xs font-mono">tabular-nums</code>)
-                </CardTitle>
-                <CardDescription>
-                  Tous les montants financiers (loyers, cautions, frais, commissions) utilisent des chiffres à largeur fixe pour un alignement vertical parfait.
-                </CardDescription>
+                <CardTitle>Montants en chiffres tabulaires (Inter tabular-nums)</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="p-4 bg-white rounded-xl border border-brand-200/60 font-mono space-y-2">
-                  <div className="flex justify-between items-center text-xs text-slate-500 border-b pb-1 font-sans">
-                    <span>Libellé échéance</span>
-                    <span className="text-right">Montant FCFA</span>
+              <CardContent className="space-y-3">
+                <div className="border border-slate-200 rounded-lg p-4 bg-white space-y-2">
+                  <div className="flex justify-between items-center text-[13px] text-slate-500 border-b border-slate-100 pb-2">
+                    <span>Libellé de l'échéance</span>
+                    <span className="text-right">Montant</span>
                   </div>
                   <div className="flex justify-between items-center text-sm">
-                    <span className="font-sans text-slate-700">Loyer Mars 2026 - Apt A12</span>
-                    <span className="font-bold tabular-nums text-slate-900">180 000 FCFA</span>
+                    <span className="text-slate-700">Loyer Mars 2026 · Apt A12</span>
+                    <span className="tabular-nums text-right font-medium text-slate-900">180 000 FCFA</span>
                   </div>
                   <div className="flex justify-between items-center text-sm">
-                    <span className="font-sans text-slate-700">Loyer Mars 2026 - Villa B4</span>
-                    <span className="font-bold tabular-nums text-slate-900">450 000 FCFA</span>
+                    <span className="text-slate-700">Loyer Mars 2026 · Villa B4</span>
+                    <span className="tabular-nums text-right font-medium text-slate-900">450 000 FCFA</span>
                   </div>
                   <div className="flex justify-between items-center text-sm">
-                    <span className="font-sans text-slate-700">Commission agence (10%)</span>
-                    <span className="font-bold tabular-nums text-accent-600">63 000 FCFA</span>
+                    <span className="text-slate-700">Honoraires d'agence (10%)</span>
+                    <span className="tabular-nums text-right font-medium text-[#FC5A0F]">63 000 FCFA</span>
                   </div>
-                  <div className="flex justify-between items-center text-sm border-t pt-1.5">
-                    <span className="font-sans font-bold text-slate-900">Total net reversé</span>
-                    <span className="font-extrabold tabular-nums text-emerald-600">567 000 FCFA</span>
+                  <div className="flex justify-between items-center text-sm border-t border-slate-100 pt-2">
+                    <span className="font-semibold text-slate-900">Total net reversé</span>
+                    <span className="tabular-nums text-right font-semibold text-emerald-600">567 000 FCFA</span>
                   </div>
                 </div>
-                <div className="text-xs text-slate-600 flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span>Alignement à droite obligatoire pour toute colonne monétaire.</span>
+                <div className="text-xs text-slate-500">
+                  Police Inter avec font-variant-numeric: tabular-nums. Alignement vertical des chiffres à droite.
                 </div>
               </CardContent>
             </Card>
           </div>
         </section>
 
-        {/* =========================================================================
-            SECTION 3 : COMPOSANTS INTERACTIFS DANS TOUS LEURS ÉTATS
-            ========================================================================= */}
-        <section className="space-y-6">
-          <div className="border-b border-slate-200 pb-3">
-            <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center text-sm font-black">
-                3
-              </span>
-              Composants d'interface (Tous états testables)
-            </h2>
-            <p className="text-sm text-slate-500 mt-1">
-              Boutons, champs de saisie, badges, tiroir latéral (Sheet) et notifications sonner.
-            </p>
-          </div>
+        {/* SECTION 3 : COMPOSANTS D'INTERFACE */}
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-slate-900 tracking-normal">
+            Composants
+          </h2>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* BOUTONS */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Boutons */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Boutons & Variantes d'action</CardTitle>
-                <CardDescription>
-                  Texte en gras, hauteur minimale 40px pour l'ergonomie tactile et souris.
-                </CardDescription>
+                <CardTitle>Boutons</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button variant="default">
-                    <CheckCircle2 className="w-4 h-4 mr-2" />
-                    Bouton Principal
-                  </Button>
-                  <Button variant="accent">
-                    <Sparkles className="w-4 h-4 mr-2" />
-                    Action Accent
-                  </Button>
+              <CardContent className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Button variant="default">Principal</Button>
+                  <Button variant="accent">Action (Accent)</Button>
                   <Button variant="secondary">Secondaire</Button>
                   <Button variant="outline">Contour</Button>
-                  <Button variant="destructive">
-                    <XCircle className="w-4 h-4 mr-2" />
-                    Supprimer
-                  </Button>
+                  <Button variant="destructive">Supprimer</Button>
                   <Button variant="ghost">Fantôme</Button>
                 </div>
-
-                <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-3">
-                  <span className="text-xs text-slate-400 font-bold uppercase w-full">Tailles & États :</span>
+                <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
                   <Button size="sm">Petit (sm)</Button>
-                  <Button size="default">Standard (md)</Button>
+                  <Button size="default">Standard</Button>
                   <Button size="lg">Grand (lg)</Button>
                   <Button disabled>Désactivé</Button>
-                  <Button isLoading>En cours...</Button>
+                  <Button isLoading>Chargement</Button>
                 </div>
               </CardContent>
             </Card>
 
-            {/* CHAMPS DE SAISIE */}
+            {/* Champs de saisie */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Champs de formulaire (Inputs)</CardTitle>
-                <CardDescription>
-                  Coins arrondis 12px, préfixes d'icône, suffixes, messages d'aide et d'erreur.
-                </CardDescription>
+                <CardTitle>Champs de saisie</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-3">
                 <Input
-                  label="Propriété ou Logement"
-                  value={testInputNormal}
-                  onChange={(e) => setTestInputNormal(e.target.value)}
+                  label="Recherche de bien"
+                  value={inputValue}
+                  onChange={(e) => setInputValue(e.target.value)}
                   prefixIcon={<Search className="w-4 h-4" />}
-                  helperText="Saisir le nom ou l'adresse du bien"
                 />
-
                 <Input
-                  label="Email de notification"
-                  value={testInputError}
-                  onChange={(e) => setTestInputError(e.target.value)}
+                  label="Adresse email"
+                  value={inputErrorValue}
+                  onChange={(e) => setInputErrorValue(e.target.value)}
                   prefixIcon={<Mail className="w-4 h-4" />}
                   error="Format d'adresse e-mail invalide"
                 />
-
                 <Input
-                  label="Loyer mensuel prévu"
+                  label="Montant du loyer"
                   defaultValue="250 000"
-                  prefixIcon={<DollarSign className="w-4 h-4" />}
-                  suffix={<span className="text-xs font-bold text-slate-500">FCFA</span>}
+                  suffix={<span className="text-[13px] text-slate-500 font-medium">FCFA</span>}
                 />
               </CardContent>
             </Card>
 
-            {/* BADGES */}
+            {/* Badges de statut */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Badges de statut métier</CardTitle>
-                <CardDescription>
-                  Indicateurs visuels avec puce pulsée ou fixe pour le suivi des baux et échéances.
-                </CardDescription>
+                <CardTitle>Badges de statut</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="solde">Soldé (180 000 F)</Badge>
-                  <Badge variant="partiel">Partiel (Reste 45 000 F)</Badge>
-                  <Badge variant="retard">En retard (12 jours)</Badge>
-                  <Badge variant="a_echoir">À échoir (10/04)</Badge>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-                  <Badge variant="actif">Bail Actif</Badge>
-                  <Badge variant="a_verser">À verser propriétaire</Badge>
-                  <Badge variant="verse">Versé au propriétaire</Badge>
-                  <Badge variant="neutre">Clôturé / Archivé</Badge>
+                  <Badge variant="solde">Soldé</Badge>
+                  <Badge variant="partiel">Partiel</Badge>
+                  <Badge variant="retard">En retard</Badge>
+                  <Badge variant="a_echoir">À échoir</Badge>
+                  <Badge variant="a_verser">À verser</Badge>
+                  <Badge variant="verse">Versé</Badge>
+                  <Badge variant="neutre">Clôturé</Badge>
                 </div>
               </CardContent>
             </Card>
 
-            {/* TIROIR LATÉRAL & NOTIFICATIONS */}
+            {/* Carte de données */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Tiroir latéral (Sheet) & Toasts</CardTitle>
-                <CardDescription>
-                  Composants contextuels pour inspecter un dossier sans quitter l'écran actif.
-                </CardDescription>
+                <CardTitle>Carte de données (KPI)</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-                    <SheetTrigger asChild>
-                      <Button variant="outline" className="flex items-center gap-2">
-                        <PanelRightOpen className="w-4 h-4" />
-                        Ouvrir le tiroir latéral
-                      </Button>
-                    </SheetTrigger>
-                    <SheetContent>
-                      <SheetHeader>
-                        <SheetTitle>Fiche détaillée : Locataire Kouassi</SheetTitle>
-                        <SheetDescription>
-                          Aperçu instantané des coordonnées et du solde actuel du locataire.
-                        </SheetDescription>
-                      </SheetHeader>
-                      <div className="space-y-4 py-4 text-sm">
-                        <div className="p-3 rounded-xl bg-slate-50 border space-y-1">
-                          <span className="text-xs text-slate-400 font-bold uppercase">Logement occupé</span>
-                          <div className="font-bold text-slate-800">Résidence Les Cocotiers - Apt B2</div>
-                          <div className="text-xs text-slate-600">Loyer mensuel : 150 000 FCFA</div>
-                        </div>
-                        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
-                          <span className="text-xs text-emerald-700 font-bold uppercase">Statut des paiements</span>
-                          <div className="font-bold text-emerald-800">À jour (Zéro impayé)</div>
-                        </div>
-                      </div>
-                      <SheetFooter>
-                        <SheetClose asChild>
-                          <Button variant="default">Fermer la fiche</Button>
-                        </SheetClose>
-                      </SheetFooter>
-                    </SheetContent>
-                  </Sheet>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 flex flex-wrap gap-2">
-                  <span className="text-xs text-slate-400 font-bold uppercase w-full">Déclencher des alertes toast :</span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => toast.success('Paiement de 180 000 FCFA enregistré avec succès !')}
-                  >
-                    Toast Succès
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => toast.warning('Échéance dépassée de 15 jours pour M. Traoré')}
-                  >
-                    Toast Alerte
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => toast.error('Erreur lors de la génération de la quittance')}
-                  >
-                    Toast Erreur
-                  </Button>
+              <CardContent>
+                <div className="border border-slate-200 rounded-lg p-4 bg-white space-y-1">
+                  <div className="text-[13px] text-slate-500 font-medium">Loyers encaissés (Mois en cours)</div>
+                  <div className="text-2xl font-semibold tabular-nums text-slate-900">4 850 000 FCFA</div>
+                  <div className="text-xs text-slate-500 pt-1">Sur un total attendu de 5 880 000 FCFA (82,5%)</div>
                 </div>
               </CardContent>
             </Card>
           </div>
         </section>
 
-        {/* =========================================================================
-            SECTION 4 : VISUALISATIONS DE DONNÉES FINANCIÈRES (RECHARTS)
-            ========================================================================= */}
-        <section className="space-y-6">
-          <div className="border-b border-slate-200 pb-3">
-            <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center text-sm font-black">
-                4
-              </span>
-              Visualisations de données financières (Recharts interactif)
-            </h2>
-            <p className="text-sm text-slate-500 mt-1">
-              Tableaux de bord prévus pour la directrice Mme Guei : taux de recouvrement, flux d'encaissements et prévisions.
-            </p>
-          </div>
+        {/* SECTION 4 : GRAPHIQUES (Bleu dégradé, orange accent, gris neutre) */}
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-slate-900 tracking-normal">
+            Graphiques
+          </h2>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* CAMEMBERT / DONUT : TAUX DE RECOUVREMENT */}
+            {/* Donut Chart */}
             <Card className="lg:col-span-1">
               <CardHeader>
-                <CardTitle className="text-base flex items-center justify-between">
-                  <span>Recouvrement du mois</span>
-                  <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                    82.5%
-                  </span>
-                </CardTitle>
-                <CardDescription>Répartition des 5 880 000 FCFA attendus</CardDescription>
+                <CardTitle>Recouvrement mensuel</CardTitle>
               </CardHeader>
-              <CardContent className="h-64">
+              <CardContent className="h-60">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
-                      data={collectionData}
+                      data={pieData}
                       dataKey="value"
                       nameKey="name"
                       cx="50%"
                       cy="50%"
                       innerRadius={55}
-                      outerRadius={85}
-                      paddingAngle={3}
+                      outerRadius={80}
+                      paddingAngle={2}
                       isAnimationActive={false}
                     >
-                      {collectionData.map((entry, index) => (
+                      {pieData.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.color} />
                       ))}
                     </Pie>
                     <RechartsTooltip
-                      formatter={(val: any) => [`${Number(val || 0).toLocaleString('fr-FR')} FCFA`, 'Montant']}
+                      formatter={(val: any) => [`${Number(val || 0).toLocaleString('fr-FR')} FCFA`, '']}
                     />
                   </PieChart>
                 </ResponsiveContainer>
-                <div className="flex items-center justify-center gap-4 text-xs mt-2">
+                <div className="flex items-center justify-center gap-4 text-xs text-slate-600 mt-2">
                   <div className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#0071D7]" />
                     <span>Encaissé</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                    <span>Partiel</span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#FC5A0F]" />
+                    <span>Impayé</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
-                    <span>Impayé</span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#94A3B8]" />
+                    <span>Solde</span>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            {/* AIRE : ÉVOLUTION DE TRÉSORERIE SUR 6 MOIS */}
+            {/* Area Chart */}
             <Card className="lg:col-span-2">
               <CardHeader>
-                <CardTitle className="text-base flex items-center justify-between">
-                  <span>Courbe d'encaissements & reversements</span>
-                  <span className="text-xs text-slate-500 font-mono">6 derniers mois</span>
-                </CardTitle>
-                <CardDescription>Flux financiers globaux de l'agence (FCFA)</CardDescription>
+                <CardTitle>Encaissements et versements (6 mois)</CardTitle>
               </CardHeader>
-              <CardContent className="h-64">
+              <CardContent className="h-60">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={cashflowData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
                     <defs>
-                      <linearGradient id="colorEncaisse" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#0071D7" stopOpacity={0.4} />
+                      <linearGradient id="areaBlue" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#0071D7" stopOpacity={0.25} />
                         <stop offset="95%" stopColor="#0071D7" stopOpacity={0.0} />
-                      </linearGradient>
-                      <linearGradient id="colorReverse" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#10B981" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#10B981" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
@@ -662,19 +359,18 @@ export const DesignSystemPage: React.FC = () => {
                       dataKey="encaisse"
                       name="Loyers encaissés"
                       stroke="#0071D7"
-                      strokeWidth={2.5}
+                      strokeWidth={2}
                       fillOpacity={1}
-                      fill="url(#colorEncaisse)"
+                      fill="url(#areaBlue)"
                       isAnimationActive={false}
                     />
                     <Area
                       type="monotone"
                       dataKey="reverse"
                       name="Reversé propriétaires"
-                      stroke="#10B981"
-                      strokeWidth={2}
-                      fillOpacity={1}
-                      fill="url(#colorReverse)"
+                      stroke="#64748B"
+                      strokeWidth={1.5}
+                      fill="none"
                       isAnimationActive={false}
                     />
                   </AreaChart>
@@ -682,16 +378,12 @@ export const DesignSystemPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            {/* BARRES : COMPARAISON ATTENDU VS PERÇU */}
+            {/* Bar Chart */}
             <Card className="lg:col-span-3">
               <CardHeader>
-                <CardTitle className="text-base flex items-center justify-between">
-                  <span>Comparatif Loyers Attendus vs Encaissés Réels</span>
-                  <span className="text-xs text-slate-500 font-mono">Semestre en cours</span>
-                </CardTitle>
-                <CardDescription>Contrôle de performance comptable mensuelle (FCFA)</CardDescription>
+                <CardTitle>Comparatif loyers attendus vs perçus</CardTitle>
               </CardHeader>
-              <CardContent className="h-64">
+              <CardContent className="h-60">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={barData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
@@ -705,9 +397,9 @@ export const DesignSystemPage: React.FC = () => {
                     <RechartsTooltip
                       formatter={(val: any) => [`${Number(val || 0).toLocaleString('fr-FR')} FCFA`, '']}
                     />
-                    <Legend />
-                    <Bar dataKey="attendu" name="Loyer attendu" fill="#94A3B8" radius={[6, 6, 0, 0]} isAnimationActive={false} />
-                    <Bar dataKey="percu" name="Loyer perçu" fill="#0071D7" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                    <Legend wrapperStyle={{ fontSize: '12px' }} />
+                    <Bar dataKey="attendu" name="Loyer attendu" fill="#CBD5E1" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                    <Bar dataKey="percu" name="Loyer perçu" fill="#0071D7" radius={[4, 4, 0, 0]} isAnimationActive={false} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -715,18 +407,7 @@ export const DesignSystemPage: React.FC = () => {
           </div>
         </section>
 
-        {/* =========================================================================
-            PIED DE PAGE DE SYNTHÈSE
-            ========================================================================= */}
-        <footer className="pt-8 border-t border-slate-200 text-center text-xs text-slate-500 space-y-1">
-          <div className="font-semibold text-slate-700">
-            PREUVILEO-MANAGE · RAMIA GROUP SARLU · Agence Immobilière de Bonoua
-          </div>
-          <div>
-            Design System standard Pro · Rigueur comptable · 100% Hors-ligne · Conforme CDC & Loi 2013-450
-          </div>
-        </footer>
-      </main>
+      </div>
     </div>
   );
 };
