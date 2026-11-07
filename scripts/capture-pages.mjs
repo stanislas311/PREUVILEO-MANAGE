@@ -58,6 +58,14 @@ async function runScale(scale) {
   await page.waitForTimeout(400);
   await capture(page, 'rents-quittances', scale);
 
+  await page.getByRole('button', { name: /^Versements$/i }).click();
+  await page.waitForTimeout(800);
+  await capture(page, 'versements', scale);
+
+  await page.getByRole('button', { name: /^Travaux$/i }).click();
+  await page.waitForTimeout(600);
+  await capture(page, 'travaux', scale);
+
   await browser.close();
 }
 

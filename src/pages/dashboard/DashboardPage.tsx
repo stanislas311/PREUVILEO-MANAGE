@@ -49,7 +49,13 @@ const itemUp = {
 };
 
 export const DashboardPage: React.FC = () => {
-  const { state, setActiveScreen } = useAppStore();
+  const { state, setActiveScreen, ensureMonthOpen } = useAppStore();
+  React.useEffect(() => {
+    const [y, mo] = state.config.dateReferenceSimulation.split('-').map(Number);
+    ensureMonthOpen(mo, y);
+    // fonctions du store recréées à chaque render — ne pas les mettre en deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.config.dateReferenceSimulation]);
   const m = computeDashboardMetrics(state);
   const dateRef = state.config.dateReferenceSimulation;
   const moisCourantStr = formatMoisAnnee(m.moisRef, m.anneeRef);

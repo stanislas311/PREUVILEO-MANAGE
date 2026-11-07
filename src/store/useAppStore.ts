@@ -12,10 +12,14 @@ import {
   AffectationPaiement,
   AvanceLoyer,
   Caution,
+  FraisEntree,
+  Versement,
+  Travaux,
   Utilisateur,
   Role,
   JournalOperation,
   ConfigurationApp,
+  ModePaiement,
 } from '@/types';
 import {
   SEED_PROPRIETAIRES,
@@ -40,18 +44,32 @@ import {
   markQuittanceDuplicata,
   type PaymentInput,
 } from '@/services/paymentService';
+import { activateLease, ensureEcheancesForMonth } from '@/services/leaseService';
+import {
+  computeOwnerStatement,
+  statementToVersement,
+} from '@/services/disbursementService';
 import { calculerRestitutionCaution } from '@/utils/financialCalculations';
+import type { LeaseCreatePayload } from '@/services/leaseService';
 
-/** v3 : Lot 2 — affectations, cautions, avances + seed cohérent. */
-const STORAGE_KEY = 'preuvileo_state_v3';
+/** v4 : activation bail + Lot 3 versements/travaux. */
+const STORAGE_KEY = 'preuvileo_state_v4';
+
+export interface MoisCloture {
+  mois: number;
+  annee: number;
+  dateCloture: string;
+  utilisateurId: number;
+  totauxFiges: { attendu: number; encaisse: number; reste: number };
+}
 
 export interface AppState {
   config: ConfigurationApp;
   currentUser: Utilisateur | null;
   isLocked: boolean;
-  activeScreen: string; // 'dashboard' | 'owners' | 'properties' | 'tenants' | 'rents' | 'disbursements' | 'works' | 'arrears' | 'vacancies' | 'administration' | 'settings' | 'reports'
-  selectedPropertyId?: number; // pour navigation vers détail propriété
-  selectedTenantId?: number;   // pour navigation vers dossier locataire
+  activeScreen: string;
+  selectedPropertyId?: number;
+  selectedTenantId?: number;
   proprietaires: Proprietaire[];
   mandats: Mandat[];
   proprietes: Propriete[];
@@ -64,6 +82,10 @@ export interface AppState {
   affectations: AffectationPaiement[];
   avances: AvanceLoyer[];
   cautions: Caution[];
+  fraisEntrees: FraisEntree[];
+  versements: Versement[];
+  travaux: Travaux[];
+  moisClotures: MoisCloture[];
   utilisateurs: Utilisateur[];
   roles: Role[];
   journal: JournalOperation[];
@@ -91,6 +113,10 @@ function getInitialState(): AppState {
         affectations: parsed.affectations ?? defaults.affectations,
         avances: parsed.avances ?? defaults.avances,
         cautions: parsed.cautions ?? defaults.cautions,
+        fraisEntrees: parsed.fraisEntrees ?? defaults.fraisEntrees,
+        versements: parsed.versements ?? defaults.versements,
+        travaux: parsed.travaux ?? defaults.travaux,
+        moisClotures: parsed.moisClotures ?? defaults.moisClotures,
       };
     }
   } catch (e) {
@@ -117,6 +143,23 @@ function createDefaultState(): AppState {
     affectations: SEED_AFFECTATIONS,
     avances: [],
     cautions: SEED_CAUTIONS,
+    fraisEntrees: [],
+    versements: [],
+    travaux: [
+      {
+        id: 1,
+        logementId: 1,
+        proprieteId: 1,
+        description: 'Réfection peinture cage d’escalier',
+        montant: 58000,
+        date: '2026-10-12',
+        statut: 'TERMINE',
+        estRemiseEnEtat: false,
+        accordProprietaire: true,
+        justificatifs: ['devis-peinture.pdf', 'facture-artisan.pdf'],
+      },
+    ],
+    moisClotures: [],
     utilisateurs: SEED_USERS,
     roles: SEED_ROLES,
     journal: [
@@ -178,6 +221,12 @@ export function useAppStore() {
     globalState.activeScreen = screen;
     if (params?.propertyId) globalState.selectedPropertyId = params.propertyId;
     if (params?.tenantId) globalState.selectedTenantId = params.tenantId;
+    if (screen === 'rents' || screen === 'dashboard' || screen === 'disbursements') {
+      const [y, m] = globalState.config.dateReferenceSimulation.split('-').map(Number);
+      const nextId = globalState.echeances.reduce((mx, e) => Math.max(mx, e.id), 0) + 1;
+      const res = ensureEcheancesForMonth(globalState.baux, globalState.echeances, m, y, nextId);
+      if (res.added > 0) globalState.echeances = res.echeances;
+    }
     notify();
   };
 
@@ -333,21 +382,71 @@ export function useAppStore() {
     notify();
   };
 
-  const addBail = (bail: Omit<Bail, 'id' | 'statut' | 'dateCreation'>) => {
-    const newBail: Bail = {
-      ...bail,
-      id: Date.now(),
-      statut: 'ACTIF',
-      dateCreation: new Date().toISOString().split('T')[0],
-    };
-    // Le logement devient occupé
+  const addBail = (
+    payload: LeaseCreatePayload | Omit<Bail, 'id' | 'statut' | 'dateCreation'>
+  ) => {
+    const bailData = 'bail' in payload ? payload.bail : payload;
+    const fraisSplit = 'bail' in payload ? payload.fraisEntreeSplit : undefined;
+    const maxId = (arr: { id: number }[]) => arr.reduce((m, x) => Math.max(m, x.id), 0);
+
+    const result = activateLease({
+      bail: bailData,
+      utilisateurId: globalState.currentUser?.id ?? 1,
+      prochainNumeroQuittance: globalState.config.prochainNumeroQuittance,
+      nextBailId: maxId(globalState.baux) + 1,
+      nextEcheanceId: maxId(globalState.echeances) + 1,
+      nextPaiementId: maxId(globalState.paiements) + 1,
+      nextQuittanceId: maxId(globalState.quittances) + 1,
+      nextCautionId: maxId(globalState.cautions) + 1,
+      nextAffectationId: maxId(globalState.affectations) + 1,
+      nextAvanceId: maxId(globalState.avances) + 1,
+      nextFraisId: maxId(globalState.fraisEntrees) + 1,
+      logements: globalState.logements,
+      proprietes: globalState.proprietes,
+      locataires: globalState.locataires,
+      fraisEntreeSplit: fraisSplit,
+    });
+
     globalState.logements = globalState.logements.map((l) =>
-      l.id === bail.logementId ? { ...l, statut: 'OCCUPE' } : l
+      l.id === result.bail.logementId ? { ...l, statut: 'OCCUPE' } : l
     );
-    globalState.baux = [...globalState.baux, newBail];
-    logAction('Création bail', 'Bail', newBail.id, `Bail locataire ID ${newBail.locataireId} loyer ${newBail.loyerConvenu} FCFA`);
+    globalState.baux = [...globalState.baux, result.bail];
+    globalState.echeances = [...globalState.echeances, ...result.echeances];
+    globalState.cautions = [...globalState.cautions, result.caution];
+    globalState.paiements = [...globalState.paiements, ...result.paiements];
+    globalState.quittances = [...globalState.quittances, ...result.quittances];
+    globalState.affectations = [...globalState.affectations, ...result.affectations];
+    globalState.avances = [...globalState.avances, ...result.avances];
+    if (result.fraisEntree) {
+      globalState.fraisEntrees = [...globalState.fraisEntrees, result.fraisEntree];
+    }
+    globalState.config = {
+      ...globalState.config,
+      prochainNumeroQuittance: result.prochainNumeroQuittance,
+    };
+    const userName = globalState.currentUser
+      ? `${globalState.currentUser.prenom} ${globalState.currentUser.nom}`
+      : 'Système';
+    globalState.journal = [
+      ...result.journal.map((j) => ({ ...j, utilisateurNom: userName })),
+      ...globalState.journal,
+    ];
     notify();
-    return newBail;
+    return result.bail;
+  };
+
+  const ensureMonthOpen = (mois?: number, annee?: number) => {
+    const [yDef, mDef] = globalState.config.dateReferenceSimulation.split('-').map(Number);
+    const m = mois ?? mDef;
+    const y = annee ?? yDef;
+    const nextId = globalState.echeances.reduce((mx, e) => Math.max(mx, e.id), 0) + 1;
+    const res = ensureEcheancesForMonth(globalState.baux, globalState.echeances, m, y, nextId);
+    if (res.added > 0) {
+      globalState.echeances = res.echeances;
+      logAction('Ouverture de mois', 'Echeance', 0, `${res.added} échéance(s) ${m}/${y}`);
+      notify();
+    }
+    return res.added;
   };
 
   const addUser = (user: Omit<Utilisateur, 'id' | 'echecsConnexion' | 'bloque' | 'actif'>) => {
@@ -534,6 +633,140 @@ export function useAppStore() {
     return { success: true, montantRestitue };
   };
 
+  const genererVersementsMois = (mois: number, annee: number) => {
+    const dateRef = globalState.config.dateReferenceSimulation;
+    let nextId = globalState.versements.reduce((m, v) => Math.max(m, v.id), 0) + 1;
+    const created: Versement[] = [];
+    for (const prop of globalState.proprietes.filter((p) => !p.archive)) {
+      const owner = globalState.proprietaires.find((o) => o.id === prop.proprietaireId);
+      if (!owner || owner.estRamiaGroup) continue;
+      if (
+        globalState.versements.some(
+          (v) =>
+            v.proprieteId === prop.id &&
+            v.moisConcerne === mois &&
+            v.anneeConcernee === annee
+        )
+      ) {
+        continue;
+      }
+      const st = computeOwnerStatement({
+        proprietaire: owner,
+        propriete: prop,
+        mois,
+        annee,
+        logements: globalState.logements,
+        baux: globalState.baux,
+        echeances: globalState.echeances,
+        travaux: globalState.travaux,
+        mandats: globalState.mandats,
+        dateRef,
+      });
+      const v = statementToVersement(st, nextId++);
+      if (v) created.push(v);
+    }
+    if (created.length) {
+      globalState.versements = [...globalState.versements, ...created];
+      logAction('Génération versements', 'Versement', 0, `${created.length} · ${mois}/${annee}`);
+      notify();
+    }
+    return created;
+  };
+
+  const validerVersement = (
+    versementId: number,
+    data: { dateVersement: string; mode: ModePaiement | 'VIREMENT' | 'CHEQUE'; reference?: string }
+  ): { success: boolean; message?: string } => {
+    if (globalState.currentUser?.role.nom !== 'Administrateur') {
+      return { success: false, message: 'Réservé à la directrice.' };
+    }
+    const v = globalState.versements.find((x) => x.id === versementId);
+    if (!v || v.statut === 'VERSE') {
+      return { success: false, message: 'Versement introuvable ou déjà versé.' };
+    }
+    globalState.versements = globalState.versements.map((x) =>
+      x.id === versementId
+        ? {
+            ...x,
+            statut: 'VERSE' as const,
+            dateVersement: data.dateVersement,
+            mode: data.mode,
+            reference: data.reference,
+            valideParId: globalState.currentUser?.id,
+          }
+        : x
+    );
+    logAction('Versement validé', 'Versement', versementId, `${data.mode} · ${data.dateVersement}`);
+    notify();
+    return { success: true };
+  };
+
+  const addTravaux = (
+    data: Omit<Travaux, 'id'>
+  ): { success: boolean; message?: string; travaux?: Travaux } => {
+    if (!data.accordProprietaire) {
+      return {
+        success: false,
+        message:
+          'Accord du propriétaire requis. Seuil monétaire non défini dans le CDC — à confirmer.',
+      };
+    }
+    const t: Travaux = {
+      ...data,
+      id: globalState.travaux.reduce((m, x) => Math.max(m, x.id), 0) + 1,
+      montant: Math.round(data.montant),
+    };
+    globalState.travaux = [...globalState.travaux, t];
+    logAction('Enregistrement travaux', 'Travaux', t.id, `${t.description} · ${t.montant} FCFA`);
+    notify();
+    return { success: true, travaux: t };
+  };
+
+  const cloturerMois = (mois: number, annee: number): { success: boolean; message?: string } => {
+    if (globalState.moisClotures.some((c) => c.mois === mois && c.annee === annee)) {
+      return { success: false, message: 'Mois déjà clôturé.' };
+    }
+    const echs = globalState.echeances.filter((e) => e.mois === mois && e.annee === annee);
+    const totauxFiges = {
+      attendu: echs.reduce((s, e) => s + e.montant, 0),
+      encaisse: echs.reduce((s, e) => s + e.montantPaye, 0),
+      reste: echs.reduce((s, e) => s + e.resteDu, 0),
+    };
+    globalState.moisClotures = [
+      ...globalState.moisClotures,
+      {
+        mois,
+        annee,
+        dateCloture: globalState.config.dateReferenceSimulation,
+        utilisateurId: globalState.currentUser?.id ?? 1,
+        totauxFiges,
+      },
+    ];
+    genererVersementsMois(mois, annee);
+    logAction(
+      'Clôture de mois',
+      'Mois',
+      0,
+      `${mois}/${annee} · attendu ${totauxFiges.attendu} · encaissé ${totauxFiges.encaisse}`
+    );
+    notify();
+    return { success: true };
+  };
+
+  const corrigerMoisCloture = (
+    mois: number,
+    annee: number,
+    motif: string
+  ): { success: boolean; message?: string } => {
+    if (!motif.trim()) return { success: false, message: 'Motif obligatoire.' };
+    if (!globalState.moisClotures.some((c) => c.mois === mois && c.annee === annee)) {
+      return { success: false, message: 'Mois non clôturé.' };
+    }
+    logAction('Correction mois clôturé', 'Mois', 0, `${mois}/${annee} · ${motif.trim()}`);
+    notify();
+    return { success: true };
+  };
+
   return {
     state,
     setActiveScreen,
@@ -550,6 +783,7 @@ export function useAppStore() {
     addLocataire,
     updateLocataire,
     addBail,
+    ensureMonthOpen,
     addUser,
     updateUser,
     updateUserPropertiesScope,
@@ -560,5 +794,10 @@ export function useAppStore() {
     annulerQuittance,
     genererDuplicataQuittance,
     restituerCaution,
+    genererVersementsMois,
+    validerVersement,
+    addTravaux,
+    cloturerMois,
+    corrigerMoisCloture,
   };
 }

@@ -70,7 +70,7 @@ Ce document référence l'intégralité des 66 user stories du Backlog produit (
 
 | ID | Titre de la Story | Épopée | Page dans la maquette | Formulaire ou modale à concevoir | Composant ou service principal | Priorité | Lot |
 |---|---|---|:---:|---|---|:---:|:---:|
-| **US-018** | Génération automatique des échéances mensuelles (au 10) | E3 Loyers | **Système** | Seed 12 mois + génération à l’entrée bail | `seedData.buildEcheances` | **Indispensable** | Lot 2 |
+| **US-018** | Génération automatique des échéances mensuelles (au 10) | E3 Loyers | **Système** | Durée du bail + ouverture de mois | `leaseService.generateEcheancesForBail` / `ensureEcheancesForMonth` | **Indispensable** | Lot 2 |
 | **US-019** | Enregistrer un paiement (≤ 5 champs) | E3 Loyers | **Oui** | `PaymentDrawer` (tiroir, 5 champs) | `PaymentDrawer` | **Indispensable** | Lot 2 |
 | **US-020** | Paiement partiel, multiple ou en avance (répartition FIFO) | E3 Loyers | **Oui** | Aperçu temps réel dans le tiroir | `affecterPaiementFIFO` / `previewAllocation` | **Indispensable** | Lot 2 |
 | **US-021** | Avertissement de doublon probable avant validation | E3 Loyers | **Oui** (intégré tiroir) | Alerte + case de confirmation | `checkDuplicatePayment` | Important | Lot 2 |
@@ -82,28 +82,28 @@ Ce document référence l'intégralité des 66 user stories du Backlog produit (
 | **US-027** | Numéros de quittance séquentiels sans doublon ni trou | E3 Loyers | **Système** | Compteur encapsulé, consommé au commit | `quittanceNumberService` | **Indispensable** | Lot 2 |
 | **US-028** | Imprimer en A4 ou exporter en PDF & duplicata | E3 Loyers | **Oui** | `window.print` + marquage duplicata | `QuittancePreview` | **Indispensable** | Lot 2 |
 | **US-029** | Annuler une quittance (numéro conservé, ANNULÉE) | E3 Loyers | **Oui** | Modale motif + filigrane | `cancelQuittance` | Important | Lot 2 |
-| **US-030** | Enregistrer caution et avance à l'entrée | E4 Cautions | **Oui** | `LeaseCreateModal` (2+2 mois) | `LeaseCreateModal` + `SEED_CAUTIONS` | **Indispensable** | Lot 2 |
+| **US-030** | Enregistrer caution et avance à l'entrée | E4 Cautions | **Oui** | `LeaseCreateModal` (2+2 mois) + quittances | `activateLease` | **Indispensable** | Lot 2 |
 | **US-031** | Consulter le solde et l'historique de la caution | E4 Cautions | **Oui** | Encart dossier locataire | `TenantDetailPage` | **Indispensable** | Lot 2 |
-| **US-032** | Imputation automatique des mois d'avance | E4 Cautions | **Système** | Surplus FIFO → `avances[]` | `commitPaymentAtomic` | Important | Lot 2 |
+| **US-032** | Imputation automatique des mois d'avance | E4 Cautions | **Système** | Avance entrée solde les N premières échéances | `activateLease` + FIFO | Important | Lot 2 |
 | **US-033** | Calculer caution à restituer à la sortie (caution − travaux) | E4 Cautions | **Oui** | Formulaire restitution + reçu | `restituerCaution` | Important | Lot 2 |
 
 ---
 
-### Lot 3 — Frais d'Agence, Travaux, Versements et Relevés
+### Lot 3 — Frais d'Agence, Travaux, Versements et Relevés (Implémenté)
 
 | ID | Titre de la Story | Épopée | Page dans la maquette | Formulaire ou modale à concevoir | Composant ou service principal | Priorité | Lot |
 |---|---|---|:---:|---|---|:---:|:---:|
-| **US-034** | Calculer frais d'agence selon mandat (10% par défaut) | E5 Frais & Versements | **Oui** (`Versements.png`) | Aucune (calcul auto) | `calculateAgencyFees()` | **Indispensable** | Lot 3 |
-| **US-035** | Conserver le taux appliqué sur chaque versement | E5 Frais & Versements | **Système** | Aucune (attribut figé entité) | `Versement.tauxApplique` | **Indispensable** | Lot 3 |
-| **US-036** | Enregistrer les frais d'entrée et les répartir (2 ou 3) | E5 Frais & Versements | **Non** | `EntryFeeSplitModal` (ventilation libre) | `depositService.splitEntryFee()` | Important | Lot 3 |
-| **US-037** | Calculer montant à verser (Loyers − Frais agence − Travaux) | E5 Frais & Versements | **Oui** (`Versements.png`) | Aucune (calcul auto) | `calculateDisbursementAmount()` | **Indispensable** | Lot 3 |
-| **US-038** | Générer le relevé d'un propriétaire pour une période (A4) | E5 Frais & Versements | **Oui** (`Relevé propriétaire.png`) | Aucune (vue A4 print) | `StatementViewer` | **Indispensable** | Lot 3 |
-| **US-039** | Enregistrer le versement effectué (à verser → versé) | E5 Frais & Versements | **Oui** (`Versements.png`) | `DisbursementValidationModal` | `disbursementService.validate()` | **Indispensable** | Lot 3 |
-| **US-040** | Valider et clôturer un mois (figer les chiffres) | E5 Frais & Versements | **Partiel** | `MonthCloseModal` (contrôle & traçabilité) | `financeService.closeMonth()` | Important | Lot 3 |
-| **US-041** | Liste des versements à faire à l'approche du 15 | E5 Frais & Versements | **Oui** (`Versements.png`) | Aucune (filtre et alertes visuelles) | `DisbursementListPage` | Important | Lot 3 |
-| **US-042** | Enregistrer des travaux sur propriété ou logement | E6 Travaux | **Oui** (`Travaux.png`) | `WorkOrderModalForm` | `WorkOrderListPage` | **Indispensable** | Lot 3 |
-| **US-043** | Joindre les justificatifs des travaux (devis, factures) | E6 Travaux | **Partiel** | `WorkOrderAttachmentModal` | `workService.addAttachment()` | Important | Lot 3 |
-| **US-044** | Déduire travaux du versement ou de la caution | E6 Travaux | **Système** | Aucune (indicateur `estRemiseEnEtat`) | `workService.imputeWork()` | **Indispensable** | Lot 3 |
+| **US-034** | Calculer frais d'agence selon mandat (10% par défaut) | E5 Frais & Versements | **Oui** | Calcul auto | `calculerFraisAgence` | **Indispensable** | Lot 3 |
+| **US-035** | Conserver le taux appliqué sur chaque versement | E5 Frais & Versements | **Système** | Taux figé | `Versement.tauxApplique` | **Indispensable** | Lot 3 |
+| **US-036** | Enregistrer les frais d'entrée et les répartir (2 ou 3) | E5 Frais & Versements | **Oui** | Dans `LeaseCreateModal` | `validerRepartitionFraisEntree` | Important | Lot 3 |
+| **US-037** | Calculer montant à verser (Loyers − Frais agence − Travaux) | E5 Frais & Versements | **Oui** | Calcul auto · test 495 500 | `calculerMontantAVerser` | **Indispensable** | Lot 3 |
+| **US-038** | Générer le relevé d'un propriétaire pour une période (A4) | E5 Frais & Versements | **Oui** | Vue A4 impression | `DisbursementsPage` | **Indispensable** | Lot 3 |
+| **US-039** | Enregistrer le versement effectué (à verser → versé) | E5 Frais & Versements | **Oui** | Modale · directrice | `validerVersement` | **Indispensable** | Lot 3 |
+| **US-040** | Valider et clôturer un mois (figer les chiffres) | E5 Frais & Versements | **Oui** | Clôture + correction journal | `cloturerMois` | Important | Lot 3 |
+| **US-041** | Liste des versements à faire à l'approche du 15 | E5 Frais & Versements | **Oui** | Bandeau avant le 15 | `DisbursementsPage` | Important | Lot 3 |
+| **US-042** | Enregistrer des travaux sur propriété ou logement | E6 Travaux | **Oui** | Modale `WorksPage` | `addTravaux` | **Indispensable** | Lot 3 |
+| **US-043** | Joindre les justificatifs des travaux (devis, factures) | E6 Travaux | **Oui** | Fichiers locaux | `Travaux.justificatifs` | Important | Lot 3 |
+| **US-044** | Déduire travaux du versement ou de la caution | E6 Travaux | **Système** | `estRemiseEnEtat` | `computeOwnerStatement` | **Indispensable** | Lot 3 |
 
 ---
 

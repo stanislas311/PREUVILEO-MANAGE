@@ -5,13 +5,14 @@ import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { TenantModalForm } from '@/components/modals/TenantModalForm';
+import { LeaseCreateModal } from '@/components/modals/LeaseCreateModal';
 import { formatFCFA } from '@/utils/currency';
 import { estEnRetard, joursDeRetard, formatMoisAnnee } from '@/utils/dateUtils';
 import { Search, Plus, Phone, ExternalLink, ShieldCheck } from 'lucide-react';
 import { Locataire } from '@/types';
 
 export const TenantListPage: React.FC = () => {
-  const { state, setActiveScreen, addLocataire, updateLocataire } = useAppStore();
+  const { state, setActiveScreen, addLocataire, updateLocataire, addBail } = useAppStore();
   const dateRef = state.config.dateReferenceSimulation;
   const dateParts = dateRef.split('-');
   const moisRef = parseInt(dateParts[1], 10);
@@ -22,6 +23,7 @@ export const TenantListPage: React.FC = () => {
   const [filterSituation, setFilterSituation] = useState('TOUS');
   const [showAddTenant, setShowAddTenant] = useState(false);
   const [editingTenant, setEditingTenant] = useState<Locataire | null>(null);
+  const [leaseForTenant, setLeaseForTenant] = useState<number | null>(null);
 
   const filteredTenants = state.locataires.filter((loc) => {
     const fullName = `${loc.nom} ${loc.prenom}`.toLowerCase();
@@ -226,6 +228,16 @@ export const TenantListPage: React.FC = () => {
                           >
                             Modifier
                           </Button>
+                          {!bail && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-8 px-2.5 text-xs"
+                              onClick={() => setLeaseForTenant(loc.id)}
+                            >
+                              Établir un bail
+                            </Button>
+                          )}
                           <Button
                             variant="outline"
                             size="sm"
@@ -273,6 +285,18 @@ export const TenantListPage: React.FC = () => {
             }
           }}
           initialData={editingTenant}
+        />
+      )}
+
+      {leaseForTenant != null && (
+        <LeaseCreateModal
+          isOpen
+          onClose={() => setLeaseForTenant(null)}
+          onSubmit={(payload) => addBail(payload)}
+          locataires={state.locataires}
+          logements={state.logements}
+          proprietes={state.proprietes}
+          defaultLocataireId={leaseForTenant}
         />
       )}
     </div>

@@ -54,20 +54,20 @@ Ce document recense tous les formulaires, fenêtres modales, dialogues d'alerte 
 | **Modale annulation paiement** | US-023 | **Fait** | Motif obligatoire, restauration échéances via `affectations`, journal. |
 | **`QuittancePreview` + annulation** | US-025–029 | **Fait** | A4, lettres, duplicata, filigrane ANNULÉE ; export PDF = impression navigateur (hors ligne). |
 | **Restitution caution (dossier)** | US-033 | **Fait** | Formulaire inline dossier locataire + reçu ; pas de modale séparée. |
-| **Génération échéances runtime** | US-018 | **Partiel** | Seed 12 mois + à la création de bail les échéances futures restent à brancher au Lot 3/clôture si besoin d’un job périodique. |
-| **Consommation avance entrée sur échéances** | US-032 | **Partiel** | Surplus de paiement → `avances[]` ; imputation progressive des avances d’entrée sur les premiers mois non encore auto-consommée hors seed soldé. |
+| **Génération échéances runtime** | US-018 | **Fait** | `activateLease` génère la durée du bail ; `ensureMonthOpen` à l’ouverture / changement de mois. |
+| **Consommation avance entrée** | US-032 | **Fait** | Avance d’entrée soldée FIFO sur les N premières échéances + quittance. |
 
 ---
 
-### 1.4 Frais, Versements & Travaux (Lot 3 — E5, E6)
+### 1.4 Frais, Versements & Travaux (Lot 3 — E5, E6) — **Implémenté**
 
-| Composant à concevoir | Story | Règle CDC | Description & Fonctionnalité |
+| Composant | Story | Statut | Notes |
 |---|---|---|---|
-| **`EntryFeeSplitModal`** | US-036 | RG-12, RG-26, BF-24 | Formulaire de ventilation des frais d'entrée (1 mois de loyer). La répartition se saisit librement entre 2 parties (démarcheur, propriétaire) ou 3 parties (démarcheur, propriétaire, agence). Règle stricte : la somme des parts doit égaler le montant exact du mois de loyer. |
-| **`DisbursementValidationModal`** | US-039 | RG-28, BF-26 | Validation du versement au propriétaire réservée à la directrice : récapitulatif `Loyers encaissés − Frais agence (10%) − Travaux = Net à verser`, mode de paiement et référence. Statut passe de « À verser » à « Versé ». |
-| **`MonthCloseModal`** | US-040 | RG-16, BF-16 | Dialogue de validation et clôture d'un mois de gestion. Fige les chiffres financiers du mois concerné. Une correction ultérieure reste possible mais obligatoirement tracée au journal d'audit (non irréversible). |
-| **`WorkOrderModalForm`** | US-042 | RG-37, BF-33 | Enregistrement d'un ordre de travail : Propriété / Logement, Description, Montant (entier FCFA), Date, Accord du propriétaire, Statut (En cours, Terminé), Type d'imputation (Travaux courants déduits du versement propriétaire OU remise en état déduite de la caution). |
-| **`WorkOrderAttachmentModal`** | US-043 | RG-37, BF-33 | Gestionnaire de pièces jointes pour les travaux : devis, factures d'artisans et photos avant/après. |
+| **Répartition frais d'entrée** | US-036 | **Fait** | Intégrée à `LeaseCreateModal` (2 ou 3 parties, somme = 1 mois). |
+| **Validation versement** | US-039 | **Fait** | Modale dans `DisbursementsPage`, réservée à la directrice. |
+| **Clôture de mois** | US-040 | **Fait** | Chiffres figés + correction ultérieure tracée au journal. |
+| **Ordre de travail** | US-042–044 | **Fait** | `WorksPage` : justificatifs locaux, imputation versement ou caution. |
+| **Seuil d’accord propriétaire** | US-042 | **Ouvert** | Non défini dans le CDC. Aucun seuil inventé : case « accord obtenu » obligatoire. |
 
 ---
 

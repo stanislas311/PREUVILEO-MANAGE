@@ -361,6 +361,7 @@ export const PropertyDetailPage: React.FC = () => {
           isOpen={showCreateLease}
           onClose={() => setShowCreateLease(false)}
           onSubmit={(data) => addBail(data)}
+          // payload LeaseCreatePayload : échéances + caution + avance + quittances
           locataires={state.locataires}
           logements={state.logements}
           proprietes={state.proprietes}

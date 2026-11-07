@@ -39,13 +39,19 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
   const arrearsCount = state.echeances.filter(
     (e) => e.statut !== 'SOLDEE' && e.resteDu > 0 && estEnRetard(e, dateRef)
   ).length;
+  const aVerserCount = state.versements.filter((v) => v.statut === 'A_VERSER').length;
 
   const navItems: NavItem[] = [
     { id: 'dashboard', label: 'Tableau de bord', icon: <LayoutDashboard size={18} strokeWidth={1.75} /> },
     { id: 'owners', label: 'Propriétaires', icon: <Building2 size={18} strokeWidth={1.75} /> },
     { id: 'tenants', label: 'Locataires', icon: <Users size={18} strokeWidth={1.75} /> },
     { id: 'rents', label: 'Loyers', icon: <Wallet size={18} strokeWidth={1.75} /> },
-    { id: 'disbursements', label: 'Versements', icon: <ArrowLeftRight size={18} strokeWidth={1.75} /> },
+    {
+      id: 'disbursements',
+      label: 'Versements',
+      icon: <ArrowLeftRight size={18} strokeWidth={1.75} />,
+      badge: aVerserCount > 0 ? aVerserCount : undefined,
+    },
     {
       id: 'arrears',
       label: 'Impayés',

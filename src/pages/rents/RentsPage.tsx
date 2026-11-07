@@ -74,12 +74,11 @@ function shiftMonth(mois: number, annee: number, delta: number) {
 export const RentsPage: React.FC = () => {
   const {
     state,
-    enregistrerPaiement: _ep,
+    ensureMonthOpen,
     annulerPaiement,
     annulerQuittance,
     genererDuplicataQuittance,
   } = useAppStore();
-  void _ep;
 
   const dateRef = state.config.dateReferenceSimulation;
   const [y0, m0] = dateRef.split('-').map(Number);
@@ -178,8 +177,14 @@ export const RentsPage: React.FC = () => {
     [state.quittances]
   );
 
+  React.useEffect(() => {
+    ensureMonthOpen(mois, annee);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mois, annee]);
+
   const navigate = (delta: number) => {
     const next = shiftMonth(mois, annee, delta);
+    ensureMonthOpen(next.mois, next.annee);
     setMois(next.mois);
     setAnnee(next.annee);
   };

@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/Badge';
 import { RentRevisionModal } from '@/components/modals/RentRevisionModal';
 import { InspectionModal } from '@/components/modals/InspectionModal';
 import { TenantModalForm } from '@/components/modals/TenantModalForm';
+import { LeaseCreateModal } from '@/components/modals/LeaseCreateModal';
 import { formatFCFA } from '@/utils/currency';
 import { formatDateFR, formatMoisAnnee, estEnRetard, joursDeRetard } from '@/utils/dateUtils';
 import { cn } from '@/lib/utils';
@@ -23,7 +24,7 @@ import {
 import { EtatDesLieux } from '@/types';
 
 export const TenantDetailPage: React.FC = () => {
-  const { state, setActiveScreen, updateLocataire, restituerCaution } = useAppStore();
+  const { state, setActiveScreen, updateLocataire, restituerCaution, addBail } = useAppStore();
   const dateRef = state.config.dateReferenceSimulation;
   const dateParts = dateRef.split('-');
   const moisRef = parseInt(dateParts[1], 10);
@@ -66,6 +67,7 @@ export const TenantDetailPage: React.FC = () => {
   const [showEditTenant, setShowEditTenant] = useState(false);
   const [showRentRevision, setShowRentRevision] = useState(false);
   const [showInspection, setShowInspection] = useState(false);
+  const [showCreateLease, setShowCreateLease] = useState(false);
   const [travauxSortie, setTravauxSortie] = useState('0');
   const [restitutionMsg, setRestitutionMsg] = useState<string | null>(null);
 
@@ -231,7 +233,12 @@ export const TenantDetailPage: React.FC = () => {
                 </button>
               </div>
             ) : (
-              <p className="text-[13px] text-slate-400">Aucun contrat actif.</p>
+              <div className="space-y-2">
+                <p className="text-[13px] text-slate-400">Aucun contrat actif.</p>
+                <Button size="sm" variant="accent" onClick={() => setShowCreateLease(true)}>
+                  Établir un bail
+                </Button>
+              </div>
             )}
           </section>
 
@@ -621,6 +628,18 @@ export const TenantDetailPage: React.FC = () => {
           bail={bail}
           locataire={tenant}
           logement={logement || undefined}
+        />
+      )}
+
+      {showCreateLease && (
+        <LeaseCreateModal
+          isOpen
+          onClose={() => setShowCreateLease(false)}
+          onSubmit={(payload) => addBail(payload)}
+          locataires={state.locataires}
+          logements={state.logements}
+          proprietes={state.proprietes}
+          defaultLocataireId={tenant.id}
         />
       )}
 

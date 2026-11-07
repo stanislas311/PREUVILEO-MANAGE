@@ -5,12 +5,15 @@ import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { formatFCFA } from '@/utils/currency';
 import { validerRepartitionFraisEntree } from '@/utils/financialCalculations';
-import { Bail, Locataire, Logement, Propriete } from '@/types';
+import { Locataire, Logement, Propriete } from '@/types';
+import type { LeaseCreatePayload } from '@/services/leaseService';
+
+export type { LeaseCreatePayload };
 
 interface LeaseCreateModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (lease: Omit<Bail, 'id' | 'statut' | 'dateCreation'>) => void;
+  onSubmit: (payload: LeaseCreatePayload) => void;
   locataires: Locataire[];
   logements: Logement[];
   proprietes: Propriete[];
@@ -95,18 +98,25 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
       return;
     }
 
-    // Strictement conforme au modèle Bail du diagramme de classes
     onSubmit({
-      locataireId: Number(locataireId),
-      logementId: Number(logementId),
-      dateEntree,
-      dateSortie: dateSortie ? dateSortie : undefined,
-      loyerConvenu: Number(loyerConvenu),
-      moisCaution: Number(moisCaution),
-      montantCaution: Number(montantCaution),
-      moisAvance: Number(moisAvance),
-      montantAvance: Number(montantAvance),
-      fraisEntree: Number(montantFraisEntreeTotal),
+      bail: {
+        locataireId: Number(locataireId),
+        logementId: Number(logementId),
+        dateEntree,
+        dateSortie: dateSortie ? dateSortie : undefined,
+        loyerConvenu: Number(loyerConvenu),
+        moisCaution: Number(moisCaution),
+        montantCaution: Number(montantCaution),
+        moisAvance: Number(moisAvance),
+        montantAvance: Number(montantAvance),
+        fraisEntree: Number(montantFraisEntreeTotal),
+      },
+      fraisEntreeSplit: {
+        nombreParties,
+        partDemarcheur,
+        partProprietaire,
+        partEntreprise: nombreParties === 3 ? partEntreprise : undefined,
+      },
     });
     onClose();
   };
