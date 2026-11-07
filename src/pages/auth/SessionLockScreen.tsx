@@ -2,13 +2,9 @@ import React, { useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Lock, ArrowRight, LogOut } from 'lucide-react';
+import { Lock, LogOut } from 'lucide-react';
+import ramiaLogo from '@/assets/logo/ramia-logo.png';
 
-/**
- * Écran de verrouillage de session.
- * S'affiche lorsque l'utilisateur verrouille manuellement sa session
- * ou après une période d'inactivité (paramètre config.delaiVerrouillageMinutes).
- */
 export const SessionLockScreen: React.FC = () => {
   const { state, unlockSession, logout } = useAppStore();
   const [motDePasse, setMotDePasse] = useState('');
@@ -21,157 +17,55 @@ export const SessionLockScreen: React.FC = () => {
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
     setErreur(null);
-    const success = unlockSession(motDePasse);
-    if (!success) {
+    if (!unlockSession(motDePasse)) {
       setErreur('Mot de passe incorrect.');
       setMotDePasse('');
     }
   };
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100vh',
-        width: '100vw',
-        backgroundColor: '#0D204C',
-        position: 'relative',
-      }}
-    >
-      {/* Carte de déverrouillage */}
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '420px',
-          backgroundColor: '#FFFFFF',
-          borderRadius: '20px',
-          padding: '40px 32px',
-          boxShadow: '0 24px 60px rgba(0, 0, 0, 0.35)',
-          textAlign: 'center',
-        }}
-      >
-        {/* Icône de verrouillage */}
-        <div
-          style={{
-            width: '72px',
-            height: '72px',
-            borderRadius: '50%',
-            backgroundColor: '#EAF0FB',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto 20px',
-          }}
-        >
-          <Lock size={30} color="#1565C0" />
+    <div className="flex h-full items-center justify-center bg-[#F4F6F8] p-4 dark:bg-slate-950">
+      <div className="w-full max-w-sm rounded-2xl border border-slate-200/80 bg-white p-7 shadow-[0_8px_40px_rgba(15,23,42,0.08)] dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-50 p-1.5 dark:bg-slate-800">
+            <img src={ramiaLogo} alt="" className="h-full w-full object-contain" />
+          </div>
+          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#0071D7]/10 text-[16px] font-semibold text-[#0071D7]">
+            {initials}
+          </div>
+          <h1 className="mt-3 text-[18px] font-semibold text-slate-900 dark:text-white">
+            Session verrouillée
+          </h1>
+          <p className="mt-1 text-[13px] text-slate-500">
+            {state.currentUser
+              ? `${state.currentUser.prenom} ${state.currentUser.nom}`
+              : 'Utilisateur'}
+          </p>
         </div>
 
-        <h2
-          style={{
-            fontFamily: 'var(--font-serif)',
-            fontSize: '24px',
-            fontWeight: 700,
-            color: '#0D204C',
-            marginBottom: '4px',
-          }}
-        >
-          Session verrouillée
-        </h2>
-
-        {/* Identité utilisateur */}
-        <div style={{ marginBottom: '24px' }}>
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '10px',
-              marginTop: '12px',
-              padding: '8px 16px',
-              backgroundColor: '#F4F6FB',
-              borderRadius: '9999px',
-            }}
-          >
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '50%',
-                backgroundColor: '#EAF0FB',
-                color: '#1565C0',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 700,
-                fontSize: '12px',
-              }}
-            >
-              {initials}
-            </div>
-            <span style={{ fontWeight: 600, fontSize: '14px', color: '#0D204C' }}>
-              {state.currentUser ? `${state.currentUser.prenom} ${state.currentUser.nom}` : 'Utilisateur'}
-            </span>
-          </div>
-        </div>
-
-        {/* Message d'erreur */}
-        {erreur && (
-          <div
-            style={{
-              backgroundColor: '#FAECE8',
-              border: '1px solid #F1CFC8',
-              color: '#B83A2E',
-              padding: '10px 14px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              marginBottom: '16px',
-              fontWeight: 500,
-            }}
-          >
-            {erreur}
-          </div>
-        )}
-
-        {/* Formulaire de déverrouillage */}
-        <form onSubmit={handleUnlock} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <form onSubmit={handleUnlock} className="space-y-3.5">
           <Input
             label="Mot de passe"
             type="password"
             value={motDePasse}
             onChange={(e) => setMotDePasse(e.target.value)}
-            placeholder="••••••••••••"
-            required
+            prefixIcon={<Lock className="h-4 w-4" />}
+            error={erreur || undefined}
+            autoFocus
           />
-
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            iconRight={<ArrowRight size={18} />}
-            style={{ width: '100%' }}
-          >
+          <Button type="submit" variant="primary" className="h-10 w-full">
             Déverrouiller
           </Button>
-        </form>
-
-        {/* Lien déconnexion */}
-        <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #DDE3F0' }}>
-          <button
-            onClick={logout}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontSize: '13px',
-              color: '#5A6A85',
-              fontWeight: 500,
-            }}
+          <Button
+            type="button"
+            variant="ghost"
+            className="w-full"
+            onClick={() => logout()}
+            iconLeft={<LogOut size={14} />}
           >
-            <LogOut size={14} />
-            <span>Se déconnecter</span>
-          </button>
-        </div>
+            Se déconnecter
+          </Button>
+        </form>
       </div>
     </div>
   );

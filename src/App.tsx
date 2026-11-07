@@ -1,8 +1,12 @@
 import React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useAppStore } from '@/store/useAppStore';
+import { useTheme } from '@/hooks/useTheme';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { SessionLockScreen } from '@/pages/auth/SessionLockScreen';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { DesktopShell } from '@/components/layout/DesktopShell';
+import { PageTransition } from '@/components/ui/PageTransition';
 import { DashboardPage } from '@/pages/dashboard/DashboardPage';
 import { OwnerListPage } from '@/pages/owners/OwnerListPage';
 import { PropertyDetailPage } from '@/pages/owners/PropertyDetailPage';
@@ -17,6 +21,7 @@ import { ArrearsPage } from '@/pages/arrears/ArrearsPage';
 import { VacanciesPage } from '@/pages/vacancies/VacanciesPage';
 import { ReportsPage } from '@/pages/reports/ReportsPage';
 import { DesignSystemPage } from '@/pages/design-system/DesignSystemPage';
+import { Toaster } from 'sonner';
 
 const screenTitles: Record<string, string> = {
   dashboard: 'Tableau de bord',
@@ -71,44 +76,56 @@ function ActivePage({ screen }: { screen: string }) {
 }
 
 export const App: React.FC = () => {
-  const { state, setActiveScreen } = useAppStore();
+  const { state } = useAppStore();
+  useTheme();
 
-  React.useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('screen') === 'design-system' || window.location.hash === '#design-system') {
-        setActiveScreen('design_system');
-      }
-    }
-  }, [setActiveScreen]);
+  const isDesignSystemUrl =
+    typeof window !== 'undefined' &&
+    (new URLSearchParams(window.location.search).get('screen') === 'design-system' ||
+      window.location.hash === '#design-system');
 
-  // 0. Accès direct au Design System (depuis la page de connexion, l'URL ?screen=design-system, ou l'admin)
-  const isDesignSystem =
-    state.activeScreen === 'design_system' ||
-    (typeof window !== 'undefined' &&
-      (new URLSearchParams(window.location.search).get('screen') === 'design-system' ||
-        window.location.hash === '#design-system'));
-
-  if (isDesignSystem) {
-    return <DesignSystemPage />;
-  }
-
-  // 1. Pas d'utilisateur connecté → Login
-  if (!state.currentUser) {
-    return <LoginPage />;
-  }
-
-  // 2. Session verrouillée → Écran de verrouillage
-  if (state.isLocked) {
-    return <SessionLockScreen />;
-  }
-
-  // 3. Utilisateur authentifié → Layout principal + page active
   const screen = state.activeScreen || 'dashboard';
 
+  let authKey = 'authenticated';
+  if (isDesignSystemUrl) authKey = 'design-system';
+  else if (!state.currentUser) authKey = 'login';
+  else if (state.isLocked) authKey = 'lock';
+
   return (
-    <AppLayout title={screenTitles[screen]}>
-      <ActivePage screen={screen} />
-    </AppLayout>
+    <DesktopShell>
+      <Toaster position="top-right" richColors closeButton />
+      <AnimatePresence mode="wait">
+        {isDesignSystemUrl ? (
+          <PageTransition key="design-system" screenKey="design-system" className="h-full">
+            <DesignSystemPage />
+          </PageTransition>
+        ) : !state.currentUser ? (
+          <PageTransition key="login" screenKey="login" className="h-full min-h-0">
+            <LoginPage />
+          </PageTransition>
+        ) : state.isLocked ? (
+          <PageTransition key="lock" screenKey="lock" className="h-full min-h-0">
+            <SessionLockScreen />
+          </PageTransition>
+        ) : (
+          <motion.div
+            key={authKey}
+            className="h-full min-h-0"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+          >
+            <AppLayout title={screenTitles[screen]}>
+              <AnimatePresence mode="wait">
+                <PageTransition screenKey={screen}>
+                  <ActivePage screen={screen} />
+                </PageTransition>
+              </AnimatePresence>
+            </AppLayout>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </DesktopShell>
   );
 };

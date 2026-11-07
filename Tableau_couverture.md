@@ -62,26 +62,30 @@ Ce document référence l'intégralité des 66 user stories du Backlog produit (
 
 ---
 
-### Lot 2 — Loyers, Paiements, Quittances et Cautions (Évaluation initiale)
+### Lot 2 — Loyers, Paiements, Quittances et Cautions (Implémenté · capturé)
+
+> Écrans validés : `Loyers.png`, `Enregistrer un paiement.png`, `Quittance de loyer.png`, `Dossier locataire.png` (caution).
+> Services : `paymentService.commitPaymentAtomic`, `quittanceNumberService`, store `enregistrerPaiement` / `annulerPaiement` / `restituerCaution`.
+> Tests Vitest : partiel+complément, 2 mois d’avance, doublon, numéros consécutifs, échec atomique, annulation.
 
 | ID | Titre de la Story | Épopée | Page dans la maquette | Formulaire ou modale à concevoir | Composant ou service principal | Priorité | Lot |
 |---|---|---|:---:|---|---|:---:|:---:|
-| **US-018** | Génération automatique des échéances mensuelles (au 10) | E3 Loyers | **Système** (`Loyers.png`) | Aucune (service d'arrière-plan) | `scheduleService.generateDueDates()` | **Indispensable** | Lot 2 |
-| **US-019** | Enregistrer un paiement (≤ 5 champs) | E3 Loyers | **Oui** (`Enregistrer un paiement.png`) | `PaymentModalForm` (5 champs max) | `PaymentModalForm` | **Indispensable** | Lot 2 |
-| **US-020** | Paiement partiel, multiple ou en avance (répartition FIFO) | E3 Loyers | **Oui** (`Enregistrer un paiement.png`) | Aucune (calcul temps réel) | `PaymentAllocationPreview` | **Indispensable** | Lot 2 |
-| **US-021** | Avertissement de doublon probable avant validation | E3 Loyers | **Non** | `DuplicatePaymentAlertModal` | `paymentService.checkDuplicate()` | Important | Lot 2 |
-| **US-022** | Consulter la situation d'un locataire (solde, échéances) | E3 Loyers | **Oui** (`Dossier locataire.png`) | Aucune (vue dossier tabulée) | `TenantDetailPage` | **Indispensable** | Lot 2 |
-| **US-023** | Annuler un paiement saisi par erreur avec motif | E3 Loyers | **Non** | `PaymentCancelModal` (motif obligatoire) | `paymentService.cancelPayment()` | Important | Lot 2 |
-| **US-024** | Afficher le tableau des loyers d'un mois par propriété | E3 Loyers | **Oui** (`Loyers.png`) | Aucune (tableau principal) | `RentManagementPage` | **Indispensable** | Lot 2 |
-| **US-025** | Éditer une quittance pour chaque encaissement (Annexe B) | E3 Loyers | **Oui** (`Quittance de loyer.png`) | Aucune (vue A4 d'impression) | `ReceiptViewer` | **Indispensable** | Lot 2 |
-| **US-026** | Montant de la quittance en chiffres et toutes lettres | E3 Loyers | **Oui** (`Quittance de loyer.png`) | Aucune (calcul automatique) | `numberToWords.ts` | **Indispensable** | Lot 2 |
-| **US-027** | Numéros de quittance séquentiels sans doublon ni trou | E3 Loyers | **Système** | Aucune (compteur atomique) | `receiptService.getNextNumber()` | **Indispensable** | Lot 2 |
-| **US-028** | Imprimer en A4 ou exporter en PDF & duplicata | E3 Loyers | **Oui** (`Quittance de loyer.png`) | Aucune (styles print `@media print`) | `ReceiptPrintView` | **Indispensable** | Lot 2 |
-| **US-029** | Annuler une quittance (numéro conservé, ANNULÉE) | E3 Loyers | **Non** | `ReceiptCancelModal` | `receiptService.cancelReceipt()` | Important | Lot 2 |
-| **US-030** | Enregistrer caution et avance à l'entrée | E4 Cautions | **Oui** (`Dossier locataire.png`) | Formulaire dans `LeaseCreateModal` | `LeaseCreateModal` | **Indispensable** | Lot 2 |
-| **US-031** | Consulter le solde et l'historique de la caution | E4 Cautions | **Oui** (`Dossier locataire.png`) | Aucune (encart dédié) | `DepositTrackingTab` | **Indispensable** | Lot 2 |
-| **US-032** | Imputation automatique des mois d'avance | E4 Cautions | **Système** | Aucune (logique store) | `leaseService` | Important | Lot 2 |
-| **US-033** | Calculer caution à restituer à la sortie (caution − travaux) | E4 Cautions | **Partiel** | `DepositRefundModal` (reçu restitution) | `depositService.refundDeposit()` | Important | Lot 2 |
+| **US-018** | Génération automatique des échéances mensuelles (au 10) | E3 Loyers | **Système** | Seed 12 mois + génération à l’entrée bail | `seedData.buildEcheances` | **Indispensable** | Lot 2 |
+| **US-019** | Enregistrer un paiement (≤ 5 champs) | E3 Loyers | **Oui** | `PaymentDrawer` (tiroir, 5 champs) | `PaymentDrawer` | **Indispensable** | Lot 2 |
+| **US-020** | Paiement partiel, multiple ou en avance (répartition FIFO) | E3 Loyers | **Oui** | Aperçu temps réel dans le tiroir | `affecterPaiementFIFO` / `previewAllocation` | **Indispensable** | Lot 2 |
+| **US-021** | Avertissement de doublon probable avant validation | E3 Loyers | **Oui** (intégré tiroir) | Alerte + case de confirmation | `checkDuplicatePayment` | Important | Lot 2 |
+| **US-022** | Consulter la situation d'un locataire (solde, échéances) | E3 Loyers | **Oui** | Aucune | `TenantDetailPage` | **Indispensable** | Lot 2 |
+| **US-023** | Annuler un paiement saisi par erreur avec motif | E3 Loyers | **Oui** | Modale motif obligatoire | `cancelPaymentAtomic` | Important | Lot 2 |
+| **US-024** | Afficher le tableau des loyers d'un mois par propriété | E3 Loyers | **Oui** | Navigation mois + grille chaleur | `RentsPage` | **Indispensable** | Lot 2 |
+| **US-025** | Éditer une quittance pour chaque encaissement (Annexe B) | E3 Loyers | **Oui** | Vue A4 | `QuittancePreview` | **Indispensable** | Lot 2 |
+| **US-026** | Montant de la quittance en chiffres et toutes lettres | E3 Loyers | **Oui** | Automatique à l’émission | `numberToFrenchWords` | **Indispensable** | Lot 2 |
+| **US-027** | Numéros de quittance séquentiels sans doublon ni trou | E3 Loyers | **Système** | Compteur encapsulé, consommé au commit | `quittanceNumberService` | **Indispensable** | Lot 2 |
+| **US-028** | Imprimer en A4 ou exporter en PDF & duplicata | E3 Loyers | **Oui** | `window.print` + marquage duplicata | `QuittancePreview` | **Indispensable** | Lot 2 |
+| **US-029** | Annuler une quittance (numéro conservé, ANNULÉE) | E3 Loyers | **Oui** | Modale motif + filigrane | `cancelQuittance` | Important | Lot 2 |
+| **US-030** | Enregistrer caution et avance à l'entrée | E4 Cautions | **Oui** | `LeaseCreateModal` (2+2 mois) | `LeaseCreateModal` + `SEED_CAUTIONS` | **Indispensable** | Lot 2 |
+| **US-031** | Consulter le solde et l'historique de la caution | E4 Cautions | **Oui** | Encart dossier locataire | `TenantDetailPage` | **Indispensable** | Lot 2 |
+| **US-032** | Imputation automatique des mois d'avance | E4 Cautions | **Système** | Surplus FIFO → `avances[]` | `commitPaymentAtomic` | Important | Lot 2 |
+| **US-033** | Calculer caution à restituer à la sortie (caution − travaux) | E4 Cautions | **Oui** | Formulaire restitution + reçu | `restituerCaution` | Important | Lot 2 |
 
 ---
 

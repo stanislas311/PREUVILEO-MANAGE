@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { Card } from '@/components/ui/card';
 import { UnitModalForm } from '@/components/modals/UnitModalForm';
 import { LeaseCreateModal } from '@/components/modals/LeaseCreateModal';
 import { formatFCFA } from '@/utils/currency';
@@ -10,10 +11,13 @@ import {
   Plus,
   Key,
   FileCheck,
-  Building,
+  Building2,
   Zap,
   Droplet,
   ExternalLink,
+  ChevronRight,
+  ShieldCheck,
+  Wrench,
 } from 'lucide-react';
 
 export const PropertyDetailPage: React.FC = () => {
@@ -34,8 +38,8 @@ export const PropertyDetailPage: React.FC = () => {
 
   if (!property) {
     return (
-      <div style={{ padding: '30px' }}>
-        <p>Propriété introuvable.</p>
+      <div className="p-8">
+        <p className="text-sm text-slate-500 mb-4">Propriété introuvable.</p>
         <Button variant="outline" onClick={() => setActiveScreen('owners')}>
           Retour aux propriétaires
         </Button>
@@ -46,77 +50,68 @@ export const PropertyDetailPage: React.FC = () => {
   const occupesCount = logements.filter((l) => l.statut === 'OCCUPE').length;
   const vacantsCount = logements.filter((l) => l.statut === 'VACANT').length;
   const loyerTotalPotentiel = logements.reduce((s, l) => s + l.loyerMensuel, 0);
+  const occupancyRate = logements.length > 0 ? Math.round((occupesCount / logements.length) * 100) : 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* 1. Fil d'Ariane & Retour */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
+    <div className="rentila-page">
+      <nav className="flex items-center gap-2 text-[13px] text-slate-500" aria-label="Breadcrumb">
         <button
           onClick={() => setActiveScreen('owners')}
-          style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#1565C0', fontWeight: 600 }}
+          className="inline-flex items-center gap-1.5 font-medium text-[#0071D7] hover:text-[#005bb0] transition-colors"
         >
-          <ArrowLeft size={16} />
+          <ArrowLeft className="h-3.5 w-3.5" />
           <span>Propriétaires</span>
         </button>
-        <span style={{ color: '#8FA4CC' }}>/</span>
-        <span style={{ color: '#5A6A85' }}>{owner ? `${owner.nom} ${owner.prenom || ''}` : 'Propriétaire'}</span>
-        <span style={{ color: '#8FA4CC' }}>/</span>
-        <span style={{ color: '#0D204C', fontWeight: 600 }}>{property.nom}</span>
-      </div>
+        <ChevronRight className="h-3 w-3 text-slate-400" />
+        <span className="truncate max-w-[200px]">
+          {owner ? `${owner.nom} ${owner.prenom || ''}`.trim() : 'Propriétaire'}
+        </span>
+        <ChevronRight className="h-3 w-3 text-slate-400" />
+        <span className="font-semibold text-slate-900 truncate max-w-[240px]">
+          {property.nom}
+        </span>
+      </nav>
 
-      {/* 2. Carte En-tête Propriété */}
-      <div
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: '16px',
-          border: '1px solid #DDE3F0',
-          padding: '24px 28px',
-          boxShadow: '0 2px 8px rgba(13, 32, 76, 0.05)',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-          <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
-            <div
-              style={{
-                width: '64px',
-                height: '64px',
-                borderRadius: '12px',
-                backgroundColor: '#EAF0FB',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <Building size={32} color="#1565C0" />
+      {/* 2. En-tête de la Propriété */}
+      <Card className="rentila-card border-0 p-5 shadow-none sm:p-6">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 pb-6 border-b border-slate-100">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-lg bg-sky-50 border border-sky-100 flex items-center justify-center shrink-0 text-[#0071D7]">
+              <Building2 className="h-6 w-6" />
             </div>
-
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '26px', fontWeight: 700, color: '#0D204C' }}>
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-xl font-semibold tracking-normal text-slate-900">
                   {property.nom}
-                </h2>
+                </h1>
                 {owner?.estRamiaGroup ? (
                   <Badge variant="actif">Patrimoine propre</Badge>
                 ) : (
                   <Badge variant="neutre">Propriété de tiers</Badge>
                 )}
+                <span className="text-[12px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 tabular-nums">
+                  {property.code}
+                </span>
               </div>
-
-              <div style={{ fontSize: '13px', color: '#5A6A85', marginTop: '4px' }}>
-                {property.localite} {property.adresse ? `· ${property.adresse}` : ''} · <strong>{property.nombreLogements} logements déclarés</strong> ({logements.length} configurés)
-              </div>
-
-              <div style={{ fontSize: '12px', color: '#8FA4CC', marginTop: '2px' }}>
-                Propriétaire bailleur : <strong style={{ color: '#0D204C' }}>{owner?.nom} {owner?.prenom || ''}</strong> ({owner?.telephone})
-              </div>
+              <p className="text-xs text-slate-500">
+                {property.localite} {property.adresse ? `· ${property.adresse}` : ''} ·{' '}
+                <span className="font-medium text-slate-700">{property.nombreLogements} logements prévus</span>{' '}
+                ({logements.length} configurés)
+              </p>
+              <p className="text-xs text-slate-500">
+                Bailleur :{' '}
+                <span className="font-medium text-slate-800">
+                  {owner?.nom} {owner?.prenom || ''}
+                </span>{' '}
+                <span className="text-slate-400">({owner?.telephone})</span>
+              </p>
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '12px' }}>
+          <div className="flex items-center gap-2 self-stretch lg:self-auto justify-end">
             <Button
               variant="primary"
-              iconLeft={<Plus size={16} />}
+              iconLeft={<Plus className="h-4 w-4" />}
               onClick={() => setShowAddUnit(true)}
             >
               Ajouter un logement
@@ -124,244 +119,229 @@ export const PropertyDetailPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Bloc Mandat & Chiffres clés */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-            gap: '16px',
-            marginTop: '20px',
-            paddingTop: '20px',
-            borderTop: '1px solid #F1F5F9',
-          }}
-        >
-          <div style={{ backgroundColor: '#F8FAFD', padding: '12px 16px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: '#5A6A85', textTransform: 'uppercase' }}>Mandat de gestion</div>
-            <div style={{ fontSize: '14px', fontWeight: 700, color: '#0D204C', marginTop: '2px' }}>
+        {/* 3. Indicateurs clés de la propriété */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-5">
+          <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-100">
+            <div className="flex items-center gap-2 text-xs font-medium text-slate-500 mb-1">
+              <ShieldCheck className="h-4 w-4 text-[#0071D7]" />
+              <span>Mandat de gestion</span>
+            </div>
+            <div className="text-sm font-semibold text-slate-900">
               {mandat ? `Mandat #${mandat.id} (${mandat.tauxCommission}%)` : 'Gestion directe agence'}
             </div>
-            <div style={{ fontSize: '11px', color: '#8FA4CC' }}>
-              {mandat ? `Valable jusqu'au ${mandat.dateFin}` : 'Sans intermédiaire'}
+            <div className="text-xs text-slate-500 mt-0.5">
+              {mandat ? `Échéance au ${mandat.dateFin}` : 'Sans intermédiaire tiers'}
             </div>
           </div>
 
-          <div style={{ backgroundColor: '#F8FAFD', padding: '12px 16px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: '#5A6A85', textTransform: 'uppercase' }}>Taux d'occupation</div>
-            <div style={{ fontSize: '14px', fontWeight: 700, color: '#1A6B3E', marginTop: '2px' }}>
-              {occupesCount} / {logements.length} occupés ({logements.length > 0 ? Math.round((occupesCount / logements.length) * 100) : 0}%)
+          <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-100">
+            <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-1">
+              <span>Taux d'occupation</span>
+              <span className="text-emerald-700 font-semibold">{occupancyRate}%</span>
             </div>
-            <div style={{ fontSize: '11px', color: '#8FA4CC' }}>{vacantsCount} logement(s) vacant(s)</div>
+            <div className="text-sm font-semibold text-slate-900">
+              {occupesCount} / {logements.length} occupés
+            </div>
+            <div className="text-xs text-slate-500 mt-0.5">
+              {vacantsCount} logement(s) vacant(s)
+            </div>
           </div>
 
-          <div style={{ backgroundColor: '#F8FAFD', padding: '12px 16px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: '#5A6A85', textTransform: 'uppercase' }}>Potentiel locatif total</div>
-            <div style={{ fontSize: '14px', fontWeight: 700, color: '#0D204C', marginTop: '2px' }}>
-              {formatFCFA(loyerTotalPotentiel)} / mois
+          <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-100">
+            <div className="text-xs font-medium text-slate-500 mb-1">Potentiel locatif mensuel</div>
+            <div className="text-sm font-semibold text-slate-900 tabular-nums">
+              {formatFCFA(loyerTotalPotentiel)}
             </div>
-            <div style={{ fontSize: '11px', color: '#8FA4CC' }}>Hors charges additionnelles</div>
+            <div className="text-xs text-slate-500 mt-0.5">Somme des loyers hors charges</div>
           </div>
         </div>
-      </div>
+      </Card>
 
-      {/* 3. Onglets : Logements / Documents / Historique */}
-      <div style={{ display: 'flex', borderBottom: '1px solid #DDE3F0', gap: '24px' }}>
+      {/* 4. Onglets de gestion */}
+      <div className="flex items-center gap-6 border-b border-slate-200">
         <button
           onClick={() => setActiveTab('logements')}
-          style={{
-            padding: '10px 4px',
-            fontSize: '14px',
-            fontWeight: activeTab === 'logements' ? 700 : 500,
-            color: activeTab === 'logements' ? '#1565C0' : '#5A6A85',
-            borderBottom: activeTab === 'logements' ? '2px solid #1565C0' : 'none',
-          }}
+          className={`pb-3 text-sm font-medium transition-colors relative ${
+            activeTab === 'logements'
+              ? 'text-[#0071D7] font-semibold border-b-2 border-[#0071D7] -mb-[1px]'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
         >
           Logements ({logements.length})
         </button>
         <button
           onClick={() => setActiveTab('documents')}
-          style={{
-            padding: '10px 4px',
-            fontSize: '14px',
-            fontWeight: activeTab === 'documents' ? 700 : 500,
-            color: activeTab === 'documents' ? '#1565C0' : '#5A6A85',
-            borderBottom: activeTab === 'documents' ? '2px solid #1565C0' : 'none',
-          }}
+          className={`pb-3 text-sm font-medium transition-colors relative ${
+            activeTab === 'documents'
+              ? 'text-[#0071D7] font-semibold border-b-2 border-[#0071D7] -mb-[1px]'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
         >
           Documents & Contrats
         </button>
         <button
           onClick={() => setActiveTab('historique')}
-          style={{
-            padding: '10px 4px',
-            fontSize: '14px',
-            fontWeight: activeTab === 'historique' ? 700 : 500,
-            color: activeTab === 'historique' ? '#1565C0' : '#5A6A85',
-            borderBottom: activeTab === 'historique' ? '2px solid #1565C0' : 'none',
-          }}
+          className={`pb-3 text-sm font-medium transition-colors relative ${
+            activeTab === 'historique'
+              ? 'text-[#0071D7] font-semibold border-b-2 border-[#0071D7] -mb-[1px]'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
         >
-          Historique des travaux & incidents
+          Historique des travaux
         </button>
       </div>
 
-      {/* 4. Table des logements */}
+      {/* 5. Contenu onglet : Logements */}
       {activeTab === 'logements' && (
-        <div
-          style={{
-            backgroundColor: '#FFFFFF',
-            borderRadius: '12px',
-            border: '1px solid #DDE3F0',
-            overflow: 'hidden',
-          }}
-        >
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#F8FAFD', borderBottom: '1px solid #DDE3F0', fontSize: '12px', color: '#5A6A85', textTransform: 'uppercase' }}>
-                <th style={{ padding: '14px 20px', fontWeight: 600 }}>Porte / Désignation</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Type</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Loyer mensuel</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Occupation & Locataire</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Compteurs (CIE / Eau)</th>
-                <th style={{ padding: '14px 20px', fontWeight: 600, textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logements.map((log) => {
-                const bailActif = state.baux.find((b) => b.logementId === log.id && b.statut === 'ACTIF');
-                const locataire = bailActif ? state.locataires.find((loc) => loc.id === bailActif.locataireId) : null;
+        <Card className="rentila-card overflow-hidden border-0 shadow-none">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/60 text-xs font-medium text-slate-600">
+                  <th className="py-3 px-4">Porte / Réf.</th>
+                  <th className="py-3 px-4">Typologie</th>
+                  <th className="py-3 px-4 text-right">Loyer mensuel</th>
+                  <th className="py-3 px-4">Occupation & Locataire</th>
+                  <th className="py-3 px-4">Compteurs (CIE / Eau)</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm">
+                {logements.map((log) => {
+                  const bailActif = state.baux.find((b) => b.logementId === log.id && b.statut === 'ACTIF');
+                  const locataire = bailActif ? state.locataires.find((loc) => loc.id === bailActif.locataireId) : null;
 
-                return (
-                  <tr
-                    key={log.id}
-                    style={{ borderBottom: '1px solid #F1F5F9', fontSize: '13px' }}
-                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F8FAFD'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FFFFFF'; }}
-                  >
-                    <td style={{ padding: '14px 20px' }}>
-                      <div style={{ fontWeight: 700, color: '#0D204C' }}>{log.designation}</div>
-                      <div style={{ fontSize: '11px', color: '#8FA4CC' }}>{log.code}</div>
-                    </td>
+                  return (
+                    <tr key={log.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="py-3.5 px-4">
+                        <div className="font-medium text-slate-900">{log.designation}</div>
+                        <div className="text-[12px] tabular-nums text-slate-600">{log.code}</div>
+                      </td>
 
-                    <td style={{ padding: '14px 16px' }}>
-                      <div style={{ fontWeight: 600, color: '#0D204C' }}>{log.type}</div>
-                      {log.description && <div style={{ fontSize: '11px', color: '#5A6A85' }}>{log.description}</div>}
-                    </td>
-
-                    <td style={{ padding: '14px 16px' }}>
-                      <div style={{ fontWeight: 700, color: '#0D204C' }}>{formatFCFA(log.loyerMensuel)}</div>
-                    </td>
-
-                    <td style={{ padding: '14px 16px' }}>
-                      {log.statut === 'OCCUPE' && locataire ? (
-                        <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <Badge variant="actif">Occupé</Badge>
-                            <span style={{ fontWeight: 600, color: '#0D204C' }}>{locataire.prenom} {locataire.nom}</span>
+                      <td className="py-3.5 px-4">
+                        <div className="font-medium text-slate-800">{log.type}</div>
+                        {log.description && (
+                          <div className="text-xs text-slate-500 truncate max-w-[200px]">
+                            {log.description}
                           </div>
-                          <div style={{ fontSize: '11px', color: '#8FA4CC', marginTop: '2px' }}>
-                            Bail actif depuis {bailActif?.dateEntree}
+                        )}
+                      </td>
+
+                      <td className="py-3.5 px-4 text-right tabular-nums font-medium text-slate-900">
+                        {formatFCFA(log.loyerMensuel)}
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        {log.statut === 'OCCUPE' && locataire ? (
+                          <div className="flex flex-col gap-0.5">
+                            <div className="flex items-center gap-2">
+                              <Badge variant="actif">Occupé</Badge>
+                              <span className="font-medium text-slate-900">
+                                {locataire.prenom} {locataire.nom}
+                              </span>
+                            </div>
+                            <span className="text-xs text-slate-400">
+                              Bail actif depuis {bailActif?.dateEntree}
+                            </span>
                           </div>
-                        </div>
-                      ) : (
-                        <Badge variant="neutre">Vacant</Badge>
-                      )}
-                    </td>
+                        ) : (
+                          <Badge variant="neutre">Vacant</Badge>
+                        )}
+                      </td>
 
-                    <td style={{ padding: '14px 16px', fontSize: '12px', color: '#5A6A85' }}>
-                      {log.compteurElectricite && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <Zap size={12} color="#E8631A" />
-                          <span>CIE : {log.compteurElectricite}</span>
+                      <td className="py-3.5 px-4 text-xs text-slate-600">
+                        <div className="flex flex-col gap-0.5">
+                          {log.compteurElectricite ? (
+                            <div className="flex items-center gap-1.5 text-amber-700">
+                              <Zap className="h-3 w-3" />
+                              <span className="tabular-nums">CIE : {log.compteurElectricite}</span>
+                            </div>
+                          ) : null}
+                          {log.compteurEau ? (
+                            <div className="flex items-center gap-1.5 text-sky-700">
+                              <Droplet className="h-3 w-3" />
+                              <span className="tabular-nums">SOD : {log.compteurEau}</span>
+                            </div>
+                          ) : null}
+                          {!log.compteurElectricite && !log.compteurEau && (
+                            <span className="text-slate-400">Non renseignés</span>
+                          )}
                         </div>
-                      )}
-                      {log.compteurEau && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-                          <Droplet size={12} color="#1565C0" />
-                          <span>SOD : {log.compteurEau}</span>
-                        </div>
-                      )}
-                      {!log.compteurElectricite && !log.compteurEau && (
-                        <span style={{ color: '#8FA4CC' }}>Non renseignés</span>
-                      )}
-                    </td>
+                      </td>
 
-                    <td style={{ padding: '14px 20px', textAlign: 'right' }}>
-                      {log.statut === 'OCCUPE' && locataire ? (
-                        <button
-                          onClick={() => {
-                            setActiveScreen('tenant_detail', { tenantId: locataire.id });
-                          }}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            color: '#1565C0',
-                            backgroundColor: '#EAF0FB',
-                            padding: '6px 12px',
-                            borderRadius: '6px',
-                          }}
-                        >
-                          <span>Dossier locataire</span>
-                          <ExternalLink size={12} />
-                        </button>
-                      ) : (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          iconLeft={<Key size={14} />}
-                          onClick={() => {
-                            setSelectedUnitForLease(log.id);
-                            setShowCreateLease(true);
-                          }}
-                        >
-                          Attribuer le bail
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      <td className="py-3.5 px-4 text-right">
+                        {log.statut === 'OCCUPE' && locataire ? (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setActiveScreen('tenant_detail', { tenantId: locataire.id })}
+                            iconRight={<ExternalLink className="h-3.5 w-3.5 text-slate-500" />}
+                          >
+                            Dossier locataire
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            iconLeft={<Key className="h-3.5 w-3.5 text-[#0071D7]" />}
+                            onClick={() => {
+                              setSelectedUnitForLease(log.id);
+                              setShowCreateLease(true);
+                            }}
+                          >
+                            Attribuer le bail
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
           {logements.length === 0 && (
-            <div style={{ padding: '36px', textAlign: 'center', color: '#8FA4CC' }}>
+            <div className="py-12 text-center text-sm text-slate-500">
               Aucun logement enregistré dans cette propriété pour le moment.
             </div>
           )}
-        </div>
+        </Card>
       )}
 
+      {/* 6. Contenu onglet : Documents */}
       {activeTab === 'documents' && (
-        <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', padding: '24px' }}>
-          <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '18px', color: '#0D204C', marginBottom: '16px' }}>
-            Documents numérisés rattachés
-          </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', border: '1px solid #E2E8F0', borderRadius: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <FileCheck size={20} color="#1565C0" />
+        <Card className="rentila-card border-0 p-5 shadow-none">
+          <h3 className="rentila-section-title mb-4">Documents numérisés</h3>
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 bg-slate-50/50">
+              <div className="flex items-center gap-3">
+                <FileCheck className="h-5 w-5 text-[#0071D7]" />
                 <div>
-                  <div style={{ fontWeight: 600, fontSize: '13px', color: '#0D204C' }}>Contrat de mandat de gestion signé</div>
-                  <div style={{ fontSize: '11px', color: '#8FA4CC' }}>Mandat #{mandat?.id || 'Direct'}</div>
+                  <div className="text-sm font-medium text-slate-900">
+                    Contrat de mandat de gestion signé
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    Mandat #{mandat?.id || 'Direct'} · Archive locale
+                  </div>
                 </div>
               </div>
-              <span style={{ fontSize: '12px', color: '#1565C0', fontWeight: 600 }}>Archivé localement</span>
+              <Badge variant="actif">Valide</Badge>
             </div>
           </div>
-        </div>
+        </Card>
       )}
 
+      {/* 7. Contenu onglet : Historique */}
       {activeTab === 'historique' && (
-        <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', padding: '24px' }}>
-          <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '18px', color: '#0D204C', marginBottom: '16px' }}>
-            Historique des interventions et travaux
-          </h3>
-          <p style={{ fontSize: '13px', color: '#5A6A85' }}>
-            Aucun gros travaux n'a été consigné sur cette propriété récemment. Les factures d'artisans seront gérées dans le module Travaux (Lot 3).
+        <Card className="rentila-card border-0 p-5 shadow-none">
+          <div className="mb-3 flex items-center gap-2">
+            <Wrench className="h-5 w-5 text-slate-500" />
+            <h3 className="rentila-section-title">Historique des travaux</h3>
+          </div>
+          <p className="text-sm text-slate-500">
+            Aucun gros travaux consigné sur cette propriété récemment. Les interventions courantes et devis d'artisans sont suivis dans le module Travaux.
           </p>
-        </div>
+        </Card>
       )}
 
       {/* Modale ajout logement */}

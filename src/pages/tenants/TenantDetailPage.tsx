@@ -7,6 +7,7 @@ import { InspectionModal } from '@/components/modals/InspectionModal';
 import { TenantModalForm } from '@/components/modals/TenantModalForm';
 import { formatFCFA } from '@/utils/currency';
 import { formatDateFR, formatMoisAnnee, estEnRetard, joursDeRetard } from '@/utils/dateUtils';
+import { cn } from '@/lib/utils';
 import {
   ArrowLeft,
   Phone,
@@ -17,11 +18,12 @@ import {
   Clock,
   Camera,
   Edit,
+  ChevronRight,
 } from 'lucide-react';
 import { EtatDesLieux } from '@/types';
 
 export const TenantDetailPage: React.FC = () => {
-  const { state, setActiveScreen, updateLocataire } = useAppStore();
+  const { state, setActiveScreen, updateLocataire, restituerCaution } = useAppStore();
   const dateRef = state.config.dateReferenceSimulation;
   const dateParts = dateRef.split('-');
   const moisRef = parseInt(dateParts[1], 10);
@@ -31,44 +33,56 @@ export const TenantDetailPage: React.FC = () => {
   const tenantId = state.selectedTenantId || (state.locataires[0]?.id ?? 1);
   const tenant = state.locataires.find((l) => l.id === tenantId);
 
-  // Bail actif du locataire
-  const bail = tenant ? state.baux.find((b) => b.locataireId === tenant.id && b.statut === 'ACTIF') : null;
+  const bail = tenant
+    ? state.baux.find((b) => b.locataireId === tenant.id && b.statut === 'ACTIF')
+    : null;
   const logement = bail ? state.logements.find((l) => l.id === bail.logementId) : null;
-  const propriete = logement ? state.proprietes.find((p) => p.id === logement.proprieteId) : null;
+  const propriete = logement
+    ? state.proprietes.find((p) => p.id === logement.proprieteId)
+    : null;
 
-  // Échéances du locataire
   const echeances = bail
     ? state.echeances.filter((e) => e.bailId === bail.id).sort((a, b) => b.id - a.id)
     : [];
 
   const echeanceMoisCourant = echeances.find((e) => e.mois === moisRef && e.annee === anneeRef);
 
-  // États des lieux simulés
   const [inspections, setInspections] = useState<EtatDesLieux[]>([
     {
       id: 1,
       bailId: bail?.id || 1,
       type: 'ENTREE',
       date: bail?.dateEntree || '2026-01-01',
-      observations: 'Logement propre, serrures révisées. Index CIE : 1420 kWh, SODECI : 315 m³.',
+      observations:
+        'Logement propre, serrures révisées. Index CIE : 1420 kWh, SODECI : 315 m³.',
       photos: ['/photos/edl-1.jpg', '/photos/edl-2.jpg'],
       responsableId: 1,
     },
   ]);
 
-  const [activeTab, setActiveTab] = useState<'echeances' | 'etats_lieux' | 'documents'>('echeances');
-
-  // Modales
+  const [activeTab, setActiveTab] = useState<'echeances' | 'etats_lieux' | 'documents'>(
+    'echeances'
+  );
   const [showEditTenant, setShowEditTenant] = useState(false);
   const [showRentRevision, setShowRentRevision] = useState(false);
   const [showInspection, setShowInspection] = useState(false);
+  const [travauxSortie, setTravauxSortie] = useState('0');
+  const [restitutionMsg, setRestitutionMsg] = useState<string | null>(null);
+
+  const caution = bail
+    ? state.cautions.find((c) => c.bailId === bail.id)
+    : undefined;
+  const avancesBail = bail
+    ? state.avances.filter((a) => a.bailId === bail.id)
+    : [];
+  const soldeAvances = avancesBail.reduce((s, a) => s + a.montant, 0);
 
   if (!tenant) {
     return (
-      <div style={{ padding: '30px' }}>
-        <p>Locataire introuvable.</p>
+      <div className="rentila-page">
+        <p className="text-sm text-slate-500">Locataire introuvable.</p>
         <Button variant="outline" onClick={() => setActiveScreen('tenants')}>
-          Retour à la liste des locataires
+          Retour à la liste
         </Button>
       </div>
     );
@@ -77,451 +91,519 @@ export const TenantDetailPage: React.FC = () => {
   const handleApplyRentRevision = (nouveauLoyer: number, dateEffet: string, motif: string) => {
     if (!bail) return;
     bail.loyerConvenu = nouveauLoyer;
-    alert(`Le loyer a été révisé à ${formatFCFA(nouveauLoyer)} à compter du ${dateEffet} (Motif : ${motif}). Les échéances antérieures restent inchangées.`);
+    alert(
+      `Loyer révisé à ${formatFCFA(nouveauLoyer)} à compter du ${dateEffet} (${motif}). Les échéances antérieures restent inchangées.`
+    );
   };
 
   const handleAddInspection = (newEdl: Omit<EtatDesLieux, 'id' | 'photos'>) => {
-    const fullEdl: EtatDesLieux = {
-      ...newEdl,
-      id: Date.now(),
-      photos: ['/photos/edl-sample1.jpg', '/photos/edl-sample2.jpg'],
-    };
-    setInspections([fullEdl, ...inspections]);
+    setInspections([
+      {
+        ...newEdl,
+        id: Date.now(),
+        photos: ['/photos/edl-sample1.jpg', '/photos/edl-sample2.jpg'],
+      },
+      ...inspections,
+    ]);
   };
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* 1. Fil d'Ariane & Retour */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
-        <button
-          onClick={() => setActiveScreen('tenants')}
-          style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#1565C0', fontWeight: 600 }}
-        >
-          <ArrowLeft size={16} />
-          <span>Locataires</span>
-        </button>
-        <span style={{ color: '#8FA4CC' }}>/</span>
-        <span style={{ color: '#0D204C', fontWeight: 600 }}>{tenant.nom} {tenant.prenom}</span>
-      </div>
+  const tabs = [
+    { id: 'echeances' as const, label: `Échéances (${echeances.length})` },
+    { id: 'etats_lieux' as const, label: `États des lieux (${inspections.length})` },
+    { id: 'documents' as const, label: 'Documents' },
+  ];
 
-      {/* 2. En-tête Dossier Locataire */}
-      <div
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: '16px',
-          border: '1px solid #DDE3F0',
-          padding: '24px 28px',
-          boxShadow: '0 2px 8px rgba(13, 32, 76, 0.05)',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
+  return (
+    <div className="rentila-page">
+      <nav className="flex items-center gap-2 text-[13px] text-slate-500" aria-label="Fil d'Ariane">
+        <button
+          type="button"
+          onClick={() => setActiveScreen('tenants')}
+          className="inline-flex items-center gap-1.5 font-medium text-[#0071D7] hover:underline"
+        >
+          <ArrowLeft size={14} />
+          Locataires
+        </button>
+        <ChevronRight size={12} className="text-slate-400" />
+        <span className="font-medium text-slate-900 dark:text-white">
+          {tenant.nom} {tenant.prenom}
+        </span>
+      </nav>
+
+      <section className="rentila-card p-5 sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '26px', fontWeight: 700, color: '#0D204C' }}>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="rentila-title">
                 {tenant.nom} {tenant.prenom}
-              </h2>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#1565C0', backgroundColor: '#EAF0FB', padding: '2px 8px', borderRadius: '4px' }}>
+              </h1>
+              <span className="rounded-full bg-[#0071D7]/10 px-2 py-0.5 text-[12px] font-medium text-[#0071D7]">
                 {tenant.code}
               </span>
             </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '20px', marginTop: '6px', fontSize: '13px', color: '#5A6A85', flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Phone size={14} color="#8FA4CC" />
-                <span>{tenant.telephone} {tenant.telephoneSecondaire ? `· ${tenant.telephoneSecondaire}` : ''}</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Shield size={14} color="#8FA4CC" />
-                <span>{tenant.typeIdentite} : {tenant.numeroIdentite}</span>
-              </div>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-slate-500">
+              <span className="inline-flex items-center gap-1.5">
+                <Phone size={14} className="text-slate-400" />
+                {tenant.telephone}
+                {tenant.telephoneSecondaire ? ` · ${tenant.telephoneSecondaire}` : ''}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Shield size={14} className="text-slate-400" />
+                {tenant.typeIdentite} : {tenant.numeroIdentite}
+              </span>
               {tenant.profession && (
-                <div>Profession : <strong>{tenant.profession}</strong></div>
+                <span>
+                  Profession · <strong className="text-slate-700 dark:text-slate-200">{tenant.profession}</strong>
+                </span>
               )}
             </div>
           </div>
-
-          <div style={{ display: 'flex', gap: '10px' }}>
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
-              iconLeft={<Edit size={16} />}
+              size="sm"
+              iconLeft={<Edit size={15} />}
               onClick={() => setShowEditTenant(true)}
             >
-              Modifier la fiche
+              Modifier
             </Button>
             <Button
               variant="primary"
-              iconLeft={<TrendingUp size={16} />}
+              size="sm"
+              iconLeft={<TrendingUp size={15} />}
               onClick={() => setActiveScreen('rents')}
             >
               Enregistrer un paiement
             </Button>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* 3. Layout 2 Colonnes */}
-      <div style={{ display: 'grid', gridTemplateColumns: '360px 1fr', gap: '20px', alignItems: 'start' }}>
-        {/* Colonne Gauche : Bail, Caution & Avances, Frais d'entrée */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {/* Carte Contrat de Bail */}
-          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', padding: '20px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-              <div style={{ fontWeight: 700, fontSize: '14px', color: '#0D204C', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Home size={16} color="#1565C0" />
-                <span>Contrat de bail</span>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[320px_1fr] lg:items-start">
+        <div className="flex flex-col gap-4">
+          <section className="rentila-card p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0071D7]/10 text-[#0071D7]">
+                  <Home size={14} />
+                </span>
+                Contrat de bail
               </div>
               {bail ? <Badge variant="actif">Actif</Badge> : <Badge variant="neutre">Aucun</Badge>}
             </div>
 
             {bail && logement && propriete ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
+              <div className="space-y-3 text-[13px]">
                 <div>
-                  <div style={{ color: '#5A6A85', fontSize: '11px' }}>Logement occupé</div>
-                  <div style={{ fontWeight: 600, color: '#0D204C' }}>{logement.designation} ({logement.type})</div>
-                  <div style={{ color: '#5A6A85', fontSize: '12px' }}>{propriete.nom} · {propriete.localite}</div>
+                  <div className="text-[11px] text-slate-500">Logement</div>
+                  <div className="font-medium text-slate-900 dark:text-white">
+                    {logement.designation} ({logement.type})
+                  </div>
+                  <div className="text-[12px] text-slate-500">
+                    {propriete.nom} · {propriete.localite}
+                  </div>
                 </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', paddingTop: '8px', borderTop: '1px solid #F1F5F9' }}>
+                <div className="grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
                   <div>
-                    <div style={{ color: '#5A6A85', fontSize: '11px' }}>Loyer mensuel</div>
-                    <div style={{ fontWeight: 700, color: '#0D204C' }}>{formatFCFA(bail.loyerConvenu)}</div>
+                    <div className="text-[11px] text-slate-500">Loyer</div>
+                    <div className="font-semibold text-slate-900 dark:text-white">
+                      {formatFCFA(bail.loyerConvenu)}
+                    </div>
                   </div>
                   <div>
-                    <div style={{ color: '#5A6A85', fontSize: '11px' }}>Échéance</div>
-                    <div style={{ fontWeight: 600, color: '#0D204C' }}>Le 10 du mois</div>
+                    <div className="text-[11px] text-slate-500">Échéance</div>
+                    <div className="font-medium text-slate-900 dark:text-white">Le 10 du mois</div>
                   </div>
                 </div>
-
-                <div style={{ paddingTop: '8px', borderTop: '1px solid #F1F5F9' }}>
-                  <div style={{ color: '#5A6A85', fontSize: '11px' }}>Période de validité</div>
-                  <div style={{ color: '#0D204C' }}>
-                    Entrée : {formatDateFR(bail.dateEntree)} {bail.dateSortie ? `· Fin : ${formatDateFR(bail.dateSortie)}` : ''}
+                <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <div className="text-[11px] text-slate-500">Période</div>
+                  <div className="text-slate-700 dark:text-slate-300">
+                    Entrée : {formatDateFR(bail.dateEntree)}
+                    {bail.dateSortie ? ` · Fin : ${formatDateFR(bail.dateSortie)}` : ''}
                   </div>
                 </div>
-
                 <button
+                  type="button"
                   onClick={() => setShowRentRevision(true)}
-                  style={{
-                    marginTop: '8px',
-                    fontSize: '12px',
-                    color: '#1565C0',
-                    fontWeight: 600,
-                    textDecoration: 'underline',
-                    textAlign: 'left',
-                  }}
+                  className="text-[12px] font-medium text-[#0071D7] hover:underline"
                 >
-                  Modifier le loyer (sans toucher au passé) →
+                  Modifier le loyer →
                 </button>
               </div>
             ) : (
-              <div style={{ color: '#8FA4CC', fontSize: '13px' }}>Aucun contrat actif associé.</div>
+              <p className="text-[13px] text-slate-400">Aucun contrat actif.</p>
             )}
-          </div>
+          </section>
 
-          {/* Carte Caution & Avances */}
           {bail && (
-            <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', padding: '20px' }}>
-              <div style={{ fontWeight: 700, fontSize: '14px', color: '#0D204C', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Shield size={16} color="#1565C0" />
-                <span>Caution & Avances</span>
+            <section className="rentila-card p-4">
+              <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0071D7]/10 text-[#0071D7]">
+                  <Shield size={14} />
+                </span>
+                Caution & avances
               </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid #F1F5F9' }}>
-                  <span style={{ color: '#5A6A85' }}>Caution ({bail.moisCaution} mois) :</span>
-                  <strong style={{ color: '#0D204C' }}>{formatFCFA(bail.montantCaution)}</strong>
+              <div className="space-y-0 text-[13px]">
+                {[
+                  [
+                    `Caution entrée (${bail.moisCaution} mois)`,
+                    formatFCFA(caution?.montantVerse ?? bail.montantCaution),
+                  ],
+                  [
+                    `Avances entrée (${bail.moisAvance} mois)`,
+                    formatFCFA(bail.montantAvance),
+                  ],
+                  ['Avances issues de paiements', formatFCFA(soldeAvances)],
+                  [
+                    'Solde caution',
+                    formatFCFA(
+                      caution?.statut === 'ACTIVE'
+                        ? caution.montantVerse
+                        : caution?.montantRestitue ?? 0
+                    ),
+                  ],
+                ].map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="flex justify-between gap-2 border-b border-slate-100 py-2 last:border-0 dark:border-slate-800"
+                  >
+                    <span className="text-slate-500">{label}</span>
+                    <strong className="tabular-nums font-semibold text-slate-900 dark:text-white">
+                      {value}
+                    </strong>
+                  </div>
+                ))}
+                <div className="mt-2 text-[11px] text-slate-500">
+                  Statut :{' '}
+                  <span className="font-medium text-slate-700 dark:text-slate-300">
+                    {caution?.statut === 'ACTIVE'
+                      ? 'Active'
+                      : caution?.statut === 'RESTITUEE'
+                        ? 'Restituée'
+                        : caution?.statut === 'RESTITUEE_PARTIELLEMENT'
+                          ? 'Restituée partiellement'
+                          : '—'}
+                  </span>
                 </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid #F1F5F9' }}>
-                  <span style={{ color: '#5A6A85' }}>Avances ({bail.moisAvance} mois) :</span>
-                  <strong style={{ color: '#0D204C' }}>{formatFCFA(bail.montantAvance)}</strong>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid #F1F5F9' }}>
-                  <span style={{ color: '#5A6A85' }}>Frais d'agence entrée :</span>
-                  <strong style={{ color: '#0D204C' }}>{formatFCFA(bail.fraisEntree)}</strong>
-                </div>
-
-                <div style={{ fontSize: '11px', color: '#8FA4CC', lineHeight: 1.4, marginTop: '4px' }}>
-                  💡 Lors de la sortie du locataire, la restitution de caution est calculée selon la formule : <em>Restitution = Caution versée − Coût des réparations locatives</em>.
-                </div>
+                {caution?.statut === 'ACTIVE' && (
+                  <div className="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
+                    <div className="text-[12px] font-medium text-slate-700 dark:text-slate-200">
+                      Restitution à la sortie
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Restitution = caution − travaux de remise en état
+                    </p>
+                    <label className="block text-[11px] text-slate-500">
+                      Travaux de remise en état (FCFA)
+                    </label>
+                    <input
+                      type="number"
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-right text-[13px] tabular-nums dark:border-slate-600 dark:bg-slate-900"
+                      value={travauxSortie}
+                      onChange={(e) => setTravauxSortie(e.target.value)}
+                    />
+                    <div className="flex justify-between text-[12px]">
+                      <span className="text-slate-500">À restituer</span>
+                      <strong className="tabular-nums text-emerald-700">
+                        {formatFCFA(
+                          Math.max(
+                            0,
+                            (caution.montantVerse || 0) - Math.round(Number(travauxSortie) || 0)
+                          )
+                        )}
+                      </strong>
+                    </div>
+                    <button
+                      type="button"
+                      className="w-full rounded-lg bg-[#0071D7] px-3 py-2 text-[12px] font-medium text-white hover:bg-[#0062C0]"
+                      onClick={() => {
+                        const res = restituerCaution(
+                          caution.id,
+                          Math.round(Number(travauxSortie) || 0)
+                        );
+                        if (!res.success) {
+                          setRestitutionMsg(res.message || 'Échec');
+                          return;
+                        }
+                        setRestitutionMsg(
+                          `Reçu de restitution · ${formatFCFA(res.montantRestitue ?? 0)}`
+                        );
+                      }}
+                    >
+                      Enregistrer la restitution
+                    </button>
+                    {restitutionMsg && (
+                      <p className="text-[11px] font-medium text-emerald-700">{restitutionMsg}</p>
+                    )}
+                  </div>
+                )}
+                {caution && caution.statut !== 'ACTIVE' && (
+                  <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-[12px] text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200">
+                    <div className="font-semibold">Reçu de restitution</div>
+                    <div className="mt-1 flex justify-between">
+                      <span>Montant restitué</span>
+                      <span className="tabular-nums font-semibold">
+                        {formatFCFA(caution.montantRestitue ?? 0)}
+                      </span>
+                    </div>
+                    {(caution.montantTravauxDeduits ?? 0) > 0 && (
+                      <div className="flex justify-between">
+                        <span>Travaux déduits</span>
+                        <span className="tabular-nums">
+                          {formatFCFA(caution.montantTravauxDeduits)}
+                        </span>
+                      </div>
+                    )}
+                    {caution.dateRestitution && (
+                      <div className="mt-1 text-[11px] opacity-80">
+                        Le {formatDateFR(caution.dateRestitution)}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {avancesBail.length > 0 && (
+                  <div className="mt-3">
+                    <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      Historique avances
+                    </div>
+                    <ul className="space-y-1 text-[12px]">
+                      {avancesBail.map((a) => (
+                        <li key={a.id} className="flex justify-between text-slate-600 dark:text-slate-300">
+                          <span>{formatDateFR(a.date)}</span>
+                          <span className="tabular-nums font-medium">{formatFCFA(a.montant)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
-            </div>
+            </section>
           )}
         </div>
 
-        {/* Colonne Droite : Synthèse mois en cours, Échéances & Paiements, EDL */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {/* Synthèse du mois en cours */}
-          <div
-            style={{
-              backgroundColor: '#EAF0FB',
-              borderRadius: '12px',
-              border: '1px solid #C5D4F0',
-              padding: '20px 24px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, fontSize: '15px', color: '#0D204C' }}>
-                <Clock size={16} color="#1565C0" />
-                <span>Situation financière du mois — {moisCourantStr}</span>
+        <div className="flex flex-col gap-4">
+          <section className="rounded-xl border border-[#0071D7]/20 bg-[#0071D7]/5 p-4 dark:bg-[#0071D7]/10">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
+                <Clock size={15} className="text-[#0071D7]" />
+                Situation · {moisCourantStr}
               </div>
-              {echeanceMoisCourant && (
-                estEnRetard(echeanceMoisCourant, dateRef) && echeanceMoisCourant.statut !== 'SOLDEE' ? (
-                  <Badge variant="retard">{joursDeRetard(echeanceMoisCourant, dateRef)}j de retard</Badge>
+              {echeanceMoisCourant &&
+                (estEnRetard(echeanceMoisCourant, dateRef) &&
+                echeanceMoisCourant.statut !== 'SOLDEE' ? (
+                  <Badge variant="retard">
+                    {joursDeRetard(echeanceMoisCourant, dateRef)}j retard
+                  </Badge>
                 ) : echeanceMoisCourant.statut === 'SOLDEE' ? (
                   <Badge variant="solde">Soldé</Badge>
                 ) : echeanceMoisCourant.statut === 'PARTIELLE' ? (
                   <Badge variant="partiel">Partiel</Badge>
                 ) : (
                   <Badge variant="a_echoir">À échoir</Badge>
-                )
-              )}
+                ))}
             </div>
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                ['Attendu', formatFCFA(echeanceMoisCourant?.montant ?? 0), 'text-slate-900 dark:text-white'],
+                ['Encaissé', formatFCFA(echeanceMoisCourant?.montantPaye ?? 0), 'text-emerald-700'],
+                [
+                  'Reste',
+                  formatFCFA(echeanceMoisCourant?.resteDu ?? 0),
+                  echeanceMoisCourant && echeanceMoisCourant.resteDu > 0
+                    ? 'text-red-600'
+                    : 'text-emerald-700',
+                ],
+              ].map(([label, value, color]) => (
+                <div key={label}>
+                  <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                    {label}
+                  </div>
+                  <div className={cn('mt-0.5 text-[18px] font-semibold tabular-nums', color)}>
+                    {value}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
-              <div>
-                <div style={{ fontSize: '11px', color: '#5A6A85', fontWeight: 600, textTransform: 'uppercase' }}>Attendu</div>
-                <div style={{ fontSize: '20px', fontWeight: 800, color: '#0D204C', marginTop: '2px' }}>
-                  {formatFCFA(echeanceMoisCourant ? echeanceMoisCourant.montant : 0)}
-                </div>
-              </div>
-              <div>
-                <div style={{ fontSize: '11px', color: '#5A6A85', fontWeight: 600, textTransform: 'uppercase' }}>Encaissé</div>
-                <div style={{ fontSize: '20px', fontWeight: 800, color: '#1A6B3E', marginTop: '2px' }}>
-                  {formatFCFA(echeanceMoisCourant ? echeanceMoisCourant.montantPaye : 0)}
-                </div>
-              </div>
-              <div>
-                <div style={{ fontSize: '11px', color: '#5A6A85', fontWeight: 600, textTransform: 'uppercase' }}>Reste à payer</div>
-                <div
-                  style={{
-                    fontSize: '20px',
-                    fontWeight: 800,
-                    color: echeanceMoisCourant && echeanceMoisCourant.resteDu > 0 ? '#B83A2E' : '#1A6B3E',
-                    marginTop: '2px',
-                  }}
-                >
-                  {formatFCFA(echeanceMoisCourant ? echeanceMoisCourant.resteDu : 0)}
-                </div>
-              </div>
-            </div>
+          <div className="flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  'shrink-0 border-b-2 px-3 py-2.5 text-[13px] font-medium transition-colors',
+                  activeTab === tab.id
+                    ? 'border-[#0071D7] text-[#0071D7]'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
 
-          {/* Onglets : Échéances / États des lieux / Documents */}
-          <div style={{ display: 'flex', borderBottom: '1px solid #DDE3F0', gap: '24px' }}>
-            <button
-              onClick={() => setActiveTab('echeances')}
-              style={{
-                padding: '10px 4px',
-                fontSize: '14px',
-                fontWeight: activeTab === 'echeances' ? 700 : 500,
-                color: activeTab === 'echeances' ? '#1565C0' : '#5A6A85',
-                borderBottom: activeTab === 'echeances' ? '2px solid #1565C0' : 'none',
-              }}
-            >
-              Échéances & Paiements ({echeances.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('etats_lieux')}
-              style={{
-                padding: '10px 4px',
-                fontSize: '14px',
-                fontWeight: activeTab === 'etats_lieux' ? 700 : 500,
-                color: activeTab === 'etats_lieux' ? '#1565C0' : '#5A6A85',
-                borderBottom: activeTab === 'etats_lieux' ? '2px solid #1565C0' : 'none',
-              }}
-            >
-              États des lieux ({inspections.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('documents')}
-              style={{
-                padding: '10px 4px',
-                fontSize: '14px',
-                fontWeight: activeTab === 'documents' ? 700 : 500,
-                color: activeTab === 'documents' ? '#1565C0' : '#5A6A85',
-                borderBottom: activeTab === 'documents' ? '2px solid #1565C0' : 'none',
-              }}
-            >
-              Documents & Contrats
-            </button>
-          </div>
-
-          {/* Onglet Échéances */}
           {activeTab === 'echeances' && (
-            <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', overflow: 'hidden' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-                <thead>
-                  <tr style={{ backgroundColor: '#F8FAFD', borderBottom: '1px solid #DDE3F0', fontSize: '12px', color: '#5A6A85', textTransform: 'uppercase' }}>
-                    <th style={{ padding: '12px 18px', fontWeight: 600 }}>Période</th>
-                    <th style={{ padding: '12px 14px', fontWeight: 600 }}>Date limite</th>
-                    <th style={{ padding: '12px 14px', fontWeight: 600 }}>Attendu</th>
-                    <th style={{ padding: '12px 14px', fontWeight: 600 }}>Encaissé</th>
-                    <th style={{ padding: '12px 14px', fontWeight: 600 }}>Reste</th>
-                    <th style={{ padding: '12px 14px', fontWeight: 600 }}>Situation</th>
-                    <th style={{ padding: '12px 18px', fontWeight: 600, textAlign: 'right' }}>Quittance</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {echeances.map((e) => {
-                    const estRetard = e.statut !== 'SOLDEE' && estEnRetard(e, dateRef);
-                    const jours = estRetard ? joursDeRetard(e, dateRef) : 0;
-                    const paiementsBail = state.paiements.filter((p) => p.bailId === e.bailId);
-                    const derniereQuittance = state.quittances.find((q) =>
-                      paiementsBail.some((p) => p.id === q.paiementId)
-                    );
+            <div className="rentila-card overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-100 bg-slate-50/50 text-[12px] font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-950/40">
+                      <th className="px-4 py-3">Période</th>
+                      <th className="px-4 py-3">Limite</th>
+                      <th className="px-4 py-3">Attendu</th>
+                      <th className="px-4 py-3">Encaissé</th>
+                      <th className="px-4 py-3">Reste</th>
+                      <th className="px-4 py-3">Situation</th>
+                      <th className="px-4 py-3 text-right">Quittance</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {echeances.map((e) => {
+                      const estRetard = e.statut !== 'SOLDEE' && estEnRetard(e, dateRef);
+                      const jours = estRetard ? joursDeRetard(e, dateRef) : 0;
+                      const paiementsBail = state.paiements.filter((p) => p.bailId === e.bailId);
+                      const derniereQuittance = state.quittances.find((q) =>
+                        paiementsBail.some((p) => p.id === q.paiementId)
+                      );
 
-                    return (
-                      <tr
-                        key={e.id}
-                        style={{ borderBottom: '1px solid #F1F5F9', fontSize: '13px' }}
-                        onMouseEnter={(elm) => { elm.currentTarget.style.backgroundColor = '#F8FAFD'; }}
-                        onMouseLeave={(elm) => { elm.currentTarget.style.backgroundColor = '#FFFFFF'; }}
-                      >
-                        <td style={{ padding: '14px 18px', fontWeight: 600, color: '#0D204C' }}>
-                          {formatMoisAnnee(e.mois, e.annee)}
-                        </td>
-                        <td style={{ padding: '14px 14px', color: '#5A6A85' }}>
-                          {formatDateFR(e.dateLimite)}
-                        </td>
-                        <td style={{ padding: '14px 14px', fontWeight: 600, color: '#0D204C' }}>
-                          {formatFCFA(e.montant)}
-                        </td>
-                        <td style={{ padding: '14px 14px', fontWeight: 600, color: '#1A6B3E' }}>
-                          {formatFCFA(e.montantPaye)}
-                        </td>
-                        <td style={{ padding: '14px 14px', fontWeight: 600, color: e.resteDu > 0 ? '#B83A2E' : '#1A6B3E' }}>
-                          {formatFCFA(e.resteDu)}
-                        </td>
-                        <td style={{ padding: '14px 14px' }}>
-                          {estRetard ? (
-                            <Badge variant="retard">{jours}j retard</Badge>
-                          ) : e.statut === 'SOLDEE' ? (
-                            <Badge variant="solde">Soldé</Badge>
-                          ) : e.statut === 'PARTIELLE' ? (
-                            <Badge variant="partiel">Partiel</Badge>
-                          ) : (
-                            <Badge variant="a_echoir">À échoir</Badge>
-                          )}
-                        </td>
-                        <td style={{ padding: '14px 18px', textAlign: 'right' }}>
-                          {derniereQuittance ? (
-                            <span
-                              style={{
-                                fontSize: '12px',
-                                fontWeight: 600,
-                                color: '#1565C0',
-                                backgroundColor: '#EAF0FB',
-                                padding: '4px 8px',
-                                borderRadius: '4px',
-                                cursor: 'pointer',
-                              }}
-                              title="Voir la quittance numérotée"
-                            >
-                              N° {derniereQuittance.numero.toString().padStart(7, '0')}
-                            </span>
-                          ) : (
-                            <span style={{ color: '#8FA4CC', fontSize: '12px' }}>Aucune</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-
-              {echeances.length === 0 && (
-                <div style={{ padding: '36px', textAlign: 'center', color: '#8FA4CC' }}>
-                  Aucune échéance enregistrée pour ce contrat.
-                </div>
-              )}
+                      return (
+                        <tr
+                          key={e.id}
+                          className="text-[13px] transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                        >
+                          <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">
+                            {formatMoisAnnee(e.mois, e.annee)}
+                          </td>
+                          <td className="px-4 py-3 text-slate-500">{formatDateFR(e.dateLimite)}</td>
+                          <td className="px-4 py-3 font-medium tabular-nums">
+                            {formatFCFA(e.montant)}
+                          </td>
+                          <td className="px-4 py-3 font-medium tabular-nums text-emerald-700">
+                            {formatFCFA(e.montantPaye)}
+                          </td>
+                          <td
+                            className={cn(
+                              'px-4 py-3 font-medium tabular-nums',
+                              e.resteDu > 0 ? 'text-red-600' : 'text-emerald-700'
+                            )}
+                          >
+                            {formatFCFA(e.resteDu)}
+                          </td>
+                          <td className="px-4 py-3">
+                            {estRetard ? (
+                              <Badge variant="retard">{jours}j retard</Badge>
+                            ) : e.statut === 'SOLDEE' ? (
+                              <Badge variant="solde">Soldé</Badge>
+                            ) : e.statut === 'PARTIELLE' ? (
+                              <Badge variant="partiel">Partiel</Badge>
+                            ) : (
+                              <Badge variant="a_echoir">À échoir</Badge>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            {derniereQuittance ? (
+                              <span className="rounded-full bg-[#0071D7]/10 px-2 py-0.5 text-[12px] font-medium text-[#0071D7]">
+                                N° {derniereQuittance.numero.toString().padStart(7, '0')}
+                              </span>
+                            ) : (
+                              <span className="text-[12px] text-slate-400">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                {echeances.length === 0 && (
+                  <div className="py-10 text-center text-sm text-slate-500">
+                    Aucune échéance pour ce contrat.
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
-          {/* Onglet États des lieux */}
           {activeTab === 'etats_lieux' && (
-            <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', padding: '24px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px' }}>
-                <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '18px', color: '#0D204C' }}>
-                  États des lieux contradictoires
-                </h3>
+            <section className="rentila-card p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="rentila-section-title">États des lieux</h3>
                 {bail && logement && (
                   <Button
                     variant="outline"
-                    iconLeft={<Camera size={16} />}
+                    size="sm"
+                    iconLeft={<Camera size={15} />}
                     onClick={() => setShowInspection(true)}
                   >
-                    Nouvel état des lieux
+                    Nouvel EDL
                   </Button>
                 )}
               </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div className="space-y-3">
                 {inspections.map((edl) => (
                   <div
                     key={edl.id}
-                    style={{
-                      border: '1px solid #DDE3F0',
-                      borderRadius: '10px',
-                      padding: '18px',
-                      backgroundColor: '#F8FAFD',
-                    }}
+                    className="rounded-xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/40"
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <span style={{ fontWeight: 700, fontSize: '15px', color: '#0D204C' }}>
-                          {edl.type === 'ENTREE' ? "État des lieux d'entrée" : "État des lieux de sortie"}
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[14px] font-semibold text-slate-900 dark:text-white">
+                          {edl.type === 'ENTREE' ? "Entrée" : 'Sortie'}
                         </span>
-                        <Badge variant="actif">Réalisé le {formatDateFR(edl.date)}</Badge>
+                        <Badge variant="actif">Le {formatDateFR(edl.date)}</Badge>
                       </div>
-                      <span style={{ fontSize: '12px', color: '#1565C0', fontWeight: 600 }}>Contradictoire signé</span>
+                      <span className="text-[12px] font-medium text-[#0071D7]">
+                        Contradictoire signé
+                      </span>
                     </div>
-
-                    <div style={{ fontSize: '13px', color: '#1E293B' }}>
+                    <p className="text-[13px] text-slate-600 dark:text-slate-300">
                       {edl.observations}
-                    </div>
+                    </p>
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           )}
 
-          {/* Onglet Documents */}
           {activeTab === 'documents' && (
-            <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', padding: '24px' }}>
-              <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '18px', color: '#0D204C', marginBottom: '16px' }}>
-                Pièces justificatives & Contrats signés
-              </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', border: '1px solid #E2E8F0', borderRadius: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <FileText size={20} color="#1565C0" />
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '13px', color: '#0D204C' }}>Contrat de bail locatif d'habitation</div>
-                      <div style={{ fontSize: '11px', color: '#8FA4CC' }}>Signé le {bail?.dateEntree}</div>
+            <section className="rentila-card p-5">
+              <h3 className="rentila-section-title mb-4">Pièces & contrats</h3>
+              <div className="space-y-2.5">
+                {[
+                  {
+                    icon: <FileText size={18} className="text-[#0071D7]" />,
+                    title: 'Contrat de bail',
+                    meta: `Signé le ${bail?.dateEntree ?? '—'}`,
+                  },
+                  {
+                    icon: <Shield size={18} className="text-[#0071D7]" />,
+                    title: `Pièce d'identité (${tenant.typeIdentite})`,
+                    meta: `N° ${tenant.numeroIdentite}`,
+                  },
+                ].map((doc) => (
+                  <div
+                    key={doc.title}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-3.5 py-3 dark:border-slate-800"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      {doc.icon}
+                      <div>
+                        <div className="text-[13px] font-medium text-slate-900 dark:text-white">
+                          {doc.title}
+                        </div>
+                        <div className="text-[11px] text-slate-400">{doc.meta}</div>
+                      </div>
                     </div>
+                    <span className="text-[12px] font-medium text-[#0071D7]">Archivé</span>
                   </div>
-                  <span style={{ fontSize: '12px', color: '#1565C0', fontWeight: 600 }}>Archivé localement</span>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', border: '1px solid #E2E8F0', borderRadius: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <Shield size={20} color="#1565C0" />
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '13px', color: '#0D204C' }}>Pièce d'identité ({tenant.typeIdentite})</div>
-                      <div style={{ fontSize: '11px', color: '#8FA4CC' }}>N° {tenant.numeroIdentite}</div>
-                    </div>
-                  </div>
-                  <span style={{ fontSize: '12px', color: '#1565C0', fontWeight: 600 }}>Archivé localement</span>
-                </div>
+                ))}
               </div>
-            </div>
+            </section>
           )}
         </div>
       </div>
 
-      {/* Modales */}
       {showEditTenant && (
         <TenantModalForm
           isOpen={showEditTenant}

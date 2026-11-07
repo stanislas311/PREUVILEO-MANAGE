@@ -13,7 +13,18 @@ export const DEFAULT_CONFIG: ConfigurationApp = {
   prochainNumeroQuittance: 4522, // Faisant suite aux maquettes (0004521)
   dureeInactiviteMinutes: 15,
   maxEchecsConnexion: 5,
-  theme: 'default',
+  theme: 'system',
   showWindowsTitleBar: true, // Désactivable d'un seul réglage pour compatibilité Electron
   dateReferenceSimulation: '2026-10-28', // Conforme aux maquettes (28/10/2026)
 };
+
+/** Normalise d’anciennes valeurs de thème persistées */
+export function normalizeTheme(
+  theme: string | undefined
+): 'light' | 'dark' | 'system' {
+  if (theme === 'dark') return 'dark';
+  if (theme === 'system') return 'system';
+  // 'default', 'agency', 'light', ou inconnu → clair
+  if (theme === 'light' || theme === 'default' || theme === 'agency') return 'light';
+  return 'system';
+}

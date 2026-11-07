@@ -11,7 +11,10 @@ export interface ConfigurationApp {
   prochainNumeroQuittance: number; // départ réglable (ex: 4522)
   dureeInactiviteMinutes: number; // 15 min par défaut
   maxEchecsConnexion: number; // 5 tentatives par défaut
-  theme: 'default' | 'dark' | 'agency';
+  /** Apparence : clair, sombre, ou préférence système */
+  theme: 'light' | 'dark' | 'system';
   showWindowsTitleBar: boolean; // toggle simulation desktop
   dateReferenceSimulation: string; // AAAA-MM-JJ pour tester les retards
 }
+
+export type AppThemeMode = ConfigurationApp['theme'];

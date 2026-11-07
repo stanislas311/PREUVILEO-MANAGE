@@ -1,15 +1,19 @@
 import React from 'react';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { AlertTriangle } from 'lucide-react';
+import { ModuleShell } from '@/components/ui/ModuleShell';
+import { media } from '@/data/media';
 
-export const ArrearsPage: React.FC = () => {
-  return (
-    <div style={{ padding: '20px' }}>
-      <EmptyState
-        icon={<AlertTriangle size={48} color="#B83A2E" />}
-        title="Gestion des impayés et contentieux (Lot 4)"
-        description="Le suivi des dossiers d'impayés (relance, sommation, mise en demeure, huissier) et l'historique des actions seront finalisés au Lot 4."
-      />
-    </div>
-  );
-};
+export const ArrearsPage: React.FC = () => (
+  <ModuleShell
+    eyebrow="Relances · Sommations · Contentieux"
+    title="Impayés & procédures"
+    subtitle="Dossiers d’impayés, étapes légales et courriers prêts à imprimer."
+    image={media.interiorSalon}
+    primaryAction={{ label: 'Ouvrir un dossier' }}
+  >
+    <ul className="space-y-2 text-[14px] text-slate-700">
+      <li>· Relance amiable → sommation → mise en demeure</li>
+      <li>· Messages pré-rédigés (SMS / WhatsApp)</li>
+      <li>· Suivi des frais de procédure</li>
+    </ul>
+  </ModuleShell>
+);

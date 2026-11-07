@@ -61,20 +61,18 @@ export const OwnerModalForm: React.FC<OwnerModalFormProps> = ({
         </>
       }
     >
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '8px' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '14px', color: '#0D204C', fontWeight: 600 }}>
-            <input
-              type="checkbox"
-              checked={estRamiaGroup}
-              onChange={(e) => setEstRamiaGroup(e.target.checked)}
-              style={{ width: '16px', height: '16px', accentColor: '#1565C0' }}
-            />
-            Patrimoine propre RAMIA GROUP SARLU (sans commission de gestion)
-          </label>
-        </div>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <label className="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-slate-900 dark:text-white">
+          <input
+            type="checkbox"
+            checked={estRamiaGroup}
+            onChange={(e) => setEstRamiaGroup(e.target.checked)}
+            className="h-3.5 w-3.5 rounded border-slate-300 text-[#0071D7] focus:ring-[#0071D7]"
+          />
+          Patrimoine propre RAMIA GROUP (sans commission)
+        </label>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Input
             label="Nom de famille ou Société"
             value={nom}
@@ -90,7 +88,7 @@ export const OwnerModalForm: React.FC<OwnerModalFormProps> = ({
           />
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Input
             label="Téléphone principal"
             value={telephone}

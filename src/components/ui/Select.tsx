@@ -1,66 +1,76 @@
-import React from 'react';
+import * as React from 'react';
+import { cn } from '@/lib/utils';
+import { ChevronDown } from 'lucide-react';
 
-interface SelectOption {
+export interface SelectOption {
   value: string | number;
   label: string;
 }
 
-interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
+export interface SelectProps
+  extends React.SelectHTMLAttributes<HTMLSelectElement> {
   label?: string;
   options: SelectOption[];
   error?: string;
+  helper?: string;
 }
 
-export const Select: React.FC<SelectProps> = ({
-  label,
-  options,
-  error,
-  style,
-  id,
-  ...props
-}) => {
-  const selectId = id || (label ? `select-${label.toLowerCase().replace(/\s+/g, '-')}` : undefined);
+export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
+  ({ className, label, options, error, helper, id, ...props }, ref) => {
+    const selectId =
+      id || (label ? `select-${label.toLowerCase().replace(/[^a-z0-9]/g, '-')}` : undefined);
+    const displayedHelper = error || helper;
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
-      {label && (
-        <label
-          htmlFor={selectId}
-          style={{
-            fontSize: '13px',
-            fontWeight: 600,
-            color: '#0D204C',
-          }}
-        >
-          {label}
-        </label>
-      )}
+    return (
+      <div className="flex flex-col gap-1.5 w-full text-left">
+        {label && (
+          <label
+            htmlFor={selectId}
+            className="text-[13px] font-medium text-slate-700 dark:text-slate-300"
+          >
+            {label}
+          </label>
+        )}
 
-      <select
-        id={selectId}
-        style={{
-          width: '100%',
-          height: '42px',
-          padding: '8px 14px',
-          backgroundColor: '#F2F5FA',
-          border: error ? '1px solid #B83A2E' : '1px solid #DDE3F0',
-          borderRadius: '8px',
-          fontSize: '14px',
-          color: '#1E293B',
-          outline: 'none',
-          cursor: 'pointer',
-          ...style,
-        }}
-        {...props}
-      >
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
+        <div className="relative flex items-center">
+          <select
+            id={selectId}
+            ref={ref}
+            className={cn(
+              'flex h-10 w-full appearance-none rounded-lg border bg-white px-3 py-2 pr-9 text-sm text-slate-900 transition-colors',
+              'focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500',
+              'dark:bg-slate-900 dark:text-slate-100',
+              error
+                ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20 bg-red-50/20'
+                : 'border-slate-200 dark:border-slate-800',
+              'disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
+              className
+            )}
+            {...props}
+          >
+            {options.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="absolute right-3 h-4 w-4 text-slate-400 pointer-events-none" />
+        </div>
 
-      {error && <span style={{ fontSize: '12px', color: '#B83A2E' }}>{error}</span>}
-    </div>
-  );
-};
+        {displayedHelper && (
+          <span
+            className={cn(
+              'text-[13px] transition-colors',
+              error
+                ? 'text-red-600 dark:text-red-400 font-medium'
+                : 'text-slate-500 dark:text-slate-400 font-normal'
+            )}
+          >
+            {displayedHelper}
+          </span>
+        )}
+      </div>
+    );
+  }
+);
+Select.displayName = 'Select';

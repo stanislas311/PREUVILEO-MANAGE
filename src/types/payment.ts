@@ -49,3 +49,21 @@ export interface Quittance {
   motifAnnulation?: string;
   estDuplicata: boolean;
 }
+
+/** Lien d'imputation FIFO d'un paiement sur une échéance (pour annulation exacte). */
+export interface AffectationPaiement {
+  id: number;
+  paiementId: number;
+  echeanceId: number;
+  montant: number; // Entier FCFA
+}
+
+/** Avance de loyer issue d'un surplus de paiement. */
+export interface AvanceLoyer {
+  id: number;
+  bailId: number;
+  locataireId: number;
+  paiementId: number;
+  montant: number; // Entier FCFA
+  date: string;
+}

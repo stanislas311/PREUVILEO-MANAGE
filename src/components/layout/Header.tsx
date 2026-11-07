@@ -1,175 +1,189 @@
 import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useAppStore } from '@/store/useAppStore';
-import { Search, ChevronDown, Lock, LogOut } from 'lucide-react';
+import { useTheme } from '@/hooks/useTheme';
+import { normalizeTheme } from '@/config/appConfig';
+import {
+  Search,
+  ChevronDown,
+  Lock,
+  LogOut,
+  Menu,
+  Moon,
+  Sun,
+  Bell,
+  HelpCircle,
+} from 'lucide-react';
 import { formatDateFR } from '@/utils/dateUtils';
+
+const iconBtn =
+  'rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800';
 
 interface HeaderProps {
   title?: string;
+  onOpenMenu?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ title }) => {
-  const { state, lockSession, logout } = useAppStore();
+export const Header: React.FC<HeaderProps> = ({ title, onOpenMenu }) => {
+  const { state, lockSession, logout, updateConfig } = useAppStore();
+  const { theme, isDark } = useTheme();
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const initials = state.currentUser
     ? `${state.currentUser.prenom[0] || ''}${state.currentUser.nom[0] || ''}`.toUpperCase()
     : 'MG';
 
+  const cycleTheme = () => {
+    const next =
+      theme === 'light' ? 'dark' : theme === 'dark' ? 'system' : 'light';
+    updateConfig({ theme: normalizeTheme(next) });
+  };
+
   return (
-    <header
-      className="app-header"
-      style={{
-        height: '64px',
-        backgroundColor: '#FFFFFF',
-        borderBottom: '1px solid #DDE3F0',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0 24px',
-        flexShrink: 0,
-        zIndex: 40,
-      }}
-    >
-      {/* Titre de l'écran ou vide si géré par la page */}
-      <div>
+    <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 sm:px-5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex min-w-0 items-center gap-2">
+        <motion.button
+          type="button"
+          onClick={onOpenMenu}
+          className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden"
+          aria-label="Ouvrir le menu"
+          whileTap={{ scale: 0.9 }}
+        >
+          <Menu size={18} />
+        </motion.button>
         {title && (
-          <h1
-            style={{
-              fontFamily: 'var(--font-serif)',
-              fontSize: '22px',
-              fontWeight: 600,
-              color: '#0D204C',
-            }}
-          >
+          <h1 className="truncate text-[15px] font-semibold tracking-normal text-slate-900 dark:text-white lg:hidden">
             {title}
           </h1>
         )}
       </div>
 
-      {/* Barre de recherche centrale et profil */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-        {/* Champ de recherche globale instantanée */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            backgroundColor: '#F2F5FA',
-            border: '1px solid #DDE3F0',
-            borderRadius: '9999px',
-            padding: '7px 16px',
-            width: '280px',
-          }}
-        >
-          <Search size={15} color="#8FA4CC" />
-          <input
+      <div className="flex items-center gap-0.5 sm:gap-1">
+        {searchOpen ? (
+          <motion.input
+            autoFocus
             type="text"
-            placeholder="Rechercher dans l'agence..."
-            style={{
-              border: 'none',
-              background: 'transparent',
-              outline: 'none',
-              fontSize: '13px',
-              color: '#1E293B',
-              width: '100%',
-            }}
+            placeholder="Rechercher…"
+            onBlur={() => setSearchOpen(false)}
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 176, opacity: 1 }}
+            className="h-8 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[13px] text-slate-900 outline-none focus:border-[#0071D7] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
-        </div>
-
-        {/* Bloc profil utilisateur */}
-        <div style={{ position: 'relative' }}>
-          <button
-            onClick={() => setDropdownOpen(!dropdownOpen)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '4px 8px',
-              borderRadius: '8px',
-            }}
+        ) : (
+          <motion.button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className={iconBtn}
+            title="Rechercher"
+            aria-label="Rechercher"
+            whileTap={{ scale: 0.9 }}
           >
-            <div
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '50%',
-                backgroundColor: '#EAF0FB',
-                color: '#1565C0',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 700,
-                fontSize: '13px',
-              }}
-            >
+            <Search size={17} strokeWidth={1.75} />
+          </motion.button>
+        )}
+
+        <motion.button
+          type="button"
+          onClick={cycleTheme}
+          className={iconBtn}
+          title={
+            theme === 'light'
+              ? 'Thème clair (cliquer → sombre)'
+              : theme === 'dark'
+                ? 'Thème sombre (cliquer → système)'
+                : 'Thème système (cliquer → clair)'
+          }
+          aria-label="Changer le thème"
+          whileTap={{ scale: 0.88, rotate: 18 }}
+          transition={{ type: 'spring', stiffness: 500, damping: 22 }}
+        >
+          {isDark ? <Sun size={17} strokeWidth={1.75} /> : <Moon size={17} strokeWidth={1.75} />}
+        </motion.button>
+
+        <motion.button
+          type="button"
+          className={iconBtn}
+          title="Notifications"
+          aria-label="Notifications"
+          whileTap={{ scale: 0.9 }}
+        >
+          <Bell size={17} strokeWidth={1.75} />
+        </motion.button>
+
+        <motion.button
+          type="button"
+          className={`hidden sm:inline-flex ${iconBtn}`}
+          title="Aide"
+          aria-label="Aide"
+          whileTap={{ scale: 0.9 }}
+        >
+          <HelpCircle size={17} strokeWidth={1.75} />
+        </motion.button>
+
+        <div className="relative ml-1">
+          <motion.button
+            type="button"
+            onClick={() => setDropdownOpen(!dropdownOpen)}
+            className="flex items-center gap-2 rounded-lg p-1 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
+            whileTap={{ scale: 0.96 }}
+          >
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0071D7]/10 text-[12px] font-semibold text-[#0071D7] dark:bg-[#0071D7]/25 dark:text-[#7DC4FB]">
               {initials}
             </div>
-            <div style={{ textAlign: 'left', lineHeight: 1.2 }}>
-              <div style={{ fontWeight: 600, fontSize: '13px', color: '#0D204C' }}>
-                {state.currentUser ? `${state.currentUser.prenom} ${state.currentUser.nom}, ${state.currentUser.role.nom}` : 'Mme Guei, Directrice'}
-              </div>
-              <div style={{ fontSize: '11px', color: '#8FA4CC' }}>
-                {formatDateFR(state.config.dateReferenceSimulation)}
-              </div>
-            </div>
-            <ChevronDown size={14} color="#8FA4CC" />
-          </button>
-
-          {/* Menu déroulant profil */}
-          {dropdownOpen && (
-            <div
-              style={{
-                position: 'absolute',
-                top: '48px',
-                right: '0',
-                width: '200px',
-                backgroundColor: '#FFFFFF',
-                borderRadius: '10px',
-                boxShadow: '0 8px 24px rgba(13, 32, 76, 0.12)',
-                border: '1px solid #DDE3F0',
-                overflow: 'hidden',
-                zIndex: 60,
-              }}
+            <motion.span
+              animate={{ rotate: dropdownOpen ? 180 : 0 }}
+              transition={{ duration: 0.2 }}
+              className="hidden sm:block"
             >
-              <button
-                onClick={() => {
-                  setDropdownOpen(false);
-                  lockSession();
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  width: '100%',
-                  padding: '10px 14px',
-                  fontSize: '13px',
-                  color: '#1E293B',
-                  borderBottom: '1px solid #F1F5F9',
-                }}
+              <ChevronDown size={14} className="text-slate-400" />
+            </motion.span>
+          </motion.button>
+
+          <AnimatePresence>
+            {dropdownOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                transition={{ duration: 0.16 }}
+                className="absolute right-0 top-11 z-50 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-float dark:border-slate-700 dark:bg-slate-900"
               >
-                <Lock size={15} color="#5A6A85" />
-                <span>Verrouiller la session</span>
-              </button>
-              <button
-                onClick={() => {
-                  setDropdownOpen(false);
-                  logout();
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  width: '100%',
-                  padding: '10px 14px',
-                  fontSize: '13px',
-                  color: '#B83A2E',
-                }}
-              >
-                <LogOut size={15} color="#B83A2E" />
-                <span>Se déconnecter</span>
-              </button>
-            </div>
-          )}
+                <div className="border-b border-slate-100 px-3.5 py-2 dark:border-slate-800">
+                  <div className="text-[13px] font-medium text-slate-900 dark:text-white">
+                    {state.currentUser
+                      ? `${state.currentUser.prenom} ${state.currentUser.nom}`
+                      : 'Mme Guei'}
+                  </div>
+                  <div className="text-[12px] text-slate-500 dark:text-slate-400">
+                    {formatDateFR(state.config.dateReferenceSimulation)}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDropdownOpen(false);
+                    lockSession();
+                  }}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <Lock size={14} className="text-slate-400" />
+                  Verrouiller
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDropdownOpen(false);
+                    logout();
+                  }}
+                  className="flex w-full items-center gap-2.5 border-t border-slate-100 px-3.5 py-2 text-[13px] text-red-600 hover:bg-red-50 dark:border-slate-800 dark:hover:bg-red-950/40"
+                >
+                  <LogOut size={14} />
+                  Se déconnecter
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
     </header>

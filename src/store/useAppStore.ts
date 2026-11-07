@@ -9,6 +9,9 @@ import {
   Echeance,
   Paiement,
   Quittance,
+  AffectationPaiement,
+  AvanceLoyer,
+  Caution,
   Utilisateur,
   Role,
   JournalOperation,
@@ -24,12 +27,23 @@ import {
   SEED_ECHEANCES,
   SEED_PAIEMENTS,
   SEED_QUITTANCES,
+  SEED_AFFECTATIONS,
+  SEED_CAUTIONS,
   SEED_USERS,
   SEED_ROLES,
 } from '@/data/seedData';
-import { DEFAULT_CONFIG } from '@/config/appConfig';
+import { DEFAULT_CONFIG, normalizeTheme } from '@/config/appConfig';
+import {
+  cancelPaymentAtomic,
+  cancelQuittance,
+  commitPaymentAtomic,
+  markQuittanceDuplicata,
+  type PaymentInput,
+} from '@/services/paymentService';
+import { calculerRestitutionCaution } from '@/utils/financialCalculations';
 
-const STORAGE_KEY = 'preuvileo_state_v1';
+/** v3 : Lot 2 — affectations, cautions, avances + seed cohérent. */
+const STORAGE_KEY = 'preuvileo_state_v3';
 
 export interface AppState {
   config: ConfigurationApp;
@@ -47,6 +61,9 @@ export interface AppState {
   echeances: Echeance[];
   paiements: Paiement[];
   quittances: Quittance[];
+  affectations: AffectationPaiement[];
+  avances: AvanceLoyer[];
+  cautions: Caution[];
   utilisateurs: Utilisateur[];
   roles: Role[];
   journal: JournalOperation[];
@@ -60,9 +77,20 @@ function getInitialState(): AppState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      const config = {
+        ...DEFAULT_CONFIG,
+        ...(parsed.config || {}),
+        theme: normalizeTheme(parsed.config?.theme),
+      };
+      const defaults = createDefaultState();
       return {
+        ...defaults,
         ...parsed,
+        config,
         currentUser: parsed.currentUser !== undefined ? parsed.currentUser : null,
+        affectations: parsed.affectations ?? defaults.affectations,
+        avances: parsed.avances ?? defaults.avances,
+        cautions: parsed.cautions ?? defaults.cautions,
       };
     }
   } catch (e) {
@@ -86,6 +114,9 @@ function createDefaultState(): AppState {
     echeances: SEED_ECHEANCES,
     paiements: SEED_PAIEMENTS,
     quittances: SEED_QUITTANCES,
+    affectations: SEED_AFFECTATIONS,
+    avances: [],
+    cautions: SEED_CAUTIONS,
     utilisateurs: SEED_USERS,
     roles: SEED_ROLES,
     journal: [
@@ -359,6 +390,150 @@ export function useAppStore() {
     notify();
   };
 
+  const updateConfig = (partial: Partial<ConfigurationApp>) => {
+    globalState.config = {
+      ...globalState.config,
+      ...partial,
+      theme: normalizeTheme(partial.theme ?? globalState.config.theme),
+    };
+    logAction(
+      'Mise à jour paramètres',
+      'Configuration',
+      0,
+      `Thème · ${globalState.config.theme}`
+    );
+    notify();
+  };
+
+  const toPaymentSnapshot = () => ({
+    echeances: globalState.echeances,
+    paiements: globalState.paiements,
+    quittances: globalState.quittances,
+    affectations: globalState.affectations,
+    avances: globalState.avances,
+    baux: globalState.baux,
+    locataires: globalState.locataires,
+    logements: globalState.logements,
+    proprietes: globalState.proprietes,
+    prochainNumeroQuittance: globalState.config.prochainNumeroQuittance,
+    journal: globalState.journal,
+  });
+
+  const applyPaymentSnapshot = (
+    snap: ReturnType<typeof toPaymentSnapshot> & {
+      prochainNumeroQuittance: number;
+    }
+  ) => {
+    globalState.echeances = snap.echeances;
+    globalState.paiements = snap.paiements;
+    globalState.quittances = snap.quittances;
+    globalState.affectations = snap.affectations;
+    globalState.avances = snap.avances;
+    globalState.journal = snap.journal;
+    globalState.config = {
+      ...globalState.config,
+      prochainNumeroQuittance: snap.prochainNumeroQuittance,
+    };
+  };
+
+  const enregistrerPaiement = (
+    input: Omit<PaymentInput, 'utilisateurSaisieId'> & { utilisateurSaisieId?: number }
+  ): { success: boolean; message?: string; quittanceId?: number; numero?: string } => {
+    const result = commitPaymentAtomic(toPaymentSnapshot(), {
+      ...input,
+      utilisateurSaisieId:
+        input.utilisateurSaisieId ?? globalState.currentUser?.id ?? 1,
+    });
+    if (!result.ok) {
+      return { success: false, message: result.error };
+    }
+    const userName = globalState.currentUser
+      ? `${globalState.currentUser.prenom} ${globalState.currentUser.nom}`
+      : 'Système';
+    result.snapshot.journal = result.snapshot.journal.map((j, i) =>
+      i === 0 ? { ...j, utilisateurNom: userName } : j
+    );
+    applyPaymentSnapshot(result.snapshot);
+    notify();
+    return {
+      success: true,
+      quittanceId: result.quittance.id,
+      numero: result.numeroFormate,
+    };
+  };
+
+  const annulerPaiement = (
+    paiementId: number,
+    motif: string
+  ): { success: boolean; message?: string } => {
+    const result = cancelPaymentAtomic(
+      toPaymentSnapshot(),
+      paiementId,
+      motif,
+      globalState.currentUser?.id ?? 1
+    );
+    if (!result.ok) {
+      return { success: false, message: result.error };
+    }
+    applyPaymentSnapshot(result.snapshot);
+    notify();
+    return { success: true };
+  };
+
+  const annulerQuittance = (
+    quittanceId: number,
+    motif: string
+  ): { success: boolean; message?: string } => {
+    const res = cancelQuittance(globalState.quittances, quittanceId, motif);
+    if (!res.ok) return { success: false, message: res.error };
+    globalState.quittances = res.quittances;
+    logAction('Annulation quittance', 'Quittance', quittanceId, motif);
+    notify();
+    return { success: true };
+  };
+
+  const genererDuplicataQuittance = (quittanceId: number) => {
+    globalState.quittances = globalState.quittances.map((q) =>
+      q.id === quittanceId ? markQuittanceDuplicata(q) : q
+    );
+    logAction('Duplicata quittance', 'Quittance', quittanceId, 'Marquage duplicata');
+    notify();
+  };
+
+  const restituerCaution = (
+    cautionId: number,
+    montantTravaux: number
+  ): { success: boolean; message?: string; montantRestitue?: number } => {
+    const caution = globalState.cautions.find((c) => c.id === cautionId);
+    if (!caution || caution.statut !== 'ACTIVE') {
+      return { success: false, message: 'Caution introuvable ou déjà restituée.' };
+    }
+    const travaux = Math.max(0, Math.round(montantTravaux));
+    const montantRestitue = calculerRestitutionCaution(caution.montantVerse, travaux);
+    globalState.cautions = globalState.cautions.map((c) =>
+      c.id === cautionId
+        ? {
+            ...c,
+            montantTravauxDeduits: travaux,
+            montantRestitue,
+            dateRestitution: globalState.config.dateReferenceSimulation,
+            statut:
+              travaux > 0 && montantRestitue < c.montantVerse
+                ? ('RESTITUEE_PARTIELLEMENT' as const)
+                : ('RESTITUEE' as const),
+          }
+        : c
+    );
+    logAction(
+      'Restitution caution',
+      'Caution',
+      cautionId,
+      `Restitué ${montantRestitue} FCFA (travaux ${travaux} FCFA)`
+    );
+    notify();
+    return { success: true, montantRestitue };
+  };
+
   return {
     state,
     setActiveScreen,
@@ -379,5 +554,11 @@ export function useAppStore() {
     updateUser,
     updateUserPropertiesScope,
     resetToDemoData,
+    updateConfig,
+    enregistrerPaiement,
+    annulerPaiement,
+    annulerQuittance,
+    genererDuplicataQuittance,
+    restituerCaution,
   };
 }

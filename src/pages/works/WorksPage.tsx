@@ -1,15 +1,19 @@
 import React from 'react';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Wrench } from 'lucide-react';
+import { ModuleShell } from '@/components/ui/ModuleShell';
+import { media } from '@/data/media';
 
-export const WorksPage: React.FC = () => {
-  return (
-    <div style={{ padding: '20px' }}>
-      <EmptyState
-        icon={<Wrench size={48} color="#1565C0" />}
-        title="Suivi des travaux et déductions (Lot 3)"
-        description="La gestion des devis, factures d'artisans et imputation sur les versements propriétaires sera finalisée au Lot 3."
-      />
-    </div>
-  );
-};
+export const WorksPage: React.FC = () => (
+  <ModuleShell
+    eyebrow="Devis · Factures · Photos avant / après"
+    title="Travaux & déductions"
+    subtitle="Ordres de travail, pièces jointes et imputation sur versements ou caution."
+    image={media.residences[3]}
+    primaryAction={{ label: '+ Nouvel ordre de travail' }}
+  >
+    <ul className="space-y-2 text-[14px] text-slate-700">
+      <li>· Travaux courants vs remise en état</li>
+      <li>· Accord propriétaire</li>
+      <li>· Photos et factures jointes</li>
+    </ul>
+  </ModuleShell>
+);

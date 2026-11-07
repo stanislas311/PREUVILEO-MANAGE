@@ -2,17 +2,12 @@ import React, { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { Check } from 'lucide-react';
 
 interface PasswordRecoveryModalProps {
   onClose: () => void;
 }
 
-/**
- * Modale de récupération de mot de passe par question secrète.
- * Choix de conception à confirmer avec la directrice (voir Ecarts_maquette.md).
- * En simulation, la question secrète est : "Nom de votre premier animal ?"
- * Réponse attendue : valeur stockée dans le profil utilisateur (non implémenté côté back-end).
- */
 export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({ onClose }) => {
   const [identifiant, setIdentifiant] = useState('');
   const [reponse, setReponse] = useState('');
@@ -22,15 +17,15 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({ on
   const handleChercherCompte = (e: React.FormEvent) => {
     e.preventDefault();
     if (!identifiant.trim()) return;
-    // En simulation, on affiche toujours la question secrète
     setEtape('question');
   };
 
   const handleVerifierReponse = (e: React.FormEvent) => {
     e.preventDefault();
     if (!reponse.trim()) return;
-    // En simulation, on affiche un message de succès
-    setMessage('Un mot de passe temporaire a été généré. Veuillez contacter la directrice pour le récupérer.');
+    setMessage(
+      'Un mot de passe temporaire a été généré. Veuillez contacter la directrice pour le récupérer.'
+    );
     setEtape('resultat');
   };
 
@@ -39,8 +34,8 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({ on
       isOpen={true}
       onClose={onClose}
       title="Récupération de mot de passe"
-      subtitle="Cette fonctionnalité sera disponible après validation avec la directrice."
-      maxWidth="480px"
+      subtitle="Fonctionnalité disponible après validation avec la directrice."
+      maxWidth="max-w-md"
       footer={
         etape === 'resultat' ? (
           <Button variant="primary" onClick={onClose}>
@@ -50,10 +45,10 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({ on
       }
     >
       {etape === 'identifiant' && (
-        <form onSubmit={handleChercherCompte} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <p style={{ fontSize: '13px', color: '#5A6A85', lineHeight: 1.6 }}>
-            Saisissez votre identifiant de connexion. Si votre compte dispose d'une question secrète, 
-            vous pourrez réinitialiser votre mot de passe.
+        <form onSubmit={handleChercherCompte} className="flex flex-col gap-4">
+          <p className="text-[13px] leading-relaxed text-slate-500">
+            Saisissez votre identifiant. Si une question secrète est configurée, vous pourrez
+            poursuivre la réinitialisation.
           </p>
           <Input
             label="Identifiant"
@@ -62,8 +57,8 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({ on
             placeholder="ex: mme.guei"
             required
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-            <Button variant="secondary" onClick={onClose}>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" type="button" onClick={onClose}>
               Annuler
             </Button>
             <Button variant="primary" type="submit">
@@ -74,18 +69,9 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({ on
       )}
 
       {etape === 'question' && (
-        <form onSubmit={handleVerifierReponse} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div
-            style={{
-              backgroundColor: '#EAF0FB',
-              border: '1px solid #C5D4F0',
-              borderRadius: '8px',
-              padding: '12px 16px',
-              fontSize: '13px',
-              color: '#0D204C',
-            }}
-          >
-            <div style={{ fontWeight: 600, marginBottom: '4px' }}>Question secrète :</div>
+        <form onSubmit={handleVerifierReponse} className="flex flex-col gap-4">
+          <div className="rounded-xl border border-[#0071D7]/20 bg-[#0071D7]/5 px-3.5 py-3 text-[13px] text-slate-800 dark:text-slate-200">
+            <div className="mb-1 font-semibold">Question secrète</div>
             <div>Nom de votre premier animal ?</div>
           </div>
           <Input
@@ -95,8 +81,8 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({ on
             placeholder="Saisissez votre réponse"
             required
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-            <Button variant="secondary" onClick={() => setEtape('identifiant')}>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" type="button" onClick={() => setEtape('identifiant')}>
               Retour
             </Button>
             <Button variant="primary" type="submit">
@@ -107,28 +93,14 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({ on
       )}
 
       {etape === 'resultat' && (
-        <div style={{ textAlign: 'center', padding: '20px 0' }}>
-          <div
-            style={{
-              width: '56px',
-              height: '56px',
-              borderRadius: '50%',
-              backgroundColor: '#EAF3ED',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto 16px',
-              fontSize: '24px',
-            }}
-          >
-            ✓
+        <div className="py-6 text-center">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40">
+            <Check size={22} />
           </div>
-          <p style={{ fontSize: '14px', color: '#0D204C', fontWeight: 600, marginBottom: '8px' }}>
+          <p className="mb-2 text-[14px] font-semibold text-slate-900 dark:text-white">
             Demande enregistrée
           </p>
-          <p style={{ fontSize: '13px', color: '#5A6A85', lineHeight: 1.6, maxWidth: '360px', margin: '0 auto' }}>
-            {message}
-          </p>
+          <p className="mx-auto max-w-sm text-[13px] leading-relaxed text-slate-500">{message}</p>
         </div>
       )}
     </Modal>

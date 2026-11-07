@@ -63,8 +63,8 @@ export const UnitModalForm: React.FC<UnitModalFormProps> = ({
         </>
       }
     >
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Input
             label="Désignation / Porte / Code"
             value={designation}
@@ -96,7 +96,7 @@ export const UnitModalForm: React.FC<UnitModalFormProps> = ({
           required
         />
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Input
             label="Compteur Électricité (CIE)"
             value={compteurElectricite}

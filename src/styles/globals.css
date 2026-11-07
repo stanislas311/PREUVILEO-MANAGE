@@ -1,12 +1,4 @@
-@import '@fontsource-variable/inter';
-
-@font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
-}
+@import '@fontsource-variable/inter/wght.css';
 
 @tailwind base;
 @tailwind components;
@@ -14,67 +6,62 @@
 
 @layer base {
   :root {
-    --background: 216 33% 97%;
-    --foreground: 222 47% 11%;
+    /* Fond app type Rentila */
+    --background: 210 20% 97%;
+    --foreground: 222 25% 16%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 222 25% 16%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 222 25% 16%;
 
-    /* RAMIA Royal Blue */
+    /* Bleu RAMIA (équivalent du vert Rentila comme couleur primaire) */
     --primary: 208 100% 42%;
-    --primary-foreground: 210 40% 98%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 214 32% 91%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 210 20% 96%;
+    --secondary-foreground: 222 25% 16%;
 
-    --muted: 214 32% 91%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 210 16% 94%;
+    --muted-foreground: 215 12% 42%;
 
-    /* RAMIA Orange Flame */
     --accent: 19 97% 52%;
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 214 32% 88%;
-    --input: 214 32% 88%;
+    --border: 214 20% 90%;
+    --input: 214 20% 90%;
     --ring: 208 100% 42%;
 
-    --radius: 0.5rem; /* 8px conforme standard Stripe / Linear */
+    --radius: 0.75rem; /* 12px — coins doux Rentila */
+    --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, sans-serif;
+    --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.04);
   }
 
   .dark {
-    --background: 222 47% 6%;
-    --foreground: 210 40% 98%;
-
-    --card: 222 47% 8%;
-    --card-foreground: 210 40% 98%;
-
-    --popover: 222 47% 8%;
-    --popover-foreground: 210 40% 98%;
-
+    --background: 222 28% 8%;
+    --foreground: 210 20% 96%;
+    --card: 222 24% 11%;
+    --card-foreground: 210 20% 96%;
+    --popover: 222 24% 11%;
+    --popover-foreground: 210 20% 96%;
     --primary: 208 100% 48%;
     --primary-foreground: 0 0% 100%;
-
-    --secondary: 217 33% 17%;
-    --secondary-foreground: 210 40% 98%;
-
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
-
+    --secondary: 217 20% 16%;
+    --secondary-foreground: 210 20% 96%;
+    --muted: 217 18% 16%;
+    --muted-foreground: 215 12% 65%;
     --accent: 19 97% 52%;
     --accent-foreground: 0 0% 100%;
-
-    --destructive: 0 63% 31%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 217 33% 18%;
-    --input: 217 33% 18%;
+    --destructive: 0 63% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 217 16% 20%;
+    --input: 217 16% 20%;
     --ring: 208 100% 48%;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.2), 0 8px 24px rgba(0, 0, 0, 0.25);
   }
 }
 
@@ -83,29 +70,79 @@
     @apply border-border;
     box-sizing: border-box;
   }
+
   html {
-    font-family: 'Inter Variable', Inter, system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
+    font-size: 14.5px;
+    line-height: 1.5;
     font-synthesis: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
   }
+
   body {
-    @apply bg-background text-foreground font-sans antialiased;
-    font-family: 'Inter Variable', Inter, system-ui, -apple-system, sans-serif;
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+    font-weight: 400;
     font-synthesis: none;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    text-rendering: optimizeLegibility;
     overflow-x: hidden;
   }
+
+  .font-bold,
+  .font-extrabold,
+  .font-black {
+    font-weight: 600 !important;
+  }
 }
 
-/* Tabular figures for financial numbers */
-.tabular-nums {
+@layer components {
+  .rentila-card {
+    @apply rounded-xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900;
+    box-shadow: var(--shadow-card);
+    transition: box-shadow 0.25s ease, transform 0.25s ease, border-color 0.2s ease;
+  }
+
+  .rentila-card:hover {
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.07);
+  }
+
+  .dark .rentila-card:hover {
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  .rentila-page {
+    @apply mx-auto max-w-6xl space-y-5;
+  }
+
+  .rentila-title {
+    @apply text-[22px] font-semibold tracking-normal text-slate-900 dark:text-white;
+  }
+
+  .rentila-subtitle {
+    @apply mt-0.5 text-[13px] text-slate-500 dark:text-slate-400;
+  }
+
+  .rentila-section-title {
+    @apply text-[15px] font-semibold text-slate-900 dark:text-white;
+  }
+
+  /* Feedback tactile générique (liens / icônes hors Button) */
+  .pressable {
+    @apply transition-transform duration-150 ease-out;
+  }
+  .pressable:active {
+    transform: scale(0.96);
+  }
+}
+
+.tabular-nums,
+.amount,
+[data-amount] {
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
+  font-synthesis: none;
 }
 
-/* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -114,19 +151,14 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(140, 160, 190, 0.3);
+  background: rgba(140, 160, 190, 0.35);
   border-radius: 9999px;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(140, 160, 190, 0.5);
-}
 
-/* Respect reduced motion preference */
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }

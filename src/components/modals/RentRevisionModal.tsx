@@ -54,25 +54,20 @@ export const RentRevisionModal: React.FC<RentRevisionModalProps> = ({
         </>
       }
     >
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div
-          style={{
-            backgroundColor: '#F4F6FB',
-            padding: '14px 18px',
-            borderRadius: '8px',
-            border: '1px solid #DDE3F0',
-            fontSize: '13px',
-          }}
-        >
-          <div style={{ color: '#0D204C', fontWeight: 600 }}>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-3 text-[13px] dark:border-slate-700 dark:bg-slate-950/40">
+          <div className="font-semibold text-slate-900 dark:text-white">
             Locataire : {locataire ? `${locataire.nom} ${locataire.prenom}` : 'Non défini'}
           </div>
-          <div style={{ color: '#5A6A85', marginTop: '2px' }}>
-            Logement : {logement ? `${logement.designation}` : ''} · Loyer actuel : <strong>{formatFCFA(bail.loyerConvenu)}</strong>
+          <div className="mt-0.5 text-slate-500">
+            Logement : {logement ? `${logement.designation}` : ''} · Loyer actuel :{' '}
+            <strong className="text-slate-800 dark:text-slate-200">
+              {formatFCFA(bail.loyerConvenu)}
+            </strong>
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Input
             label="Nouveau loyer convenu (FCFA)"
             type="number"

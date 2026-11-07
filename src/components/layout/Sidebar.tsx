@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { useAppStore } from '@/store/useAppStore';
 import {
   LayoutDashboard,
@@ -11,8 +12,13 @@ import {
   Home,
   ShieldCheck,
   Settings,
-  Network,
+  FileText,
+  WifiOff,
+  X,
 } from 'lucide-react';
+import ramiaIcon from '@/assets/logo/ramia-icon.png';
+import { cn } from '@/lib/utils';
+import { estEnRetard } from '@/utils/dateUtils';
 
 interface NavItem {
   id: string;
@@ -21,75 +27,75 @@ interface NavItem {
   badge?: number | string;
 }
 
-export const Sidebar: React.FC = () => {
+interface SidebarProps {
+  mobileOpen?: boolean;
+  onNavigate?: () => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate }) => {
   const { state, setActiveScreen } = useAppStore();
 
+  const dateRef = state.config.dateReferenceSimulation;
+  const arrearsCount = state.echeances.filter(
+    (e) => e.statut !== 'SOLDEE' && e.resteDu > 0 && estEnRetard(e, dateRef)
+  ).length;
+
   const navItems: NavItem[] = [
-    { id: 'dashboard', label: 'Tableau de bord', icon: <LayoutDashboard size={18} /> },
-    { id: 'owners', label: 'Propriétaires', icon: <Building2 size={18} /> },
-    { id: 'tenants', label: 'Locataires', icon: <Users size={18} /> },
-    { id: 'rents', label: 'Loyers', icon: <Wallet size={18} /> },
-    { id: 'disbursements', label: 'Versements', icon: <ArrowLeftRight size={18} /> },
-    { id: 'arrears', label: 'Impayés', icon: <AlertTriangle size={18} />, badge: 20 },
-    { id: 'works', label: 'Travaux', icon: <Wrench size={18} /> },
-    { id: 'vacancies', label: 'Vacants', icon: <Home size={18} /> },
-    { id: 'administration', label: 'Administration', icon: <ShieldCheck size={18} /> },
-    { id: 'settings', label: 'Paramètres', icon: <Settings size={18} /> },
+    { id: 'dashboard', label: 'Tableau de bord', icon: <LayoutDashboard size={18} strokeWidth={1.75} /> },
+    { id: 'owners', label: 'Propriétaires', icon: <Building2 size={18} strokeWidth={1.75} /> },
+    { id: 'tenants', label: 'Locataires', icon: <Users size={18} strokeWidth={1.75} /> },
+    { id: 'rents', label: 'Loyers', icon: <Wallet size={18} strokeWidth={1.75} /> },
+    { id: 'disbursements', label: 'Versements', icon: <ArrowLeftRight size={18} strokeWidth={1.75} /> },
+    {
+      id: 'arrears',
+      label: 'Impayés',
+      icon: <AlertTriangle size={18} strokeWidth={1.75} />,
+      badge: arrearsCount > 0 ? arrearsCount : undefined,
+    },
+    { id: 'works', label: 'Travaux', icon: <Wrench size={18} strokeWidth={1.75} /> },
+    { id: 'vacancies', label: 'Vacants', icon: <Home size={18} strokeWidth={1.75} /> },
+    { id: 'reports', label: 'Rapports', icon: <FileText size={18} strokeWidth={1.75} /> },
+    { id: 'administration', label: 'Administration', icon: <ShieldCheck size={18} strokeWidth={1.75} /> },
+    { id: 'settings', label: 'Paramètres', icon: <Settings size={18} strokeWidth={1.75} /> },
   ];
+
+  const go = (id: string) => {
+    setActiveScreen(id);
+    onNavigate?.();
+  };
 
   return (
     <aside
-      className="app-sidebar"
-      style={{
-        width: '240px',
-        backgroundColor: '#0D204C',
-        color: '#8FA4CC',
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        userSelect: 'none',
-        flexShrink: 0,
-      }}
+      className={cn(
+        'z-50 flex h-full w-[232px] shrink-0 flex-col border-r border-slate-200/80 bg-white select-none',
+        'dark:border-slate-800 dark:bg-slate-900',
+        'fixed inset-y-0 left-0 transition-transform duration-200 lg:static lg:translate-x-0',
+        mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+      )}
     >
-      {/* En-tête de la Sidebar avec Logo */}
-      <div
-        style={{
-          padding: '20px 18px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '12px',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
-        }}
-      >
-        <div
-          style={{
-            width: '38px',
-            height: '38px',
-            backgroundColor: '#FFFFFF',
-            borderRadius: '8px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontWeight: 800,
-            color: '#1565C0',
-            fontSize: '18px',
-            flexShrink: 0,
-          }}
-        >
-          <span style={{ color: '#D32F2F' }}>R</span>
+      <div className="flex h-14 items-center gap-2.5 border-b border-slate-100 px-4 dark:border-slate-800">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-50 p-1 dark:bg-slate-800">
+          <img src={ramiaIcon} alt="RAMIA GROUP" className="h-full w-full object-contain" />
         </div>
-        <div>
-          <div style={{ color: '#FFFFFF', fontWeight: 800, fontSize: '15px', letterSpacing: '0.04em' }}>
+        <div className="min-w-0 flex-1 leading-tight">
+          <div className="truncate text-[13px] font-semibold text-slate-900 dark:text-white">
             PREUVILEO
           </div>
-          <div style={{ color: '#8FA4CC', fontWeight: 600, fontSize: '10px', letterSpacing: '0.18em' }}>
-            MANAGE
+          <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+            RAMIA · Bonoua
           </div>
         </div>
+        <button
+          type="button"
+          className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 lg:hidden dark:hover:bg-slate-800"
+          onClick={onNavigate}
+          aria-label="Fermer"
+        >
+          <X size={18} />
+        </button>
       </div>
 
-      {/* Navigation principale */}
-      <nav style={{ flex: 1, padding: '14px 10px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-3">
         {navItems.map((item) => {
           const isActive =
             state.activeScreen === item.id ||
@@ -97,79 +103,64 @@ export const Sidebar: React.FC = () => {
             (item.id === 'tenants' && state.activeScreen === 'tenant_detail');
 
           return (
-            <button
+            <motion.button
               key={item.id}
-              onClick={() => setActiveScreen(item.id)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '9px 12px',
-                borderRadius: '8px',
-                backgroundColor: isActive ? '#1565C0' : 'transparent',
-                color: isActive ? '#FFFFFF' : '#8FA4CC',
-                fontWeight: isActive ? 600 : 500,
-                fontSize: '13px',
-                textAlign: 'left',
-                width: '100%',
-              }}
-              onMouseEnter={(e) => {
-                if (!isActive) e.currentTarget.style.backgroundColor = '#162D66';
-              }}
-              onMouseLeave={(e) => {
-                if (!isActive) e.currentTarget.style.backgroundColor = 'transparent';
-              }}
+              type="button"
+              onClick={() => go(item.id)}
+              whileTap={{ scale: 0.97 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+              className={cn(
+                'relative flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors',
+                isActive
+                  ? 'text-[#0071D7] dark:text-[#7DC4FB]'
+                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'
+              )}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '11px' }}>
-                {item.icon}
+              {isActive && (
+                <motion.span
+                  layoutId="sidebar-active"
+                  className="absolute inset-0 rounded-lg bg-[#0071D7]/10 dark:bg-[#0071D7]/20"
+                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                />
+              )}
+              <div className="relative z-[1] flex items-center gap-2.5">
+                <motion.span
+                  animate={isActive ? { scale: 1.08 } : { scale: 1 }}
+                  className={isActive ? 'text-[#0071D7] dark:text-[#7DC4FB]' : 'text-slate-400'}
+                >
+                  {item.icon}
+                </motion.span>
                 <span>{item.label}</span>
               </div>
               {item.badge !== undefined && (
                 <span
-                  style={{
-                    backgroundColor: isActive ? '#FFFFFF' : 'rgba(255, 255, 255, 0.14)',
-                    color: isActive ? '#1565C0' : '#FFFFFF',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    padding: '1px 7px',
-                    borderRadius: '9999px',
-                  }}
+                  className={cn(
+                    'relative z-[1] rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums',
+                    isActive
+                      ? 'bg-[#0071D7] text-white'
+                      : 'bg-[#FC5A0F]/15 text-[#FC5A0F]'
+                  )}
                 >
                   {item.badge}
                 </span>
               )}
-            </button>
+            </motion.button>
           );
         })}
       </nav>
 
-      {/* Pied de la Sidebar */}
-      <div
-        style={{
-          padding: '16px',
-          borderTop: '1px solid rgba(255, 255, 255, 0.06)',
-          backgroundColor: '#091838',
-        }}
-      >
-        <div style={{ color: '#FFFFFF', fontWeight: 700, fontSize: '12px' }}>
-          RAMIA GROUP SARLU
+      <div className="space-y-1 border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+        <div className="truncate text-[13px] font-medium text-slate-800 dark:text-slate-200">
+          {state.currentUser
+            ? `${state.currentUser.prenom} ${state.currentUser.nom}`
+            : 'Direction'}
         </div>
-        <div style={{ color: '#8FA4CC', fontSize: '11px', marginTop: '2px' }}>
-          Gestion immobilière · Bonoua
+        <div className="text-[12px] text-slate-500 dark:text-slate-400">
+          {state.currentUser?.role?.nom || 'Administrateur'}
         </div>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            marginTop: '8px',
-            color: '#60A5FA',
-            fontSize: '11px',
-            fontWeight: 500,
-          }}
-        >
-          <Network size={13} />
-          <span>Réseau local connecté</span>
+        <div className="flex items-center gap-1.5 pt-1 text-[12px] font-medium text-emerald-600 dark:text-emerald-400">
+          <WifiOff size={12} className="shrink-0" />
+          <span>Poste local</span>
         </div>
       </div>
     </aside>

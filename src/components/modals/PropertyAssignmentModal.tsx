@@ -59,19 +59,19 @@ export const PropertyAssignmentModal: React.FC<PropertyAssignmentModalProps> = (
             Annuler
           </Button>
           <Button variant="primary" onClick={handleSubmit} type="button">
-            Enregistrer le périmètre ({selectedIds.length === 0 ? 'Toutes' : `${selectedIds.length} sélectionnée(s)`})
+            Enregistrer ({selectedIds.length === 0 ? 'Toutes' : `${selectedIds.length} sélectionnée(s)`})
           </Button>
         </>
       }
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: '13px', color: '#5A6A85' }}>
+      <div className="flex flex-col gap-3.5">
+        <div className="flex items-center justify-between gap-3 text-xs">
+          <span className="text-slate-500">
             {selectedIds.length === 0
               ? 'Aucune restriction (accès complet à toutes les propriétés)'
               : `${selectedIds.length} sur ${proprietes.length} propriétés autorisées`}
           </span>
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={handleSelectAll}>
               Tout cocher
             </Button>
@@ -81,41 +81,27 @@ export const PropertyAssignmentModal: React.FC<PropertyAssignmentModalProps> = (
           </div>
         </div>
 
-        <div
-          style={{
-            maxHeight: '340px',
-            overflowY: 'auto',
-            border: '1px solid #DDE3F0',
-            borderRadius: '8px',
-            backgroundColor: '#FFFFFF',
-          }}
-        >
+        <div className="max-h-[340px] overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
           {proprietes.map((prop) => {
             const isChecked = selectedIds.includes(prop.id);
             return (
               <label
                 key={prop.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '10px 14px',
-                  borderBottom: '1px solid #F1F5F9',
-                  cursor: 'pointer',
-                  backgroundColor: isChecked ? '#EAF0FB' : 'transparent',
-                }}
+                className={`flex items-center gap-3 px-3.5 py-2.5 cursor-pointer transition-colors ${
+                  isChecked ? 'bg-sky-50/60' : 'hover:bg-slate-50'
+                }`}
               >
                 <input
                   type="checkbox"
                   checked={isChecked}
                   onChange={() => toggleProperty(prop.id)}
-                  style={{ width: '16px', height: '16px', accentColor: '#1565C0' }}
+                  className="w-4 h-4 rounded border-slate-300 text-[#0071D7] focus:ring-[#0071D7] cursor-pointer"
                 />
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 600, fontSize: '13px', color: '#0D204C' }}>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium text-slate-900 truncate">
                     {prop.nom}
                   </div>
-                  <div style={{ fontSize: '11px', color: '#5A6A85' }}>
+                  <div className="text-xs text-slate-500">
                     {prop.localite} · {prop.code}
                   </div>
                 </div>

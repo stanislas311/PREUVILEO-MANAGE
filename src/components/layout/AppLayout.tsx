@@ -1,5 +1,4 @@
-import React from 'react';
-import { WindowsTitleBar } from './WindowsTitleBar';
+import React, { useState } from 'react';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { StatusBar } from './StatusBar';
@@ -10,43 +9,29 @@ interface AppLayoutProps {
 }
 
 export const AppLayout: React.FC<AppLayoutProps> = ({ title, children }) => {
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100vh',
-        width: '100vw',
-        overflow: 'hidden',
-        backgroundColor: '#F4F6FB',
-      }}
-    >
-      {/* 1. Cadre de fenêtre Windows (désactivable via SHOW_WINDOWS_TITLEBAR) */}
-      <WindowsTitleBar />
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[#F4F6F8] dark:bg-slate-950">
+      <div className="relative flex flex-1 overflow-hidden">
+        {mobileNavOpen && (
+          <button
+            type="button"
+            aria-label="Fermer le menu"
+            className="absolute inset-0 z-40 bg-slate-900/30 lg:hidden"
+            onClick={() => setMobileNavOpen(false)}
+          />
+        )}
 
-      {/* 2. Corps applicatif : Sidebar + Zone Principale */}
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-        <Sidebar />
+        <Sidebar
+          mobileOpen={mobileNavOpen}
+          onNavigate={() => setMobileNavOpen(false)}
+        />
 
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            flex: 1,
-            overflow: 'hidden',
-            backgroundColor: '#F4F6FB',
-          }}
-        >
-          <Header title={title} />
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <Header title={title} onOpenMenu={() => setMobileNavOpen(true)} />
 
-          {/* Contenu de la page avec défilement propre */}
-          <main
-            style={{
-              flex: 1,
-              overflowY: 'auto',
-              padding: '24px 32px',
-            }}
-          >
+          <main className="flex-1 overflow-y-auto p-4 sm:p-5 lg:p-6 text-slate-900 dark:text-slate-100">
             {children}
           </main>
 

@@ -185,22 +185,11 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
           required
         />
 
-        {/* Caution et Avances */}
-        <div
-          style={{
-            backgroundColor: '#F4F6FB',
-            padding: '16px',
-            borderRadius: '10px',
-            border: '1px solid #DDE3F0',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px',
-          }}
-        >
-          <div style={{ fontWeight: 700, fontSize: '13px', color: '#0D204C' }}>
-            Dépôt de garantie (Caution) & Avances de loyer
+        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-950/40">
+          <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
+            Caution & avances de loyer
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Input
                 label="Nombre de mois de caution"
@@ -210,7 +199,7 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
                 value={moisCaution}
                 onChange={(e) => setMoisCaution(Number(e.target.value))}
               />
-              <div style={{ fontSize: '12px', color: '#1565C0', fontWeight: 600, marginTop: '4px' }}>
+              <div className="mt-1 text-[12px] font-medium text-[#0071D7]">
                 Montant caution : {formatFCFA(montantCaution)}
               </div>
             </div>
@@ -223,64 +212,47 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
                 value={moisAvance}
                 onChange={(e) => setMoisAvance(Number(e.target.value))}
               />
-              <div style={{ fontSize: '12px', color: '#1565C0', fontWeight: 600, marginTop: '4px' }}>
+              <div className="mt-1 text-[12px] font-medium text-[#0071D7]">
                 Montant avance : {formatFCFA(montantAvance)}
               </div>
             </div>
           </div>
         </div>
 
-        {/* Frais d'entrée & Répartition libre entre 2 ou 3 parties */}
-        <div
-          style={{
-            backgroundColor: '#F8FAFD',
-            padding: '16px',
-            borderRadius: '10px',
-            border: '1px solid #DDE3F0',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ fontWeight: 700, fontSize: '13px', color: '#0D204C' }}>
-              Frais d'agence à l'entrée (Total 1 mois = {formatFCFA(montantFraisEntreeTotal)})
+        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-950/40">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
+              Frais d&apos;entrée (1 mois = {formatFCFA(montantFraisEntreeTotal)})
             </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div className="flex gap-1.5">
               <button
                 type="button"
                 onClick={() => setNombreParties(2)}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  backgroundColor: nombreParties === 2 ? '#1565C0' : '#FFFFFF',
-                  color: nombreParties === 2 ? '#FFFFFF' : '#5A6A85',
-                  border: '1px solid #DDE3F0',
-                }}
+                className={`rounded-lg border px-2.5 py-1 text-[12px] font-medium ${
+                  nombreParties === 2
+                    ? 'border-[#0071D7] bg-[#0071D7] text-white'
+                    : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900'
+                }`}
               >
                 2 parties
               </button>
               <button
                 type="button"
                 onClick={() => setNombreParties(3)}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  backgroundColor: nombreParties === 3 ? '#1565C0' : '#FFFFFF',
-                  color: nombreParties === 3 ? '#FFFFFF' : '#5A6A85',
-                  border: '1px solid #DDE3F0',
-                }}
+                className={`rounded-lg border px-2.5 py-1 text-[12px] font-medium ${
+                  nombreParties === 3
+                    ? 'border-[#0071D7] bg-[#0071D7] text-white'
+                    : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900'
+                }`}
               >
                 3 parties
               </button>
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: nombreParties === 3 ? '1fr 1fr 1fr' : '1fr 1fr', gap: '12px' }}>
+          <div
+            className={`grid gap-3 ${nombreParties === 3 ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}
+          >
             <Input
               label="Part Démarcheur (FCFA)"
               type="number"
@@ -304,12 +276,10 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
           </div>
 
           {!validationFrais.valide ? (
-            <div style={{ fontSize: '12px', color: '#B83A2E', fontWeight: 600 }}>
-              ⚠️ {validationFrais.message}
-            </div>
+            <div className="text-[12px] font-medium text-red-600">{validationFrais.message}</div>
           ) : (
-            <div style={{ fontSize: '12px', color: '#1A6B3E', fontWeight: 600 }}>
-              ✓ Répartition exacte et conforme ({formatFCFA(montantFraisEntreeTotal)}).
+            <div className="text-[12px] font-medium text-emerald-700">
+              Répartition conforme ({formatFCFA(montantFraisEntreeTotal)}).
             </div>
           )}
         </div>

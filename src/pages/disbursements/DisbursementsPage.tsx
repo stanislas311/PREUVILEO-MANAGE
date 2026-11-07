@@ -1,15 +1,19 @@
 import React from 'react';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { ArrowLeftRight } from 'lucide-react';
+import { ModuleShell } from '@/components/ui/ModuleShell';
+import { media } from '@/data/media';
 
-export const DisbursementsPage: React.FC = () => {
-  return (
-    <div style={{ padding: '20px' }}>
-      <EmptyState
-        icon={<ArrowLeftRight size={48} color="#1565C0" />}
-        title="Versements aux propriétaires (Lot 3)"
-        description="Le calcul des commissions d'agence (10%), des acomptes et la génération des relevés mensuels seront finalisés au Lot 3."
-      />
-    </div>
-  );
-};
+export const DisbursementsPage: React.FC = () => (
+  <ModuleShell
+    eyebrow="Commissions · Relevés · Versements"
+    title="Versements propriétaires"
+    subtitle="Calcul net à verser, validation direction et relevés mensuels avant le 15."
+    image={media.residences[2]}
+    primaryAction={{ label: 'Préparer les versements' }}
+  >
+    <ul className="space-y-2 text-[14px] text-slate-700">
+      <li>· Loyers encaissés − 10 % commission − travaux</li>
+      <li>· Statuts « À verser » / « Versé »</li>
+      <li>· Export relevé propriétaire</li>
+    </ul>
+  </ModuleShell>
+);

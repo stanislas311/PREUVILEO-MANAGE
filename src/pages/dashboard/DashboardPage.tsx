@@ -1,282 +1,535 @@
 import React from 'react';
+import { motion } from 'framer-motion';
+import {
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  Tooltip as RechartsTooltip,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Legend,
+} from 'recharts';
 import { useAppStore } from '@/store/useAppStore';
 import { formatFCFA } from '@/utils/currency';
-import { formatMoisAnnee } from '@/utils/dateUtils';
-import { estEnRetard, joursDeRetard } from '@/utils/dateUtils';
+import { formatMoisAnnee, joursDeRetard } from '@/utils/dateUtils';
+import { computeDashboardMetrics } from '@/utils/dashboardMetrics';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Gauge } from '@/components/ui/Gauge';
+import { propertyImage } from '@/data/media';
 import {
   Building2,
   Users,
-  Wallet,
-  AlertTriangle,
   Home,
-  TrendingUp,
+  AlertTriangle,
   ArrowRight,
+  Clock,
+  KeyRound,
+  Wallet,
 } from 'lucide-react';
+
+const stagger = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.05, delayChildren: 0.04 } },
+};
+
+const itemUp = {
+  hidden: { opacity: 0, y: 12, scale: 0.96 },
+  show: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { type: 'spring' as const, stiffness: 380, damping: 28 },
+  },
+};
 
 export const DashboardPage: React.FC = () => {
   const { state, setActiveScreen } = useAppStore();
+  const m = computeDashboardMetrics(state);
   const dateRef = state.config.dateReferenceSimulation;
-  const dateParts = dateRef.split('-');
-  const moisRef = parseInt(dateParts[1], 10);
-  const anneeRef = parseInt(dateParts[0], 10);
-  const moisCourantStr = formatMoisAnnee(moisRef, anneeRef);
+  const moisCourantStr = formatMoisAnnee(m.moisRef, m.anneeRef);
 
-  // --- Calculs pour KPIs ---
-  const totalProprietaires = state.proprietaires.filter((p) => !p.archive).length;
-  const totalLogements = state.logements.length;
-  const logementsOccupes = state.logements.filter((l) => l.statut === 'OCCUPE').length;
-  const logementsVacants = state.logements.filter((l) => l.statut === 'VACANT').length;
-  const totalLocataires = state.locataires.length;
-  const tauxOccupation = totalLogements > 0 ? Math.round((logementsOccupes / totalLogements) * 100) : 0;
+  const prenom = state.currentUser
+    ? `${state.currentUser.prenom} ${state.currentUser.nom}`.trim()
+    : 'Mme Guei';
 
-  // Échéances du mois en cours
-  const echeancesMois = state.echeances.filter((e) => e.mois === moisRef && e.annee === anneeRef);
-  const totalAttendu = echeancesMois.reduce((s, e) => s + e.montant, 0);
-  const totalEncaisse = echeancesMois.reduce((s, e) => s + e.montantPaye, 0);
-  const totalReste = echeancesMois.reduce((s, e) => s + e.resteDu, 0);
-
-  // Impayés (toutes les échéances non soldées en retard)
   const echeancesEnRetard = state.echeances.filter(
-    (e) => e.statut !== 'SOLDEE' && estEnRetard(e, dateRef)
+    (e) =>
+      e.statut !== 'SOLDEE' &&
+      e.resteDu > 0 &&
+      new Date(dateRef) > new Date(e.dateLimite)
   );
 
-  const kpiCardStyle: React.CSSProperties = {
-    backgroundColor: '#FFFFFF',
-    borderRadius: '12px',
-    padding: '20px 24px',
-    border: '1px solid #DDE3F0',
-    flex: 1,
-    minWidth: '200px',
-  };
-
-  const sectionTitleStyle: React.CSSProperties = {
-    fontFamily: 'var(--font-serif)',
-    fontSize: '18px',
-    fontWeight: 600,
-    color: '#0D204C',
-    marginBottom: '16px',
-  };
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* Titre de bienvenue */}
-      <div>
-        <div style={{ fontSize: '12px', fontWeight: 700, color: '#1565C0', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '4px' }}>
-          {moisCourantStr}
+    <div className="rentila-page">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <div className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
+            {moisCourantStr} · Bonoua
+          </div>
+          <h1 className="rentila-title">Bonjour, {prenom}</h1>
         </div>
-        <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '26px', fontWeight: 700, color: '#0D204C' }}>
-          Bonjour, {state.currentUser?.prenom || 'Directrice'}
-        </h2>
-        <p style={{ fontSize: '14px', color: '#5A6A85', marginTop: '4px' }}>
-          Voici l'état de votre patrimoine locatif à Bonoua.
-        </p>
+        <Button
+          variant="accent"
+          size="sm"
+          iconLeft={<Wallet size={15} />}
+          onClick={() => setActiveScreen('rents')}
+          className="h-9 self-start sm:self-auto"
+        >
+          Encaisser un loyer
+        </Button>
       </div>
 
-      {/* Ligne KPI */}
-      <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-        <div style={kpiCardStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-            <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: '#EAF0FB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Building2 size={18} color="#1565C0" />
-            </div>
-            <span style={{ fontSize: '12px', color: '#5A6A85', fontWeight: 600 }}>Propriétés</span>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: 800, color: '#0D204C' }}>{state.proprietes.length}</div>
-          <div style={{ fontSize: '12px', color: '#5A6A85', marginTop: '2px' }}>{totalProprietaires} propriétaires</div>
-        </div>
-
-        <div style={kpiCardStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-            <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: '#EAF3ED', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Home size={18} color="#1A6B3E" />
-            </div>
-            <span style={{ fontSize: '12px', color: '#5A6A85', fontWeight: 600 }}>Logements</span>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: 800, color: '#0D204C' }}>{totalLogements}</div>
-          <div style={{ fontSize: '12px', color: '#5A6A85', marginTop: '2px' }}>
-            {logementsOccupes} occupés · {logementsVacants} vacants · {tauxOccupation}%
-          </div>
-        </div>
-
-        <div style={kpiCardStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-            <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: '#EAF0FB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Users size={18} color="#1565C0" />
-            </div>
-            <span style={{ fontSize: '12px', color: '#5A6A85', fontWeight: 600 }}>Locataires</span>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: 800, color: '#0D204C' }}>{totalLocataires}</div>
-          <div style={{ fontSize: '12px', color: '#5A6A85', marginTop: '2px' }}>{state.baux.filter(b => b.statut === 'ACTIF').length} baux actifs</div>
-        </div>
-
-        <div style={kpiCardStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-            <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: echeancesEnRetard.length > 0 ? '#FAECE8' : '#EAF3ED', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <AlertTriangle size={18} color={echeancesEnRetard.length > 0 ? '#B83A2E' : '#1A6B3E'} />
-            </div>
-            <span style={{ fontSize: '12px', color: '#5A6A85', fontWeight: 600 }}>Impayés</span>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: 800, color: echeancesEnRetard.length > 0 ? '#B83A2E' : '#0D204C' }}>
-            {echeancesEnRetard.length}
-          </div>
-          <div style={{ fontSize: '12px', color: '#5A6A85', marginTop: '2px' }}>échéances en retard</div>
-        </div>
-      </div>
-
-      {/* Résumé du mois en cours */}
-      <div
-        style={{
-          backgroundColor: '#EAF0FB',
-          borderRadius: '12px',
-          padding: '24px',
-          border: '1px solid #C5D4F0',
-        }}
+      {/* KPI */}
+      <motion.div
+        className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+        variants={stagger}
+        initial="hidden"
+        animate="show"
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-          <Wallet size={20} color="#1565C0" />
-          <span style={{ fontFamily: 'var(--font-serif)', fontSize: '17px', fontWeight: 600, color: '#0D204C' }}>
-            Encaissements du mois — {moisCourantStr}
-          </span>
-        </div>
-        <div style={{ display: 'flex', gap: '32px', flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ fontSize: '12px', color: '#5A6A85', fontWeight: 600, marginBottom: '4px' }}>Attendu</div>
-            <div style={{ fontSize: '22px', fontWeight: 800, color: '#0D204C' }}>{formatFCFA(totalAttendu)}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', color: '#5A6A85', fontWeight: 600, marginBottom: '4px' }}>Encaissé</div>
-            <div style={{ fontSize: '22px', fontWeight: 800, color: '#1A6B3E' }}>{formatFCFA(totalEncaisse)}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', color: '#5A6A85', fontWeight: 600, marginBottom: '4px' }}>Reste à percevoir</div>
-            <div style={{ fontSize: '22px', fontWeight: 800, color: totalReste > 0 ? '#B83A2E' : '#1A6B3E' }}>{formatFCFA(totalReste)}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', color: '#5A6A85', fontWeight: 600, marginBottom: '4px' }}>Taux d'encaissement</div>
-            <div style={{ fontSize: '22px', fontWeight: 800, color: '#0D204C' }}>
-              {totalAttendu > 0 ? Math.round((totalEncaisse / totalAttendu) * 100) : 0}%
-            </div>
-          </div>
-        </div>
+        <motion.div variants={itemUp}>
+          <Card>
+            <CardContent className="flex items-center gap-4 p-4">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0071D7]/10 text-[#0071D7]">
+                <Building2 size={20} strokeWidth={1.75} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] text-slate-500">Propriétés</div>
+                <div className="text-[20px] font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {m.totalProprietes}
+                </div>
+                <div className="truncate text-[12px] text-slate-500">
+                  {m.totalProprietesTiers} tiers · {m.totalProprietesRamia} RAMIA ·{' '}
+                  {m.totalProprietaires} propriétaires
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        <motion.div variants={itemUp}>
+          <Card>
+            <CardContent className="flex items-center gap-4 p-4">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-orange-50 text-[#FC5A0F] dark:bg-orange-950/40">
+                <KeyRound size={20} strokeWidth={1.75} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] text-slate-500">Occupation</div>
+                <div className="text-[20px] font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {m.tauxOccupation}%
+                </div>
+                <div className="truncate text-[12px] text-slate-500">
+                  {m.logementsOccupes}/{m.totalLogements} lots · {m.bauxActifs} baux ·{' '}
+                  {m.logementsVacants} vacants
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        <motion.div variants={itemUp}>
+          <Card>
+            <CardContent className="flex items-center gap-4 p-4">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600 dark:bg-sky-950/40">
+                <Users size={20} strokeWidth={1.75} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] text-slate-500">Locataires</div>
+                <div className="text-[20px] font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {m.totalLocataires}
+                </div>
+                <div className="truncate text-[12px] text-slate-500">
+                  {m.bauxActifs} baux actifs · {m.echeancesEnRetard} échéances en retard
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </motion.div>
+
+      {/* Jauges */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Card>
+          <CardContent className="flex items-center justify-around gap-4 p-5">
+            <Gauge
+              value={m.tauxOccupation}
+              label="Taux d'occupation"
+              sublabel={`${m.logementsOccupes} occupés / ${m.totalLogements}`}
+              color="#0071D7"
+            />
+            <Gauge
+              value={m.tauxRecouvrement}
+              label="Taux de recouvrement"
+              sublabel={moisCourantStr}
+              color="#FC5A0F"
+            />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="border-b border-slate-100 pb-3 dark:border-slate-800">
+            <CardTitle className="flex items-center gap-2 text-[15px] font-semibold">
+              <AlertTriangle size={15} className="text-red-500" />
+              À suivre
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 p-4">
+            <button
+              type="button"
+              onClick={() => setActiveScreen('arrears')}
+              className="flex w-full items-center justify-between rounded-lg bg-red-50 px-3 py-2.5 text-left dark:bg-red-950/30"
+            >
+              <span className="text-[13px] font-medium text-red-700 dark:text-red-300">
+                Échéances en retard
+              </span>
+              <span className="text-[18px] font-semibold tabular-nums text-red-600">
+                {m.echeancesEnRetard}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveScreen('vacancies')}
+              className="flex w-full items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5 text-left dark:bg-slate-800"
+            >
+              <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">
+                Lots vacants
+              </span>
+              <span className="text-[18px] font-semibold tabular-nums text-slate-900 dark:text-white">
+                {m.logementsVacants}
+              </span>
+            </button>
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Grille bas : Dernières opérations + Alertes */}
-      <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
-        {/* Dernières opérations */}
-        <div style={{ flex: 2, minWidth: '400px', backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', padding: '20px 24px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-            <h3 style={sectionTitleStyle}>Dernières opérations</h3>
-            <button
-              onClick={() => setActiveScreen('administration')}
-              style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: '#1565C0', fontWeight: 600 }}
+      {/* Revenus + anneau */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+            <div>
+              <CardTitle className="text-[15px] font-semibold">
+                Revenus & encaissements
+              </CardTitle>
+              <p className="mt-0.5 text-[12px] text-slate-500">{moisCourantStr}</p>
+            </div>
+            <Badge variant={m.tauxRecouvrement >= 80 ? 'solde' : 'partiel'}>
+              {m.tauxRecouvrement}%
+            </Badge>
+          </CardHeader>
+          <CardContent className="space-y-4 p-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div>
+                <div className="text-[12px] text-slate-500">Attendu</div>
+                <div className="mt-0.5 text-right text-[15px] font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {formatFCFA(m.totalAttenduMois)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[12px] text-slate-500">Encaissé</div>
+                <div className="mt-0.5 text-right text-[15px] font-semibold tabular-nums text-emerald-600">
+                  {formatFCFA(m.totalEncaisseMois)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[12px] text-slate-500">Reste</div>
+                <div
+                  className={`mt-0.5 text-right text-[15px] font-semibold tabular-nums ${
+                    m.totalResteMois > 0 ? 'text-[#FC5A0F]' : 'text-slate-900 dark:text-white'
+                  }`}
+                >
+                  {formatFCFA(m.totalResteMois)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[12px] text-slate-500">À reverser (est.)</div>
+                <div className="mt-0.5 text-right text-[15px] font-semibold tabular-nums text-slate-900 dark:text-white">
+                  {formatFCFA(Math.round(m.totalEncaisseMois * 0.9))}
+                </div>
+              </div>
+            </div>
+            <div className="h-[200px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={m.serieMensuelle}
+                  margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <XAxis dataKey="mois" stroke="#64748B" fontSize={11} tickLine={false} />
+                  <YAxis
+                    stroke="#64748B"
+                    fontSize={11}
+                    tickLine={false}
+                    width={48}
+                    tickFormatter={(v) => `${Math.round(v / 1000)}k`}
+                  />
+                  <RechartsTooltip
+                    formatter={(val) => [
+                      `${Number(val || 0).toLocaleString('fr-FR')} FCFA`,
+                      '',
+                    ]}
+                  />
+                  <Legend wrapperStyle={{ fontSize: '12px' }} />
+                  <Bar
+                    dataKey="attendu"
+                    name="Attendu"
+                    fill="#CBD5E1"
+                    radius={[4, 4, 0, 0]}
+                    isAnimationActive={false}
+                  />
+                  <Bar
+                    dataKey="encaisse"
+                    name="Encaissé"
+                    fill="#0071D7"
+                    radius={[4, 4, 0, 0]}
+                    isAnimationActive={false}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="border-b border-slate-100 pb-3 dark:border-slate-800">
+            <CardTitle className="text-[15px] font-semibold">
+              Statut des échéances
+            </CardTitle>
+            <p className="mt-0.5 text-[12px] text-slate-500">{moisCourantStr}</p>
+          </CardHeader>
+          <CardContent className="p-4">
+            <div className="h-[180px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={m.echeancesParStatut}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={48}
+                    outerRadius={72}
+                    paddingAngle={2}
+                    isAnimationActive={false}
+                  >
+                    {m.echeancesParStatut.map((entry) => (
+                      <Cell key={entry.name} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <RechartsTooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[12px] text-slate-600 dark:text-slate-400">
+              {m.echeancesParStatut.map((s) => (
+                <span key={s.name} className="inline-flex items-center gap-1.5">
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: s.color }}
+                  />
+                  {s.name} ({s.value})
+                </span>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Impayés par ancienneté */}
+      <Card>
+        <CardHeader className="border-b border-slate-100 pb-3 dark:border-slate-800">
+          <CardTitle className="text-[15px] font-semibold">
+            Impayés par ancienneté
+          </CardTitle>
+          <p className="mt-0.5 text-[12px] text-slate-500">
+            Montants restant dus selon le nombre de jours de retard
+          </p>
+        </CardHeader>
+        <CardContent className="h-[220px] p-4">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={[
+                Object.fromEntries([
+                  ['name', 'Reste dû'],
+                  ...m.impayesParAnciennete.map((b) => [b.name, b.montant]),
+                ]) as Record<string, string | number>,
+              ]}
+              margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
             >
-              Voir le journal <ArrowRight size={14} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+              <XAxis dataKey="name" stroke="#64748B" fontSize={12} tickLine={false} />
+              <YAxis
+                stroke="#64748B"
+                fontSize={11}
+                tickLine={false}
+                width={48}
+                tickFormatter={(v) => `${Math.round(v / 1000)}k`}
+              />
+              <RechartsTooltip
+                formatter={(val, name) => [
+                  `${Number(val || 0).toLocaleString('fr-FR')} FCFA`,
+                  String(name),
+                ]}
+              />
+              <Legend wrapperStyle={{ fontSize: '12px' }} />
+              {m.impayesParAnciennete.map((entry) => (
+                <Bar
+                  key={entry.name}
+                  dataKey={entry.name}
+                  stackId="impayes"
+                  fill={entry.color}
+                  radius={entry.name === m.impayesParAnciennete.at(-1)?.name ? [6, 6, 0, 0] : 0}
+                  isAnimationActive={false}
+                />
+              ))}
+            </BarChart>
+          </ResponsiveContainer>
+        </CardContent>
+      </Card>
+
+      {/* Patrimoine + journal */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="space-y-3 lg:col-span-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold text-slate-900 dark:text-white">
+              Patrimoine
+            </h2>
+            <button
+              type="button"
+              onClick={() => setActiveScreen('owners')}
+              className="flex items-center gap-1 text-[13px] font-medium text-[#0071D7] hover:underline"
+            >
+              Voir tout <ArrowRight size={13} />
             </button>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-            {state.journal.slice(0, 8).map((entry) => (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {state.proprietes.slice(0, 3).map((prop) => {
+              const units = state.logements.filter((l) => l.proprieteId === prop.id);
+              const occupied = units.filter((l) => l.statut === 'OCCUPE').length;
+              return (
+                <button
+                  key={prop.id}
+                  type="button"
+                  onClick={() =>
+                    setActiveScreen('property_detail', { propertyId: prop.id })
+                  }
+                  className="overflow-hidden rounded-xl border border-slate-200/70 bg-white text-left shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-soft dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div className="relative aspect-[16/10] overflow-hidden">
+                    <img
+                      src={propertyImage(prop.id)}
+                      alt={prop.nom}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <div className="p-3">
+                    <div className="truncate text-[14px] font-semibold text-slate-900 dark:text-white">
+                      {prop.nom}
+                    </div>
+                    <div className="mt-0.5 text-[12px] text-slate-500">
+                      {prop.localite} · {occupied}/{units.length} occupés
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {echeancesEnRetard.length > 0 && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+                <CardTitle className="text-[15px] font-semibold">
+                  Retards prioritaires
+                </CardTitle>
+                <button
+                  type="button"
+                  onClick={() => setActiveScreen('arrears')}
+                  className="text-[13px] font-medium text-[#0071D7] hover:underline"
+                >
+                  Impayés
+                </button>
+              </CardHeader>
+              <CardContent className="p-0">
+                <table className="w-full text-left text-[13px]">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {echeancesEnRetard.slice(0, 4).map((e) => {
+                      const bail = state.baux.find((b) => b.id === e.bailId);
+                      const locataire = bail
+                        ? state.locataires.find((l) => l.id === bail.locataireId)
+                        : undefined;
+                      const retardJours = joursDeRetard(e, dateRef);
+                      return (
+                        <tr
+                          key={e.id}
+                          className="hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                        >
+                          <td className="px-4 py-2.5 font-medium text-slate-900 dark:text-slate-100">
+                            {locataire
+                              ? `${locataire.prenom} ${locataire.nom}`
+                              : 'Locataire'}
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-medium tabular-nums text-red-600">
+                            {formatFCFA(e.resteDu)}
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <Badge variant="retard">{retardJours}j</Badge>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+            <CardTitle className="flex items-center gap-2 text-[15px] font-semibold">
+              <Clock size={15} className="text-slate-400" />
+              Journal
+            </CardTitle>
+            <button
+              type="button"
+              onClick={() => setActiveScreen('administration')}
+              className="text-[13px] font-medium text-[#0071D7] hover:underline"
+            >
+              Tout
+            </button>
+          </CardHeader>
+          <CardContent className="space-y-3 p-4">
+            {state.journal.slice(0, 5).map((entry) => (
               <div
                 key={entry.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '10px 0',
-                  borderBottom: '1px solid #F1F5F9',
-                  fontSize: '13px',
-                }}
+                className="border-b border-slate-100 pb-2.5 last:border-0 last:pb-0 dark:border-slate-800"
               >
-                <div>
-                  <span style={{ fontWeight: 600, color: '#0D204C' }}>{entry.action}</span>
-                  <span style={{ color: '#5A6A85', marginLeft: '8px' }}>— {entry.details}</span>
+                <div className="flex items-center justify-between text-[12px] text-slate-500">
+                  <span>{entry.utilisateurNom}</span>
+                  <span className="tabular-nums">
+                    {new Date(entry.dateHeure).toLocaleTimeString('fr-FR', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
                 </div>
-                <span style={{ color: '#8FA4CC', fontSize: '11px', flexShrink: 0, marginLeft: '12px' }}>
-                  {new Date(entry.dateHeure).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                </span>
+                <div className="mt-0.5 text-[13px] font-medium text-slate-800 dark:text-slate-200">
+                  {entry.action}
+                </div>
               </div>
             ))}
             {state.journal.length === 0 && (
-              <div style={{ padding: '24px', textAlign: 'center', color: '#8FA4CC', fontSize: '13px' }}>
-                Aucune opération enregistrée.
+              <div className="flex flex-col items-center gap-1 py-6 text-center text-[13px] text-slate-400">
+                <Home size={16} />
+                Aucune activité
               </div>
             )}
-          </div>
-        </div>
-
-        {/* Raccourcis et alertes */}
-        <div style={{ flex: 1, minWidth: '280px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {/* Impayés alertes */}
-          {echeancesEnRetard.length > 0 && (
-            <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', padding: '20px' }}>
-              <h3 style={{ ...sectionTitleStyle, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <AlertTriangle size={16} color="#B83A2E" />
-                Échéances en retard
-              </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {echeancesEnRetard.slice(0, 5).map((e) => {
-                  const locataire = state.locataires.find((l) => {
-                    const bail = state.baux.find((b) => b.id === e.bailId);
-                    return bail && bail.locataireId === l.id;
-                  });
-                  const jours = joursDeRetard(e, dateRef);
-                  return (
-                    <div key={e.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '13px' }}>
-                      <span style={{ fontWeight: 600, color: '#0D204C' }}>
-                        {locataire ? `${locataire.prenom} ${locataire.nom}` : 'Locataire'}
-                      </span>
-                      <Badge variant="retard">
-                        {jours}j de retard
-                      </Badge>
-                    </div>
-                  );
-                })}
-              </div>
-              <button
-                onClick={() => setActiveScreen('arrears')}
-                style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: '#B83A2E', fontWeight: 600, marginTop: '12px' }}
-              >
-                Voir tous les impayés <ArrowRight size={14} />
-              </button>
-            </div>
-          )}
-
-          {/* Accès rapides */}
-          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', padding: '20px' }}>
-            <h3 style={sectionTitleStyle}>Accès rapides</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              {[
-                { label: 'Enregistrer un paiement', screen: 'rents', icon: <TrendingUp size={15} /> },
-                { label: 'Voir les propriétaires', screen: 'owners', icon: <Building2 size={15} /> },
-                { label: 'Logements vacants', screen: 'vacancies', icon: <Home size={15} /> },
-              ].map((item) => (
-                <button
-                  key={item.screen}
-                  onClick={() => setActiveScreen(item.screen)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    padding: '10px 14px',
-                    borderRadius: '8px',
-                    backgroundColor: '#F4F6FB',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    color: '#0D204C',
-                    width: '100%',
-                    textAlign: 'left',
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#EAF0FB'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#F4F6FB'; }}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                  <ArrowRight size={14} color="#8FA4CC" style={{ marginLeft: 'auto' }} />
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

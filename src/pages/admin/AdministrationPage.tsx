@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { UserModalForm } from '@/components/modals/UserModalForm';
 import { PropertyAssignmentModal } from '@/components/modals/PropertyAssignmentModal';
+import { cn } from '@/lib/utils';
 import {
   UserPlus,
   CheckCircle2,
@@ -12,32 +14,21 @@ import {
 } from 'lucide-react';
 import { Utilisateur } from '@/types';
 
+type AdminTab = 'utilisateurs' | 'roles' | 'journal' | 'import_excel';
+
 export const AdministrationPage: React.FC = () => {
-  const {
-    state,
-    addUser,
-    updateUser,
-    updateUserPropertiesScope,
-  } = useAppStore();
+  const { state, addUser, updateUser, updateUserPropertiesScope } = useAppStore();
 
-  const [activeTab, setActiveTab] = useState<'utilisateurs' | 'roles' | 'journal' | 'import_excel'>('utilisateurs');
-
-  // Modales
+  const [activeTab, setActiveTab] = useState<AdminTab>('utilisateurs');
   const [showAddUser, setShowAddUser] = useState(false);
   const [editingUser, setEditingUser] = useState<Utilisateur | null>(null);
   const [assignmentUser, setAssignmentUser] = useState<Utilisateur | null>(null);
-
-  // État assistant Import Excel
   const [importStep, setImportStep] = useState<1 | 2 | 3>(1);
-  const [importReport] = useState<{
-    total: number;
-    valides: number;
-    anomalies: number;
-  }>({ total: 13, valides: 12, anomalies: 1 });
+  const [importReport] = useState({ total: 13, valides: 12, anomalies: 1 });
 
   const handleToggleActive = (user: Utilisateur) => {
     if (user.role.protege) {
-      alert("Le compte de la directrice est protégé par le système et ne peut pas être désactivé.");
+      alert("Le compte de la directrice est protégé et ne peut pas être désactivé.");
       return;
     }
     updateUser(user.id, { actif: !user.actif });
@@ -45,264 +36,205 @@ export const AdministrationPage: React.FC = () => {
 
   const handleUnlockUser = (user: Utilisateur) => {
     updateUser(user.id, { bloque: false, echecsConnexion: 0 });
-    alert(`Le compte de ${user.prenom} ${user.nom} a été débloqué avec succès.`);
+    alert(`Le compte de ${user.prenom} ${user.nom} a été débloqué.`);
   };
 
+  const tabs: { id: AdminTab; label: string }[] = [
+    { id: 'utilisateurs', label: `Comptes (${state.utilisateurs.length})` },
+    { id: 'roles', label: 'Rôles & droits' },
+    { id: 'journal', label: `Journal (${state.journal.length})` },
+    { id: 'import_excel', label: 'Import Excel' },
+  ];
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* 1. En-tête */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
-        <div>
-          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '26px', fontWeight: 700, color: '#0D204C' }}>
-            Administration & Sécurité
-          </h2>
-          <p style={{ fontSize: '13px', color: '#5A6A85', marginTop: '2px' }}>
-            Comptes utilisateurs créés par Mme Guei, matrice des rôles et droits, journal d'audit et reprise Excel.
-          </p>
-        </div>
+    <div className="rentila-page">
+      <PageHeader
+        title="Administration"
+        subtitle="Comptes, matrice des droits, journal d'audit et reprise Excel"
+        actions={
+          activeTab === 'utilisateurs' ? (
+            <Button
+              variant="primary"
+              size="sm"
+              iconLeft={<UserPlus size={15} />}
+              onClick={() => {
+                setEditingUser(null);
+                setShowAddUser(true);
+              }}
+            >
+              Nouvel utilisateur
+            </Button>
+          ) : undefined
+        }
+      />
 
-        {activeTab === 'utilisateurs' && (
-          <Button
-            variant="primary"
-            iconLeft={<UserPlus size={16} />}
-            onClick={() => {
-              setEditingUser(null);
-              setShowAddUser(true);
-            }}
+      <div className="flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={cn(
+              'shrink-0 border-b-2 px-3.5 py-2.5 text-[13px] font-medium transition-colors',
+              activeTab === tab.id
+                ? 'border-[#0071D7] text-[#0071D7]'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+            )}
           >
-            Nouvel utilisateur
-          </Button>
-        )}
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      {/* 2. Barre d'onglets (Fidèle à Administration.png) */}
-      <div style={{ display: 'flex', borderBottom: '1px solid #DDE3F0', gap: '24px' }}>
-        <button
-          onClick={() => setActiveTab('utilisateurs')}
-          style={{
-            padding: '10px 4px',
-            fontSize: '14px',
-            fontWeight: activeTab === 'utilisateurs' ? 700 : 500,
-            color: activeTab === 'utilisateurs' ? '#1565C0' : '#5A6A85',
-            borderBottom: activeTab === 'utilisateurs' ? '2px solid #1565C0' : 'none',
-          }}
-        >
-          Comptes utilisateurs ({state.utilisateurs.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('roles')}
-          style={{
-            padding: '10px 4px',
-            fontSize: '14px',
-            fontWeight: activeTab === 'roles' ? 700 : 500,
-            color: activeTab === 'roles' ? '#1565C0' : '#5A6A85',
-            borderBottom: activeTab === 'roles' ? '2px solid #1565C0' : 'none',
-          }}
-        >
-          Matrice des rôles & droits
-        </button>
-        <button
-          onClick={() => setActiveTab('journal')}
-          style={{
-            padding: '10px 4px',
-            fontSize: '14px',
-            fontWeight: activeTab === 'journal' ? 700 : 500,
-            color: activeTab === 'journal' ? '#1565C0' : '#5A6A85',
-            borderBottom: activeTab === 'journal' ? '2px solid #1565C0' : 'none',
-          }}
-        >
-          Journal des opérations ({state.journal.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('import_excel')}
-          style={{
-            padding: '10px 4px',
-            fontSize: '14px',
-            fontWeight: activeTab === 'import_excel' ? 700 : 500,
-            color: activeTab === 'import_excel' ? '#1565C0' : '#5A6A85',
-            borderBottom: activeTab === 'import_excel' ? '2px solid #1565C0' : 'none',
-          }}
-        >
-          Reprise des fichiers Excel
-        </button>
-      </div>
-
-      {/* 3. Onglet 1 : Utilisateurs */}
       {activeTab === 'utilisateurs' && (
-        <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', overflow: 'hidden' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#F8FAFD', borderBottom: '1px solid #DDE3F0', fontSize: '12px', color: '#5A6A85', textTransform: 'uppercase' }}>
-                <th style={{ padding: '14px 20px', fontWeight: 600 }}>Collaborateur</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Identifiant</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Rôle & Privilèges</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Périmètre propriétés</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Statut</th>
-                <th style={{ padding: '14px 20px', fontWeight: 600, textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {state.utilisateurs.map((u) => {
-                const scopeCount = u.proprietesAutorisees ? u.proprietesAutorisees.length : 0;
-                return (
-                  <tr
-                    key={u.id}
-                    style={{ borderBottom: '1px solid #F1F5F9', fontSize: '13px' }}
-                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F8FAFD'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FFFFFF'; }}
-                  >
-                    <td style={{ padding: '14px 20px' }}>
-                      <div style={{ fontWeight: 700, color: '#0D204C' }}>
-                        {u.prenom} {u.nom}
-                      </div>
-                      <div style={{ fontSize: '11px', color: '#8FA4CC' }}>
-                        {u.derniereConnexion ? `Dernière connexion : ${new Date(u.derniereConnexion).toLocaleDateString('fr-FR')}` : 'Compte agence'}
-                      </div>
-                    </td>
-
-                    <td style={{ padding: '14px 16px', fontFamily: 'monospace', fontWeight: 600, color: '#1565C0' }}>
-                      {u.identifiant}
-                    </td>
-
-                    <td style={{ padding: '14px 16px' }}>
-                      <Badge variant={u.role.protege ? 'actif' : 'neutre'}>
-                        {u.role.nom}
-                      </Badge>
-                    </td>
-
-                    <td style={{ padding: '14px 16px' }}>
-                      {scopeCount === 0 ? (
-                        <span style={{ color: '#1A6B3E', fontWeight: 600, fontSize: '12px' }}>
-                          Toutes les propriétés (Complet)
-                        </span>
-                      ) : (
-                        <button
-                          onClick={() => setAssignmentUser(u)}
-                          style={{
-                            color: '#1565C0',
-                            fontWeight: 600,
-                            fontSize: '12px',
-                            textDecoration: 'underline',
-                          }}
-                        >
-                          {scopeCount} propriété(s) autorisée(s)
-                        </button>
-                      )}
-                    </td>
-
-                    <td style={{ padding: '14px 16px' }}>
-                      {u.bloque ? (
-                        <Badge variant="retard">Bloqué ({u.echecsConnexion} échecs)</Badge>
-                      ) : u.actif ? (
-                        <Badge variant="solde">Actif</Badge>
-                      ) : (
-                        <Badge variant="neutre">Désactivé</Badge>
-                      )}
-                    </td>
-
-                    <td style={{ padding: '14px 20px', textAlign: 'right' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
-                        {u.bloque && (
+        <div className="rentila-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/50 text-[13px] font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-950/40">
+                  <th className="px-5 py-3">Collaborateur</th>
+                  <th className="px-5 py-3">Identifiant</th>
+                  <th className="px-5 py-3">Rôle</th>
+                  <th className="px-5 py-3">Périmètre</th>
+                  <th className="px-5 py-3">Statut</th>
+                  <th className="px-5 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {state.utilisateurs.map((u) => {
+                  const scopeCount = u.proprietesAutorisees?.length ?? 0;
+                  return (
+                    <tr
+                      key={u.id}
+                      className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                    >
+                      <td className="px-5 py-3.5">
+                        <div className="text-[13px] font-medium text-slate-900 dark:text-white">
+                          {u.prenom} {u.nom}
+                        </div>
+                        <div className="text-[12px] text-slate-400">
+                          {u.derniereConnexion
+                            ? `Dernière connexion · ${new Date(u.derniereConnexion).toLocaleDateString('fr-FR')}`
+                            : 'Compte agence'}
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5 text-[13px] font-medium text-[#0071D7]">
+                        {u.identifiant}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <Badge variant={u.role.protege ? 'actif' : 'neutre'}>{u.role.nom}</Badge>
+                      </td>
+                      <td className="px-5 py-3.5 text-[13px]">
+                        {scopeCount === 0 ? (
+                          <span className="font-medium text-emerald-700">Toutes les propriétés</span>
+                        ) : (
                           <button
-                            onClick={() => handleUnlockUser(u)}
-                            style={{
-                              fontSize: '12px',
-                              color: '#1A6B3E',
-                              fontWeight: 600,
-                              backgroundColor: '#EAF3ED',
-                              padding: '4px 8px',
-                              borderRadius: '4px',
-                            }}
+                            type="button"
+                            onClick={() => setAssignmentUser(u)}
+                            className="font-medium text-[#0071D7] hover:underline"
                           >
-                            Débloquer
+                            {scopeCount} propriété(s)
                           </button>
                         )}
-
-                        <button
-                          onClick={() => setAssignmentUser(u)}
-                          style={{
-                            fontSize: '12px',
-                            color: '#1565C0',
-                            fontWeight: 600,
-                            padding: '4px 8px',
-                            borderRadius: '4px',
-                          }}
-                        >
-                          Périmètre
-                        </button>
-
-                        <button
-                          onClick={() => {
-                            setEditingUser(u);
-                            setShowAddUser(true);
-                          }}
-                          style={{
-                            fontSize: '12px',
-                            color: '#5A6A85',
-                            padding: '4px 8px',
-                            borderRadius: '4px',
-                          }}
-                        >
-                          Modifier
-                        </button>
-
-                        {!u.role.protege && (
-                          <button
-                            onClick={() => handleToggleActive(u)}
-                            style={{
-                              fontSize: '12px',
-                              color: u.actif ? '#B83A2E' : '#1A6B3E',
-                              padding: '4px 8px',
+                      </td>
+                      <td className="px-5 py-3.5">
+                        {u.bloque ? (
+                          <Badge variant="retard">Bloqué ({u.echecsConnexion})</Badge>
+                        ) : u.actif ? (
+                          <Badge variant="solde">Actif</Badge>
+                        ) : (
+                          <Badge variant="neutre">Désactivé</Badge>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <div className="flex flex-wrap items-center justify-end gap-1">
+                          {u.bloque && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 text-xs text-emerald-700"
+                              onClick={() => handleUnlockUser(u)}
+                            >
+                              Débloquer
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 text-xs text-[#0071D7]"
+                            onClick={() => setAssignmentUser(u)}
+                          >
+                            Périmètre
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 text-xs"
+                            onClick={() => {
+                              setEditingUser(u);
+                              setShowAddUser(true);
                             }}
                           >
-                            {u.actif ? 'Désactiver' : 'Activer'}
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                            Modifier
+                          </Button>
+                          {!u.role.protege && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className={cn(
+                                'h-8 text-xs',
+                                u.actif ? 'text-red-600' : 'text-emerald-700'
+                              )}
+                              onClick={() => handleToggleActive(u)}
+                            >
+                              {u.actif ? 'Désactiver' : 'Activer'}
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
-      {/* 4. Onglet 2 : Matrice des Rôles & Droits (Fidèle à Administration.png) */}
       {activeTab === 'roles' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', padding: '24px' }}>
-            <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '18px', fontWeight: 700, color: '#0D204C', marginBottom: '8px' }}>
-              Grille des droits d'accès par fonction
-            </h3>
-            <p style={{ fontSize: '13px', color: '#5A6A85', marginBottom: '20px' }}>
-              Conformément au cahier des charges : la directrice dispose de tous les droits. Les gestionnaires et comptables ont des accès délimités et peuvent être restreints à un portefeuille précis de propriétés.
-            </p>
-
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+        <div className="rentila-card overflow-hidden p-5">
+          <h3 className="rentila-section-title">Grille des droits par fonction</h3>
+          <p className="mt-1 mb-4 text-[13px] text-slate-500">
+            La directrice dispose de tous les droits. Gestionnaires et comptables ont des accès
+            délimités, éventuellement par portefeuille de biens.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[13px]">
               <thead>
-                <tr style={{ backgroundColor: '#F8FAFD', borderBottom: '1px solid #DDE3F0', color: '#5A6A85', textTransform: 'uppercase', fontSize: '11px' }}>
-                  <th style={{ padding: '12px 16px' }}>Module fonctionnel</th>
-                  <th style={{ padding: '12px 16px' }}>Directrice (Mme Guei)</th>
-                  <th style={{ padding: '12px 16px' }}>Gestionnaire locatif</th>
-                  <th style={{ padding: '12px 16px' }}>Comptable / Caisse</th>
+                <tr className="border-b border-slate-100 text-[12px] font-medium text-slate-500 dark:border-slate-800">
+                  <th className="px-3 py-2.5">Module</th>
+                  <th className="px-3 py-2.5">Directrice</th>
+                  <th className="px-3 py-2.5">Gestionnaire</th>
+                  <th className="px-3 py-2.5">Comptable</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {[
-                  { module: 'Propriétaires & Mandats', dir: 'Total (C/R/U/D)', gest: 'Lecture & Saisie', cpt: 'Lecture seule' },
-                  { module: 'Propriétés & Logements', dir: 'Total (C/R/U/D)', gest: 'Lecture & Saisie (périmètre)', cpt: 'Lecture seule' },
-                  { module: 'Locataires & Baux', dir: 'Total (C/R/U/D)', gest: 'Création & Révision', cpt: 'Lecture seule' },
-                  { module: 'Encaissement & Quittances', dir: 'Total + Annulation', gest: 'Saisie paiement', cpt: 'Saisie & Clôture' },
-                  { module: 'Versements Propriétaires', dir: 'Validation & Virement', gest: 'Aucun accès', cpt: 'Préparation bordereau' },
-                  { module: 'Dossiers d\'impayés', dir: 'Décision & Clôture', gest: 'Relances & Suivi', cpt: 'Constat impayé' },
-                  { module: 'Administration & Comptes', dir: 'Exclusif directrice', gest: 'Aucun accès', cpt: 'Aucun accès' },
-                ].map((row, idx) => (
-                  <tr key={idx} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                    <td style={{ padding: '12px 16px', fontWeight: 600, color: '#0D204C' }}>{row.module}</td>
-                    <td style={{ padding: '12px 16px', color: '#1A6B3E', fontWeight: 600 }}>✓ {row.dir}</td>
-                    <td style={{ padding: '12px 16px', color: '#1565C0' }}>{row.gest}</td>
-                    <td style={{ padding: '12px 16px', color: '#5A6A85' }}>{row.cpt}</td>
+                  ['Propriétaires & Mandats', 'Total', 'Lecture & saisie', 'Lecture'],
+                  ['Propriétés & Logements', 'Total', 'Saisie (périmètre)', 'Lecture'],
+                  ['Locataires & Baux', 'Total', 'Création & révision', 'Lecture'],
+                  ['Encaissement & Quittances', 'Total + annulation', 'Saisie paiement', 'Saisie & clôture'],
+                  ['Versements propriétaires', 'Validation', 'Aucun', 'Bordereau'],
+                  ["Dossiers d'impayés", 'Décision', 'Relances', 'Constat'],
+                  ['Administration', 'Exclusif', 'Aucun', 'Aucun'],
+                ].map(([mod, dir, gest, cpt]) => (
+                  <tr key={mod}>
+                    <td className="px-3 py-2.5 font-medium text-slate-900 dark:text-white">
+                      {mod}
+                    </td>
+                    <td className="px-3 py-2.5 font-medium text-emerald-700">✓ {dir}</td>
+                    <td className="px-3 py-2.5 text-[#0071D7]">{gest}</td>
+                    <td className="px-3 py-2.5 text-slate-500">{cpt}</td>
                   </tr>
                 ))}
               </tbody>
@@ -311,161 +243,159 @@ export const AdministrationPage: React.FC = () => {
         </div>
       )}
 
-      {/* 5. Onglet 3 : Journal des Opérations (Audit trail complet) */}
       {activeTab === 'journal' && (
-        <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', overflow: 'hidden' }}>
-          <div style={{ padding: '18px 24px', borderBottom: '1px solid #DDE3F0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div>
-              <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '18px', fontWeight: 700, color: '#0D204C' }}>
-                Journal d'audit des actions utilisateurs
-              </h3>
-              <p style={{ fontSize: '12px', color: '#5A6A85', marginTop: '2px' }}>
-                Traçabilité intégrale exigée par le CDC pour toutes les opérations comptables et administratives.
-              </p>
-            </div>
+        <div className="rentila-card overflow-hidden">
+          <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+            <h3 className="rentila-section-title">Journal d&apos;audit</h3>
+            <p className="mt-0.5 text-[12px] text-slate-500">
+              Traçabilité des opérations comptables et administratives
+            </p>
           </div>
-
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#F8FAFD', borderBottom: '1px solid #DDE3F0', color: '#5A6A85', textTransform: 'uppercase', fontSize: '11px' }}>
-                <th style={{ padding: '12px 20px' }}>Date & Heure</th>
-                <th style={{ padding: '12px 16px' }}>Utilisateur</th>
-                <th style={{ padding: '12px 16px' }}>Action</th>
-                <th style={{ padding: '12px 16px' }}>Entité</th>
-                <th style={{ padding: '12px 20px' }}>Détails de l'opération</th>
-              </tr>
-            </thead>
-            <tbody>
-              {state.journal.map((log) => (
-                <tr key={log.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                  <td style={{ padding: '12px 20px', color: '#5A6A85', whiteSpace: 'nowrap' }}>
-                    {new Date(log.dateHeure).toLocaleString('fr-FR', {
-                      day: '2-digit',
-                      month: '2-digit',
-                      year: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </td>
-                  <td style={{ padding: '12px 16px', fontWeight: 600, color: '#0D204C' }}>
-                    {log.utilisateurNom}
-                  </td>
-                  <td style={{ padding: '12px 16px' }}>
-                    <span style={{ fontWeight: 600, color: '#1565C0', backgroundColor: '#EAF0FB', padding: '2px 8px', borderRadius: '4px', fontSize: '12px' }}>
-                      {log.action}
-                    </span>
-                  </td>
-                  <td style={{ padding: '12px 16px', color: '#5A6A85' }}>
-                    {log.entite} #{log.entiteId}
-                  </td>
-                  <td style={{ padding: '12px 20px', color: '#1E293B' }}>
-                    {log.details}
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[13px]">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/50 text-[12px] font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-950/40">
+                  <th className="px-5 py-3">Date</th>
+                  <th className="px-5 py-3">Utilisateur</th>
+                  <th className="px-5 py-3">Action</th>
+                  <th className="px-5 py-3">Entité</th>
+                  <th className="px-5 py-3">Détails</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {state.journal.map((log) => (
+                  <tr key={log.id}>
+                    <td className="whitespace-nowrap px-5 py-3 text-slate-500">
+                      {new Date(log.dateHeure).toLocaleString('fr-FR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </td>
+                    <td className="px-5 py-3 font-medium text-slate-900 dark:text-white">
+                      {log.utilisateurNom}
+                    </td>
+                    <td className="px-5 py-3">
+                      <span className="rounded-full bg-[#0071D7]/10 px-2 py-0.5 text-[12px] font-medium text-[#0071D7]">
+                        {log.action}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3 text-slate-500">
+                      {log.entite} #{log.entiteId}
+                    </td>
+                    <td className="px-5 py-3 text-slate-700 dark:text-slate-300">{log.details}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
-      {/* 6. Onglet 4 : Reprise des fichiers Excel (2 étapes + rapport anomalies) */}
       {activeTab === 'import_excel' && (
-        <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', padding: '28px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-            <FileSpreadsheet size={24} color="#1565C0" />
+        <div className="rentila-card p-6">
+          <div className="mb-5 flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0071D7]/10 text-[#0071D7]">
+              <FileSpreadsheet size={20} />
+            </span>
             <div>
-              <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '20px', fontWeight: 700, color: '#0D204C' }}>
-                Assistant d'importation et de reprise des données Excel
-              </h3>
-              <p style={{ fontSize: '13px', color: '#5A6A85', marginTop: '2px' }}>
-                Importation en deux temps conformément au CDC : 1. Contrôle et détection d'anomalies, 2. Validation avec possibilité d'annulation.
+              <h3 className="rentila-section-title">Import & reprise Excel</h3>
+              <p className="mt-0.5 text-[13px] text-slate-500">
+                1. Analyse · 2. Anomalies · 3. Confirmation
               </p>
             </div>
           </div>
 
-          {/* Étapes */}
-          <div style={{ display: 'flex', gap: '24px', margin: '24px 0', borderBottom: '1px solid #E2E8F0', paddingBottom: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: importStep >= 1 ? '#1565C0' : '#8FA4CC', fontWeight: 600, fontSize: '13px' }}>
-              <span style={{ width: '24px', height: '24px', borderRadius: '50%', backgroundColor: importStep >= 1 ? '#1565C0' : '#E2E8F0', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px' }}>1</span>
-              <span>Chargement & Analyse</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: importStep >= 2 ? '#1565C0' : '#8FA4CC', fontWeight: 600, fontSize: '13px' }}>
-              <span style={{ width: '24px', height: '24px', borderRadius: '50%', backgroundColor: importStep >= 2 ? '#1565C0' : '#E2E8F0', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px' }}>2</span>
-              <span>Rapport d'anomalies</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: importStep === 3 ? '#1A6B3E' : '#8FA4CC', fontWeight: 600, fontSize: '13px' }}>
-              <span style={{ width: '24px', height: '24px', borderRadius: '50%', backgroundColor: importStep === 3 ? '#1A6B3E' : '#E2E8F0', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px' }}>3</span>
-              <span>Confirmation définitive</span>
-            </div>
+          <div className="mb-6 flex flex-wrap gap-4 border-b border-slate-100 pb-4 dark:border-slate-800">
+            {[
+              { step: 1, label: 'Chargement' },
+              { step: 2, label: 'Anomalies' },
+              { step: 3, label: 'Confirmation' },
+            ].map(({ step, label }) => {
+              const done = importStep >= step;
+              const final = importStep === 3 && step === 3;
+              return (
+                <div
+                  key={step}
+                  className={cn(
+                    'flex items-center gap-2 text-[13px] font-medium',
+                    done ? (final ? 'text-emerald-700' : 'text-[#0071D7]') : 'text-slate-400'
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'flex h-6 w-6 items-center justify-center rounded-full text-[12px] text-white',
+                      final ? 'bg-emerald-600' : done ? 'bg-[#0071D7]' : 'bg-slate-300'
+                    )}
+                  >
+                    {step}
+                  </span>
+                  {label}
+                </div>
+              );
+            })}
           </div>
 
           {importStep === 1 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              <div
-                style={{
-                  border: '2px dashed #CBD5E1',
-                  borderRadius: '12px',
-                  padding: '40px',
-                  textAlign: 'center',
-                  backgroundColor: '#F8FAFD',
-                  cursor: 'pointer',
-                }}
-                onClick={() => setImportStep(2)}
-              >
-                <FileSpreadsheet size={40} color="#1565C0" style={{ margin: '0 auto 12px' }} />
-                <div style={{ fontWeight: 700, fontSize: '15px', color: '#0D204C' }}>
-                  Fichier Excel des propriétés et locataires (RAMIA_2026.xlsx)
-                </div>
-                <div style={{ fontSize: '13px', color: '#5A6A85', marginTop: '4px' }}>
-                  Cliquez pour charger et lancer l'analyse syntaxique automatique
-                </div>
+            <button
+              type="button"
+              onClick={() => setImportStep(2)}
+              className="flex w-full flex-col items-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/80 px-6 py-10 text-center transition-colors hover:border-[#0071D7]/40 hover:bg-[#0071D7]/5 dark:border-slate-700 dark:bg-slate-950/40"
+            >
+              <FileSpreadsheet size={36} className="mb-3 text-[#0071D7]" />
+              <div className="text-[15px] font-semibold text-slate-900 dark:text-white">
+                RAMIA_2026.xlsx
               </div>
-            </div>
+              <div className="mt-1 text-[13px] text-slate-500">
+                Cliquez pour charger et lancer l&apos;analyse
+              </div>
+            </button>
           )}
 
           {importStep === 2 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <div style={{ backgroundColor: '#FAECE8', border: '1px solid #F1CFC8', borderRadius: '8px', padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <AlertTriangle size={24} color="#B83A2E" />
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950/30">
+                <AlertTriangle size={20} className="mt-0.5 shrink-0 text-red-600" />
                 <div>
-                  <div style={{ fontWeight: 700, color: '#B83A2E', fontSize: '14px' }}>
-                    Rapport de contrôle : 1 anomalie détectée sur {importReport.total} enregistrements
+                  <div className="text-[14px] font-semibold text-red-700 dark:text-red-300">
+                    1 anomalie sur {importReport.total} enregistrements
                   </div>
-                  <div style={{ fontSize: '12px', color: '#5A6A85', marginTop: '2px' }}>
-                    Ligne 8 : Logement sans montant de loyer renseigné (« Porte B4 »). Ce logement a été ignoré pour éviter toute incohérence.
-                  </div>
+                  <p className="mt-1 text-[12px] text-slate-600 dark:text-slate-400">
+                    Ligne 8 : logement sans loyer (« Porte B4 ») — ignoré pour éviter toute
+                    incohérence.
+                  </p>
                 </div>
               </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-                <Button variant="secondary" onClick={() => setImportStep(1)}>
-                  Annuler l'import
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setImportStep(1)}>
+                  Annuler
                 </Button>
                 <Button variant="primary" onClick={() => setImportStep(3)}>
-                  Valider et intégrer les 12 biens conformes
+                  Intégrer les {importReport.valides} biens conformes
                 </Button>
               </div>
             </div>
           )}
 
           {importStep === 3 && (
-            <div style={{ textAlign: 'center', padding: '30px 0' }}>
-              <CheckCircle2 size={48} color="#1A6B3E" style={{ margin: '0 auto 12px' }} />
-              <h4 style={{ fontSize: '18px', fontWeight: 700, color: '#0D204C' }}>
-                Reprise Excel finalisée avec succès
+            <div className="py-8 text-center">
+              <CheckCircle2 size={44} className="mx-auto mb-3 text-emerald-600" />
+              <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white">
+                Reprise finalisée
               </h4>
-              <p style={{ fontSize: '13px', color: '#5A6A85', maxWidth: '420px', margin: '8px auto 20px' }}>
-                Les données ont été fusionnées dans la base locale et l'opération a été consignée dans le journal d'audit.
+              <p className="mx-auto mt-2 max-w-md text-[13px] text-slate-500">
+                Données fusionnées dans la base locale et consignées au journal d&apos;audit.
               </p>
-              <Button variant="outline" onClick={() => setImportStep(1)}>
-                Effectuer un autre import
+              <Button variant="outline" className="mt-5" onClick={() => setImportStep(1)}>
+                Autre import
               </Button>
             </div>
           )}
         </div>
       )}
 
-      {/* Modale utilisateur */}
       {showAddUser && (
         <UserModalForm
           isOpen={showAddUser}
@@ -482,7 +412,6 @@ export const AdministrationPage: React.FC = () => {
         />
       )}
 
-      {/* Modale affectation propriétés */}
       {assignmentUser && (
         <PropertyAssignmentModal
           isOpen={!!assignmentUser}

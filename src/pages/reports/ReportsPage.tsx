@@ -1,15 +1,19 @@
 import React from 'react';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { FileText } from 'lucide-react';
+import { ModuleShell } from '@/components/ui/ModuleShell';
+import { media } from '@/data/media';
 
-export const ReportsPage: React.FC = () => {
-  return (
-    <div style={{ padding: '20px' }}>
-      <EmptyState
-        icon={<FileText size={48} color="#1565C0" />}
-        title="États et rapports d'activité"
-        description="L'état journalier des encaissements, les exports comptables Excel et récapitulatifs périodiques."
-      />
-    </div>
-  );
-};
+export const ReportsPage: React.FC = () => (
+  <ModuleShell
+    eyebrow="Exports · Relevés · Synthèses"
+    title="Rapports & Relevés"
+    subtitle="États journaliers, exports Excel et récapitulatifs pour la direction."
+    image={media.dashboardBanner}
+    primaryAction={{ label: 'Exporter Excel' }}
+  >
+    <ul className="space-y-2 text-[14px] text-slate-700">
+      <li>· État journalier des encaissements</li>
+      <li>· Relevés propriétaires PDF</li>
+      <li>· Synthèse mensuelle d’activité</li>
+    </ul>
+  </ModuleShell>
+);

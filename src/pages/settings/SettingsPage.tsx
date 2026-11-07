@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
+import { useTheme } from '@/hooks/useTheme';
+import { normalizeTheme } from '@/config/appConfig';
+import type { AppThemeMode } from '@/types/settings';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { cn } from '@/lib/utils';
 import {
   Settings,
   Database,
@@ -10,34 +15,53 @@ import {
   RotateCcw,
   Lock,
   Save,
+  Sun,
+  Moon,
+  Monitor,
 } from 'lucide-react';
 
-export const SettingsPage: React.FC = () => {
-  const { state, lockSession, resetToDemoData } = useAppStore();
+const THEME_OPTIONS: { id: AppThemeMode; label: string; icon: React.ReactNode }[] = [
+  { id: 'light', label: 'Clair', icon: <Sun size={14} /> },
+  { id: 'dark', label: 'Sombre', icon: <Moon size={14} /> },
+  { id: 'system', label: 'Système', icon: <Monitor size={14} /> },
+];
 
-  // Paramètres éditables
+export const SettingsPage: React.FC = () => {
+  const { state, lockSession, resetToDemoData, updateConfig } = useAppStore();
+  const { theme: activeTheme, systemDark } = useTheme();
+
   const [tauxGestion, setTauxGestion] = useState(state.config.tauxGestionDefaut);
   const [limitePaiement, setLimitePaiement] = useState(state.config.limitePaiementMensuel);
   const [dureeInactivite, setDureeInactivite] = useState(state.config.dureeInactiviteMinutes);
   const [maxEchecs, setMaxEchecs] = useState(state.config.maxEchecsConnexion);
   const [toleranceRetard, setToleranceRetard] = useState(state.config.toleranceRetardJours);
-
-  // Pénalités de retard (facultatif et inactif par défaut)
   const [penaliteActive, setPenaliteActive] = useState(state.config.penaliteRetardActive);
   const [tauxPenalite, setTauxPenalite] = useState(state.config.penaliteTauxPourcent);
-
   const [sauvegardeSucces, setSauvegardeSucces] = useState<string | null>(null);
 
-  const handleSaveConfig = (e: React.FormEvent) => {
-    e.preventDefault();
-    state.config.tauxGestionDefaut = Number(tauxGestion);
-    state.config.limitePaiementMensuel = Number(limitePaiement);
-    state.config.dureeInactiviteMinutes = Number(dureeInactivite);
-    state.config.maxEchecsConnexion = Number(maxEchecs);
-    state.config.toleranceRetardJours = Number(toleranceRetard);
-    state.config.penaliteRetardActive = penaliteActive;
-    state.config.penaliteTauxPourcent = Number(tauxPenalite);
+  const handleThemeChange = (theme: AppThemeMode) => {
+    updateConfig({ theme: normalizeTheme(theme) });
+    const resolved =
+      theme === 'dark' ? 'sombre' : theme === 'light' ? 'clair' : systemDark ? 'sombre' : 'clair';
+    setSauvegardeSucces(
+      theme === 'system'
+        ? `Thème système appliqué (rendu · ${resolved}).`
+        : `Thème ${resolved} appliqué.`
+    );
+    setTimeout(() => setSauvegardeSucces(null), 3500);
+  };
 
+  const handleSaveConfig = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    updateConfig({
+      tauxGestionDefaut: Number(tauxGestion),
+      limitePaiementMensuel: Number(limitePaiement),
+      dureeInactiviteMinutes: Number(dureeInactivite),
+      maxEchecsConnexion: Number(maxEchecs),
+      toleranceRetardJours: Number(toleranceRetard),
+      penaliteRetardActive: penaliteActive,
+      penaliteTauxPourcent: Number(tauxPenalite),
+    });
     setSauvegardeSucces('Paramètres enregistrés avec succès.');
     setTimeout(() => setSauvegardeSucces(null), 3500);
   };
@@ -56,7 +80,7 @@ export const SettingsPage: React.FC = () => {
 
   const handleCloturerMois = () => {
     const confirm = window.confirm(
-      "Clôturer le mois en cours ?\n\nConformément au cahier des charges, les montants seront figés pour la comptabilité, mais une correction ultérieure restera possible et sera consignée dans le journal d'audit."
+      "Clôturer le mois en cours ?\n\nLes montants seront figés pour la comptabilité ; une correction ultérieure restera possible et tracée au journal d'audit."
     );
     if (confirm) {
       alert("Le mois a été validé et clôturé. Les chiffres sont archivés dans l'historique.");
@@ -64,62 +88,83 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* 1. En-tête */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
-        <div>
-          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '26px', fontWeight: 700, color: '#0D204C' }}>
-            Paramètres de l'application
-          </h2>
-          <p style={{ fontSize: '13px', color: '#5A6A85', marginTop: '2px' }}>
-            Règles de gestion de RAMIA GROUP, numérotation des quittances, sauvegardes et sécurité réseau.
-          </p>
-        </div>
-
-        <Button
-          variant="primary"
-          iconLeft={<Save size={16} />}
-          onClick={handleSaveConfig}
-        >
-          Enregistrer les modifications
-        </Button>
-      </div>
+    <div className="rentila-page">
+      <PageHeader
+        title="Paramètres"
+        subtitle="Apparence, règles de gestion, sauvegardes et sécurité"
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            iconLeft={<Save size={15} />}
+            onClick={() => handleSaveConfig()}
+          >
+            Enregistrer
+          </Button>
+        }
+      />
 
       {sauvegardeSucces && (
-        <div
-          style={{
-            backgroundColor: '#EAF3ED',
-            border: '1px solid #C4E2CE',
-            color: '#1A6B3E',
-            padding: '12px 18px',
-            borderRadius: '8px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontWeight: 600,
-            fontSize: '13px',
-          }}
-        >
-          <CheckCircle size={16} />
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[13px] font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+          <CheckCircle size={15} />
           <span>{sauvegardeSucces}</span>
         </div>
       )}
 
-      {/* 2. Grille 2 Colonnes */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', alignItems: 'start' }}>
-        {/* Colonne Gauche : Règles de gestion & Numérotation */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {/* Carte 1 : Règles de gestion */}
-          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', padding: '24px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '18px' }}>
-              <Settings size={20} color="#1565C0" />
-              <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '18px', fontWeight: 700, color: '#0D204C' }}>
-                Règles de gestion locative
-              </h3>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
+        {/* Colonne gauche */}
+        <div className="flex flex-col gap-5">
+          {/* Apparence */}
+          <section className="rentila-card p-5">
+            <div className="mb-3 flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0071D7]/10 text-[#0071D7]">
+                <Monitor size={16} />
+              </span>
+              <h3 className="rentila-section-title">Apparence</h3>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="text-[13px] text-slate-600 dark:text-slate-400">
+                Thème d&apos;affichage
+              </div>
+              <div
+                role="group"
+                aria-label="Thème d'affichage"
+                className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800"
+              >
+                {THEME_OPTIONS.map((opt) => {
+                  const selected = activeTheme === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleThemeChange(opt.id)}
+                      className={cn(
+                        'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors',
+                        selected
+                          ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                      )}
+                    >
+                      {opt.icon}
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* Règles de gestion */}
+          <section className="rentila-card p-5">
+            <div className="mb-4 flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0071D7]/10 text-[#0071D7]">
+                <Settings size={16} />
+              </span>
+              <h3 className="rentila-section-title">Règles de gestion locative</h3>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Input
                   label="Taux de commission agence (%)"
                   type="number"
@@ -137,69 +182,57 @@ export const SettingsPage: React.FC = () => {
                   max={28}
                   value={limitePaiement}
                   onChange={(e) => setLimitePaiement(Number(e.target.value))}
-                  helper="Le 10 de chaque mois (CDC)"
+                  helper="Le 10 de chaque mois"
                   required
                 />
               </div>
 
-              {/* Tolérance de retard */}
-              <div
-                style={{
-                  backgroundColor: '#F8FAFD',
-                  padding: '14px 16px',
-                  borderRadius: '8px',
-                  border: '1px solid #E2E8F0',
-                }}
-              >
-                <div style={{ fontWeight: 600, fontSize: '13px', color: '#0D204C', marginBottom: '4px' }}>
-                  Tolérance avant déclenchement d'un dossier d'impayé
+              <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
+                <div className="mb-1 text-[13px] font-medium text-slate-900 dark:text-white">
+                  Tolérance avant dossier d&apos;impayé
                 </div>
-                <div style={{ fontSize: '12px', color: '#5A6A85', marginBottom: '10px' }}>
-                  Conformément au CDC : paramètre réglable (valeur d'exemple : {toleranceRetard} jours / env. {Math.round(toleranceRetard / 30)} mois).
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <Input
-                    label="Nombre de jours de tolérance"
-                    type="number"
-                    min={0}
-                    max={180}
-                    value={toleranceRetard}
-                    onChange={(e) => setToleranceRetard(Number(e.target.value))}
-                  />
-                  <span style={{ fontSize: '12px', color: '#8FA4CC', marginTop: '18px' }}>
-                    jours (soit env. {Math.round(toleranceRetard / 30)} mois)
+                <p className="mb-3 text-[12px] text-slate-500">
+                  Exemple : {toleranceRetard} jours (env. {Math.round(toleranceRetard / 30)} mois).
+                </p>
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="min-w-[160px] flex-1">
+                    <Input
+                      label="Jours de tolérance"
+                      type="number"
+                      min={0}
+                      max={180}
+                      value={toleranceRetard}
+                      onChange={(e) => setToleranceRetard(Number(e.target.value))}
+                    />
+                  </div>
+                  <span className="pb-2 text-[12px] text-slate-400">
+                    ≈ {Math.round(toleranceRetard / 30)} mois
                   </span>
                 </div>
               </div>
 
-              {/* Pénalités de retard (facultatif et inactif par défaut) */}
-              <div
-                style={{
-                  backgroundColor: '#F8FAFD',
-                  padding: '14px 16px',
-                  borderRadius: '8px',
-                  border: '1px solid #E2E8F0',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <span style={{ fontWeight: 600, fontSize: '13px', color: '#0D204C' }}>
-                    Pénalités de retard contractuelles
+              <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <span className="text-[13px] font-medium text-slate-900 dark:text-white">
+                    Pénalités de retard
                   </span>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', cursor: 'pointer' }}>
+                  <label className="flex cursor-pointer items-center gap-2 text-[12px] text-slate-600">
                     <input
                       type="checkbox"
                       checked={penaliteActive}
                       onChange={(e) => setPenaliteActive(e.target.checked)}
-                      style={{ accentColor: '#1565C0' }}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-[#0071D7] focus:ring-[#0071D7]"
                     />
-                    <strong>{penaliteActive ? 'Actives' : 'Inactives (par défaut)'}</strong>
+                    <span className="font-medium">
+                      {penaliteActive ? 'Actives' : 'Inactives'}
+                    </span>
                   </label>
                 </div>
-                <div style={{ fontSize: '12px', color: '#5A6A85', marginBottom: '10px' }}>
-                  Facultatives. Si activées, appliquées sur le montant impayé après la date limite.
-                </div>
+                <p className="mb-3 text-[12px] text-slate-500">
+                  Facultatives. Si activées, appliquées après la date limite.
+                </p>
                 {penaliteActive && (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Input
                       label="Taux de pénalité (%)"
                       type="number"
@@ -208,170 +241,157 @@ export const SettingsPage: React.FC = () => {
                       value={tauxPenalite}
                       onChange={(e) => setTauxPenalite(Number(e.target.value))}
                     />
-                    <Input
-                      label="Périodicité d'application"
-                      value="Mensuelle"
-                      disabled
-                    />
+                    <Input label="Périodicité" value="Mensuelle" disabled />
                   </div>
                 )}
               </div>
 
-              {/* Validation & Clôture mensuelle */}
-              <div
-                style={{
-                  backgroundColor: '#FFFFFF',
-                  padding: '14px 16px',
-                  borderRadius: '8px',
-                  border: '1px dashed #C5D4F0',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
+              <div className="flex flex-col gap-3 rounded-xl border border-dashed border-slate-200 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-700">
                 <div>
-                  <div style={{ fontWeight: 600, fontSize: '13px', color: '#0D204C' }}>Clôture de mois comptable</div>
-                  <div style={{ fontSize: '11px', color: '#5A6A85' }}>Fige les montants (les corrections ultérieures restent tracées au journal).</div>
+                  <div className="text-[13px] font-medium text-slate-900 dark:text-white">
+                    Clôture de mois comptable
+                  </div>
+                  <div className="text-[12px] text-slate-500">
+                    Fige les montants (corrections tracées au journal).
+                  </div>
                 </div>
                 <Button variant="outline" size="sm" onClick={handleCloturerMois}>
                   Clôturer le mois
                 </Button>
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* Carte 2 : Numérotation des quittances */}
-          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', padding: '24px' }}>
-            <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '18px', fontWeight: 700, color: '#0D204C', marginBottom: '16px' }}>
-              Numérotation des quittances & documents
+          {/* Numérotation */}
+          <section className="rentila-card p-5">
+            <h3 className="rentila-section-title mb-4">
+              Numérotation des quittances
             </h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
-                <span style={{ color: '#5A6A85' }}>Format officiel réglementaire :</span>
-                <strong style={{ color: '#0D204C' }}>7 chiffres séquentiels (ex: 0004521)</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
-                <span style={{ color: '#5A6A85' }}>Dernier numéro émis :</span>
-                <strong style={{ color: '#1565C0' }}>0004521</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
-                <span style={{ color: '#5A6A85' }}>Prochain numéro disponible :</span>
-                <strong style={{ color: '#1A6B3E' }}>000{state.config.prochainNumeroQuittance}</strong>
-              </div>
-              <div style={{ fontSize: '11px', color: '#8FA4CC', marginTop: '6px' }}>
-                🔒 La règle d'intégrité interdit la réutilisation d'un numéro annulé. Si une quittance est annulée pour motif légitime, son numéro reste consigné avec la mention « ANNULÉE ».
-              </div>
+            <div className="space-y-0 text-[13px]">
+              {[
+                ['Format officiel', '7 chiffres séquentiels (ex: 0004521)'],
+                ['Dernier numéro émis', '0004521'],
+                [
+                  'Prochain numéro',
+                  `000${state.config.prochainNumeroQuittance}`,
+                ],
+              ].map(([label, value], i) => (
+                <div
+                  key={label}
+                  className={cn(
+                    'flex items-center justify-between gap-3 py-2.5',
+                    i < 2 && 'border-b border-slate-100 dark:border-slate-800'
+                  )}
+                >
+                  <span className="text-slate-500">{label}</span>
+                  <strong
+                    className={cn(
+                      'font-semibold',
+                      i === 2 ? 'text-emerald-700' : i === 1 ? 'text-[#0071D7]' : 'text-slate-900 dark:text-white'
+                    )}
+                  >
+                    {value}
+                  </strong>
+                </div>
+              ))}
+              <p className="mt-3 text-[12px] text-slate-400">
+                Un numéro annulé n&apos;est jamais réutilisé ; il reste consigné avec la mention
+                « ANNULÉE ».
+              </p>
             </div>
-          </div>
+          </section>
         </div>
 
-        {/* Colonne Droite : Sauvegarde & Sécurité Réseau */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {/* Carte 1 : Sauvegarde & Restauration */}
-          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', padding: '24px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-              <Database size={20} color="#1565C0" />
-              <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '18px', fontWeight: 700, color: '#0D204C' }}>
-                Sauvegarde & Restauration des données
-              </h3>
+        {/* Colonne droite */}
+        <div className="flex flex-col gap-5">
+          <section className="rentila-card p-5">
+            <div className="mb-3 flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0071D7]/10 text-[#0071D7]">
+                <Database size={16} />
+              </span>
+              <h3 className="rentila-section-title">Sauvegarde & restauration</h3>
             </div>
-
-            <p style={{ fontSize: '13px', color: '#5A6A85', marginBottom: '16px', lineHeight: 1.5 }}>
-              Toutes les données sont stockées localement sur le poste de travail de l'agence. Une sauvegarde quotidienne est recommandée avant la clôture.
+            <p className="mb-4 text-[13px] leading-relaxed text-slate-500">
+              Données stockées localement sur le poste. Une sauvegarde quotidienne est recommandée
+              avant clôture.
             </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <div style={{ display: 'flex', gap: '12px' }}>
-                <Button
-                  variant="primary"
-                  style={{ flex: 1 }}
-                  onClick={handleExportBackup}
-                >
-                  Sauvegarder (JSON)
-                </Button>
-                <Button
-                  variant="outline"
-                  style={{ flex: 1 }}
-                  onClick={() => alert("Fonctionnalité de restauration : sélectionnez un fichier JSON de sauvegarde.")}
-                >
-                  Restaurer un fichier
-                </Button>
-              </div>
-
-              <div style={{ paddingTop: '16px', borderTop: '1px solid #F1F5F9', marginTop: '6px' }}>
-                <Button
-                  variant="outline"
-                  iconLeft={<RotateCcw size={15} />}
-                  onClick={() => {
-                    const ok = window.confirm("Réinitialiser toutes les données aux valeurs de démonstration ? Vos modifications locales seront remplacées par le jeu d'essai.");
-                    if (ok) resetToDemoData();
-                  }}
-                  style={{ width: '100%', color: '#B83A2E' }}
-                >
-                  Réinitialiser aux données de démonstration
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          {/* Carte 2 : Sécurité et Réseau Local */}
-          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #DDE3F0', padding: '24px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-              <Network size={20} color="#1565C0" />
-              <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '18px', fontWeight: 700, color: '#0D204C' }}>
-                Poste hôte & Réseau local
-              </h3>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '13px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <Input
-                  label="Délai d'inactivité (minutes)"
-                  type="number"
-                  min={1}
-                  max={120}
-                  value={dureeInactivite}
-                  onChange={(e) => setDureeInactivite(Number(e.target.value))}
-                  helper="15 minutes recommandées"
-                />
-                <Input
-                  label="Max tentatives de connexion"
-                  type="number"
-                  min={3}
-                  max={10}
-                  value={maxEchecs}
-                  onChange={(e) => setMaxEchecs(Number(e.target.value))}
-                  helper="Blocage après échecs consécutifs"
-                />
-              </div>
-
-              <div
-                style={{
-                  backgroundColor: '#EAF3ED',
-                  border: '1px solid #C4E2CE',
-                  borderRadius: '8px',
-                  padding: '12px 14px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                }}
-              >
-                <CheckCircle size={18} color="#1A6B3E" />
-                <div style={{ fontSize: '12px', color: '#1A6B3E' }}>
-                  <strong>Fonctionnement 100% hors-ligne actif.</strong> Aucune dépendance externe ni connexion internet requise.
-                </div>
-              </div>
-
+            <div className="flex flex-col gap-2.5 sm:flex-row">
+              <Button variant="primary" className="flex-1" onClick={handleExportBackup}>
+                Sauvegarder (JSON)
+              </Button>
               <Button
                 variant="outline"
-                iconLeft={<Lock size={15} />}
-                onClick={lockSession}
-                style={{ width: '100%', marginTop: '8px' }}
+                className="flex-1"
+                onClick={() =>
+                  alert('Fonctionnalité de restauration : sélectionnez un fichier JSON de sauvegarde.')
+                }
               >
-                Verrouiller la session immédiatement
+                Restaurer
               </Button>
             </div>
-          </div>
+            <div className="mt-4 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <Button
+                variant="outline"
+                className="w-full text-red-600 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/30"
+                iconLeft={<RotateCcw size={15} />}
+                onClick={() => {
+                  const ok = window.confirm(
+                    "Réinitialiser toutes les données aux valeurs de démonstration ? Vos modifications locales seront remplacées."
+                  );
+                  if (ok) resetToDemoData();
+                }}
+              >
+                Réinitialiser les données démo
+              </Button>
+            </div>
+          </section>
+
+          <section className="rentila-card p-5">
+            <div className="mb-3 flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0071D7]/10 text-[#0071D7]">
+                <Network size={16} />
+              </span>
+              <h3 className="rentila-section-title">Poste hôte & sécurité</h3>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Input
+                label="Délai d'inactivité (min)"
+                type="number"
+                min={1}
+                max={120}
+                value={dureeInactivite}
+                onChange={(e) => setDureeInactivite(Number(e.target.value))}
+                helper="15 minutes recommandées"
+              />
+              <Input
+                label="Max tentatives connexion"
+                type="number"
+                min={3}
+                max={10}
+                value={maxEchecs}
+                onChange={(e) => setMaxEchecs(Number(e.target.value))}
+                helper="Blocage après échecs"
+              />
+            </div>
+
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 dark:border-emerald-900 dark:bg-emerald-950/30">
+              <CheckCircle size={16} className="mt-0.5 shrink-0 text-emerald-700" />
+              <p className="text-[12px] text-emerald-800 dark:text-emerald-300">
+                <strong>Fonctionnement 100 % hors-ligne.</strong> Aucune dépendance internet
+                requise.
+              </p>
+            </div>
+
+            <Button
+              variant="outline"
+              className="mt-4 w-full"
+              iconLeft={<Lock size={15} />}
+              onClick={lockSession}
+            >
+              Verrouiller la session
+            </Button>
+          </section>
         </div>
       </div>
     </div>

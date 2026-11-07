@@ -88,20 +88,12 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
           required
         />
 
-        <div
-          style={{
-            border: '2px dashed #CBD5E1',
-            borderRadius: '8px',
-            padding: '16px',
-            textAlign: 'center',
-            backgroundColor: '#F8FAFD',
-            color: '#5A6A85',
-            fontSize: '12px',
-          }}
-        >
-          <Camera size={24} color="#1565C0" style={{ margin: '0 auto 6px' }} />
-          <div style={{ fontWeight: 600, color: '#0D204C' }}>Photos de l'état des lieux</div>
-          <div>En simulation locale, des clichés horodatés sont automatiquement rattachés à ce dossier.</div>
+        <div className="rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/80 px-4 py-5 text-center text-[12px] text-slate-500 dark:border-slate-700 dark:bg-slate-950/40">
+          <Camera size={22} className="mx-auto mb-2 text-[#0071D7]" />
+          <div className="font-semibold text-slate-900 dark:text-white">Photos de l&apos;état des lieux</div>
+          <div className="mt-1">
+            En simulation, des clichés horodatés sont rattachés automatiquement.
+          </div>
         </div>
       </form>
     </Modal>

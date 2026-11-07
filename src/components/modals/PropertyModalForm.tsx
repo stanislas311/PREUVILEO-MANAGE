@@ -62,7 +62,7 @@ export const PropertyModalForm: React.FC<PropertyModalFormProps> = ({
         </>
       }
     >
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Input
           label="Nom de la propriété / résidence"
           value={nom}
@@ -71,7 +71,7 @@ export const PropertyModalForm: React.FC<PropertyModalFormProps> = ({
           required
         />
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Select
             label="Propriétaire bailleur"
             value={proprietaireId}
@@ -93,7 +93,7 @@ export const PropertyModalForm: React.FC<PropertyModalFormProps> = ({
           />
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Input
             label="Localité"
             value={localite}

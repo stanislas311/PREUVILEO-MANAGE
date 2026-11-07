@@ -8,8 +8,10 @@ import {
   Echeance,
   Paiement,
   Quittance,
+  AffectationPaiement,
   Utilisateur,
   Role,
+  Caution,
 } from '@/types';
 
 /* ==========================================================================
@@ -132,50 +134,49 @@ export const SEED_MANDATS: Mandat[] = [
    ========================================================================== */
 
 export const SEED_PROPRIETES: Propriete[] = [
-  { id: 1, code: 'PAL-SAMO', proprietaireId: 1, nom: 'Résidence Les Palmiers', adresse: 'Voie des Palmiers', localite: 'Samo', nombreLogements: 12, archive: false },
-  { id: 2, code: 'LAG-BASS', proprietaireId: 2, nom: 'Résidence Lagune', adresse: 'Quartier France', localite: 'Bassam', nombreLogements: 9, archive: false },
-  { id: 3, code: 'HIB-PORT', proprietaireId: 3, nom: 'Les Hibiscus', adresse: 'Boulevard VGE prolongé', localite: 'Port-Bouët', nombreLogements: 8, archive: false },
-  { id: 4, code: 'AKW-ABOB', proprietaireId: 4, nom: 'Résidence Akwaba', adresse: 'Sogefiha', localite: 'Abobo', nombreLogements: 6, archive: false },
-  { id: 5, code: 'SOL-MARC', proprietaireId: 5, nom: 'Villa Soleil', adresse: 'Zone 4C', localite: 'Marcory', nombreLogements: 5, archive: false },
-  { id: 6, code: 'GB-BASS', proprietaireId: 6, nom: 'Immeuble Grand Bassam', adresse: 'Ancien phare', localite: 'Bassam', nombreLogements: 7, archive: false },
-  { id: 7, code: 'ROY-SAMO', proprietaireId: 7, nom: 'Cour Royale', adresse: 'Centre commercial', localite: 'Samo', nombreLogements: 8, archive: false },
-  { id: 8, code: 'COM-BASS', proprietaireId: 8, nom: 'Résidence Comoé', adresse: 'Bord du fleuve', localite: 'Bassam', nombreLogements: 6, archive: false },
-  { id: 9, code: 'COC-PORT', proprietaireId: 9, nom: 'Villa Cocoteraie', adresse: 'Plage des Cocotiers', localite: 'Port-Bouët', nombreLogements: 4, archive: false },
-  { id: 10, code: 'PAI-MARC', proprietaireId: 10, nom: 'Résidence La Paix', adresse: 'Biétry', localite: 'Marcory', nombreLogements: 5, archive: false },
-  // 3 propriétés RAMIA GROUP (Patrimoine propre)
-  { id: 11, code: 'RAM1-SAMO', proprietaireId: 11, nom: 'Résidence RAMIA 1', adresse: 'Grand marché', localite: 'Samo', nombreLogements: 6, archive: false },
-  { id: 12, code: 'RAM2-BASS', proprietaireId: 11, nom: 'Résidence RAMIA 2', adresse: 'Rosiers 2', localite: 'Bassam', nombreLogements: 4, archive: false },
-  { id: 13, code: 'COMP-SAMO', proprietaireId: 11, nom: 'Complexe Résidentiel RAMIA', adresse: 'Voie express', localite: 'Samo', nombreLogements: 4, archive: false },
+  { id: 1, code: 'PAL-SAMO', proprietaireId: 1, nom: 'Résidence Les Palmiers', adresse: 'Voie des Palmiers', localite: 'Samo', nombreLogements: 5, archive: false },
+  { id: 2, code: 'LAG-BASS', proprietaireId: 2, nom: 'Résidence Lagune', adresse: 'Quartier France', localite: 'Bassam', nombreLogements: 1, archive: false },
+  { id: 3, code: 'HIB-PORT', proprietaireId: 3, nom: 'Les Hibiscus', adresse: 'Boulevard VGE prolongé', localite: 'Port-Bouët', nombreLogements: 1, archive: false },
+  { id: 4, code: 'AKW-ABOB', proprietaireId: 4, nom: 'Résidence Akwaba', adresse: 'Sogefiha', localite: 'Abobo', nombreLogements: 1, archive: false },
+  { id: 5, code: 'SOL-MARC', proprietaireId: 5, nom: 'Villa Soleil', adresse: 'Zone 4C', localite: 'Marcory', nombreLogements: 1, archive: false },
+  { id: 6, code: 'GB-BASS', proprietaireId: 6, nom: 'Immeuble Grand Bassam', adresse: 'Ancien phare', localite: 'Bassam', nombreLogements: 1, archive: false },
+  { id: 7, code: 'ROY-SAMO', proprietaireId: 7, nom: 'Cour Royale', adresse: 'Centre commercial', localite: 'Samo', nombreLogements: 1, archive: false },
+  { id: 8, code: 'COM-BASS', proprietaireId: 8, nom: 'Résidence Comoé', adresse: 'Bord du fleuve', localite: 'Bassam', nombreLogements: 1, archive: false },
+  { id: 9, code: 'COC-PORT', proprietaireId: 9, nom: 'Villa Cocoteraie', adresse: 'Plage des Cocotiers', localite: 'Port-Bouët', nombreLogements: 1, archive: false },
+  { id: 10, code: 'PAI-MARC', proprietaireId: 10, nom: 'Résidence La Paix', adresse: 'Biétry', localite: 'Marcory', nombreLogements: 1, archive: false },
+  { id: 11, code: 'RAM1-SAMO', proprietaireId: 11, nom: 'Résidence RAMIA 1', adresse: 'Grand marché', localite: 'Samo', nombreLogements: 1, archive: false },
+  { id: 12, code: 'RAM2-BASS', proprietaireId: 11, nom: 'Résidence RAMIA 2', adresse: 'Rosiers 2', localite: 'Bassam', nombreLogements: 1, archive: false },
+  { id: 13, code: 'COMP-SAMO', proprietaireId: 11, nom: 'Complexe Résidentiel RAMIA', adresse: 'Voie express', localite: 'Samo', nombreLogements: 1, archive: false },
 ];
 
 /* ==========================================================================
-   4. LOGEMENTS (80 UNITÉS DE 35 000 À 80 000 FCFA)
+   4. LOGEMENTS — cohérence : OCCUPE ⇔ bail ACTIF
+   15 logements · 11 occupés · 4 vacants
    ========================================================================== */
 
 export const SEED_LOGEMENTS: Logement[] = [
-  // Résidence Les Palmiers (Samo)
   { id: 1, code: 'PAL-01', proprieteId: 1, designation: 'PAL-01', type: '2 pièces', loyerMensuel: 60000, statut: 'OCCUPE', compteurEau: 'CE-9811', compteurElectricite: 'CIE-4401' },
   { id: 2, code: 'PAL-02', proprieteId: 1, designation: 'PAL-02', type: '2 pièces', loyerMensuel: 60000, statut: 'OCCUPE', compteurEau: 'CE-9812', compteurElectricite: 'CIE-4402' },
   { id: 3, code: 'PAL-03', proprieteId: 1, designation: 'PAL-03', type: '3 pièces', loyerMensuel: 65000, statut: 'OCCUPE', compteurEau: 'CE-9813', compteurElectricite: 'CIE-4403' },
   { id: 4, code: 'PAL-04', proprieteId: 1, designation: 'PAL-04', type: '3 pièces', loyerMensuel: 70000, statut: 'OCCUPE', compteurEau: 'CE-9814', compteurElectricite: 'CIE-4404' },
   { id: 5, code: 'PAL-12', proprieteId: 1, designation: 'PAL-12', type: '2 pièces', loyerMensuel: 55000, statut: 'VACANT', dateLiberation: '2026-10-01' },
-
-  // Résidence Lagune (Bassam)
   { id: 6, code: 'LAG-05', proprieteId: 2, designation: 'LAG-05', type: '2 pièces', loyerMensuel: 55000, statut: 'OCCUPE' },
-
-  // Les Hibiscus (Port-Bouët)
   { id: 7, code: 'HIB-02', proprieteId: 3, designation: 'HIB-02', type: '3 pièces', loyerMensuel: 80000, statut: 'OCCUPE' },
-
-  // Résidence Akwaba (Abobo)
   { id: 8, code: 'AK-04', proprieteId: 4, designation: 'AK-04', type: '2 pièces', loyerMensuel: 60000, statut: 'OCCUPE' },
-
-  // Complément pour atteindre la volumétrie des 13 propriétés
   { id: 9, code: 'SOL-01', proprieteId: 5, designation: 'SOL-01', type: 'Studio', loyerMensuel: 40000, statut: 'OCCUPE' },
-  { id: 10, code: 'RAM1-01', proprieteId: 11, designation: 'RAM1-01', type: '2 pièces', loyerMensuel: 50000, statut: 'OCCUPE' },
+  { id: 10, code: 'GB-01', proprieteId: 6, designation: 'GB-01', type: '2 pièces', loyerMensuel: 50000, statut: 'OCCUPE' },
+  { id: 11, code: 'ROY-01', proprieteId: 7, designation: 'ROY-01', type: 'Studio', loyerMensuel: 35000, statut: 'VACANT', dateLiberation: '2026-09-15' },
+  { id: 12, code: 'COM-01', proprieteId: 8, designation: 'COM-01', type: '2 pièces', loyerMensuel: 45000, statut: 'VACANT', dateLiberation: '2026-08-01' },
+  { id: 13, code: 'COC-01', proprieteId: 9, designation: 'COC-01', type: '3 pièces', loyerMensuel: 75000, statut: 'OCCUPE' },
+  { id: 14, code: 'PAI-01', proprieteId: 10, designation: 'PAI-01', type: 'Studio', loyerMensuel: 38000, statut: 'VACANT', dateLiberation: '2026-10-10' },
+  { id: 15, code: 'RAM1-01', proprieteId: 11, designation: 'RAM1-01', type: '2 pièces', loyerMensuel: 50000, statut: 'OCCUPE' },
+  { id: 16, code: 'RAM2-01', proprieteId: 12, designation: 'RAM2-01', type: 'Studio', loyerMensuel: 40000, statut: 'VACANT', dateLiberation: '2026-07-01' },
+  { id: 17, code: 'COMP-01', proprieteId: 13, designation: 'COMP-01', type: '2 pièces', loyerMensuel: 55000, statut: 'VACANT', dateLiberation: '2026-09-01' },
 ];
 
 /* ==========================================================================
-   5. LOCATAIRES & BAUX DE LA MAQUETTE
+   5. LOCATAIRES & BAUX — 11 locataires / 11 baux = 11 logements OCCUPE
+   Occupés : 1,2,3,4,6,7,8,9,10,13,15 · Vacants : 5,11,12,14,16,17
    ========================================================================== */
 
 export const SEED_LOCATAIRES: Locataire[] = [
@@ -185,35 +186,112 @@ export const SEED_LOCATAIRES: Locataire[] = [
   { id: 4, code: 'LOC-0004', nom: 'Yao', prenom: 'Serge', telephone: '07 56 31 42 80', typeIdentite: 'CNI', numeroIdentite: 'C0012398471', profession: 'Technicien', dateCreation: '2026-02-01' },
   { id: 5, code: 'LOC-0005', nom: 'Traoré', prenom: 'Adama', telephone: '05 73 84 21 60', typeIdentite: 'Passeport', numeroIdentite: '09AA12837', profession: 'Cadre bancaire', dateCreation: '2026-01-15' },
   { id: 6, code: 'LOC-0006', nom: 'Bamba', prenom: 'Fatou', telephone: '01 62 45 38 70', typeIdentite: 'CNI', numeroIdentite: 'C0098172635', profession: 'Comptable', dateCreation: '2026-02-15' },
+  { id: 7, code: 'LOC-0007', nom: 'Koffi', prenom: 'Bernard', telephone: '07 11 22 33 44', typeIdentite: 'CNI', numeroIdentite: 'C0071122334', profession: 'Artisan', dateCreation: '2026-01-01' },
+  { id: 8, code: 'LOC-0008', nom: 'Ouattara', prenom: 'Aïcha', telephone: '05 99 88 77 66', typeIdentite: 'CNI', numeroIdentite: 'C0059988776', profession: 'Secrétaire', dateCreation: '2026-03-01' },
+  { id: 9, code: 'LOC-0009', nom: 'Dembélé', prenom: 'Issa', telephone: '01 22 33 44 55', typeIdentite: 'CNI', numeroIdentite: 'C0012233445', profession: 'Chauffeur', dateCreation: '2026-03-01' },
+  { id: 10, code: 'LOC-0010', nom: 'Soro', prenom: 'Grace', telephone: '07 55 44 33 22', typeIdentite: 'CNI', numeroIdentite: 'C0075544332', profession: 'Coiffeuse', dateCreation: '2026-04-01' },
+  { id: 11, code: 'LOC-0011', nom: 'Ble', prenom: 'Yves', telephone: '05 33 22 11 00', typeIdentite: 'CNI', numeroIdentite: 'C0053322110', profession: 'Informaticien', dateCreation: '2026-04-01' },
 ];
 
+function makeBail(
+  id: number,
+  locataireId: number,
+  logementId: number,
+  dateEntree: string,
+  loyer: number
+): Bail {
+  return {
+    id,
+    locataireId,
+    logementId,
+    dateEntree,
+    loyerConvenu: loyer,
+    moisCaution: 2,
+    montantCaution: loyer * 2,
+    moisAvance: 2,
+    montantAvance: loyer * 2,
+    fraisEntree: loyer,
+    statut: 'ACTIF',
+    dateCreation: dateEntree,
+  };
+}
+
 export const SEED_BAUX: Bail[] = [
-  { id: 1, locataireId: 1, logementId: 1, dateEntree: '2026-01-01', loyerConvenu: 60000, moisCaution: 2, montantCaution: 120000, moisAvance: 2, montantAvance: 120000, fraisEntree: 60000, statut: 'ACTIF', dateCreation: '2026-01-01' },
-  { id: 2, locataireId: 2, logementId: 2, dateEntree: '2026-01-01', loyerConvenu: 60000, moisCaution: 2, montantCaution: 120000, moisAvance: 2, montantAvance: 120000, fraisEntree: 60000, statut: 'ACTIF', dateCreation: '2026-01-01' },
-  { id: 3, locataireId: 3, logementId: 3, dateEntree: '2026-01-01', loyerConvenu: 65000, moisCaution: 2, montantCaution: 130000, moisAvance: 2, montantAvance: 130000, fraisEntree: 65000, statut: 'ACTIF', dateCreation: '2026-01-01' },
-  { id: 4, locataireId: 4, logementId: 8, dateEntree: '2026-02-01', loyerConvenu: 60000, moisCaution: 2, montantCaution: 120000, moisAvance: 2, montantAvance: 120000, fraisEntree: 60000, statut: 'ACTIF', dateCreation: '2026-02-01' },
-  { id: 5, locataireId: 5, logementId: 7, dateEntree: '2026-01-15', loyerConvenu: 80000, moisCaution: 2, montantCaution: 160000, moisAvance: 2, montantAvance: 160000, fraisEntree: 80000, statut: 'ACTIF', dateCreation: '2026-01-15' },
-  { id: 6, locataireId: 6, logementId: 6, dateEntree: '2026-02-15', loyerConvenu: 55000, moisCaution: 2, montantCaution: 110000, moisAvance: 2, montantAvance: 110000, fraisEntree: 55000, statut: 'ACTIF', dateCreation: '2026-02-15' },
+  makeBail(1, 1, 1, '2026-01-01', 60000),
+  makeBail(2, 2, 2, '2026-01-01', 60000),
+  makeBail(3, 3, 3, '2026-01-01', 65000),
+  makeBail(4, 4, 8, '2026-02-01', 60000),
+  makeBail(5, 5, 7, '2026-01-15', 80000),
+  makeBail(6, 6, 6, '2026-02-15', 55000),
+  makeBail(7, 7, 4, '2026-01-01', 70000),
+  makeBail(8, 8, 9, '2026-03-01', 40000),
+  makeBail(9, 9, 10, '2026-03-01', 50000),
+  makeBail(10, 10, 13, '2026-04-01', 75000),
+  makeBail(11, 11, 15, '2026-04-01', 50000),
 ];
 
 /* ==========================================================================
-   6. ÉCHÉANCES & PAIEMENTS (OCTOBRE 2026 - DATE RÉF : 28/10/2026)
+   6. ÉCHÉANCES (12 mois glissants) & PAIEMENTS OCTOBRE 2026
+   Date de référence simulation : 28/10/2026
    ========================================================================== */
 
-export const SEED_ECHEANCES: Echeance[] = [
-  // Aminata Koné (PAL-01) : 35 000 payés, reste 25 000 -> PARTIELLE
-  { id: 1, bailId: 1, mois: 10, annee: 2026, montant: 60000, dateLimite: '2026-10-10', montantPaye: 35000, resteDu: 25000, statut: 'PARTIELLE' },
-  // Koffi N'Dri (PAL-02) : soldé
-  { id: 2, bailId: 2, mois: 10, annee: 2026, montant: 60000, dateLimite: '2026-10-10', montantPaye: 60000, resteDu: 0, statut: 'SOLDEE' },
-  // Mariam Touré (PAL-03) : soldé
-  { id: 3, bailId: 3, mois: 10, annee: 2026, montant: 65000, dateLimite: '2026-10-10', montantPaye: 65000, resteDu: 0, statut: 'SOLDEE' },
-  // Yao Serge (AK-04) : 0 payé après le 10 -> IMPAYEE (dynamiquement En retard)
-  { id: 4, bailId: 4, mois: 10, annee: 2026, montant: 60000, dateLimite: '2026-10-10', montantPaye: 0, resteDu: 60000, statut: 'IMPAYEE' },
-  // Adama Traoré (HIB-02) : soldé
-  { id: 5, bailId: 5, mois: 10, annee: 2026, montant: 80000, dateLimite: '2026-10-10', montantPaye: 80000, resteDu: 0, statut: 'SOLDEE' },
-  // Fatou Bamba (LAG-05) : soldé
-  { id: 6, bailId: 6, mois: 10, annee: 2026, montant: 55000, dateLimite: '2026-10-10', montantPaye: 55000, resteDu: 0, statut: 'SOLDEE' },
-];
+/** Statuts spéciaux pour octobre 2026 (variété métier). Autres mois = SOLDEE. */
+const OCTOBRE_2026_STATUTS: Record<
+  number,
+  { montantPaye: number; statut: Echeance['statut'] }
+> = {
+  1: { montantPaye: 35000, statut: 'PARTIELLE' }, // Aminata — partiel
+  2: { montantPaye: 60000, statut: 'SOLDEE' },
+  3: { montantPaye: 65000, statut: 'SOLDEE' },
+  4: { montantPaye: 0, statut: 'IMPAYEE' }, // Yao Serge — retard
+  5: { montantPaye: 80000, statut: 'SOLDEE' },
+  6: { montantPaye: 55000, statut: 'SOLDEE' },
+  7: { montantPaye: 70000, statut: 'SOLDEE' },
+  8: { montantPaye: 40000, statut: 'SOLDEE' },
+  9: { montantPaye: 0, statut: 'IMPAYEE' }, // Issa — retard
+  10: { montantPaye: 75000, statut: 'SOLDEE' },
+  11: { montantPaye: 50000, statut: 'SOLDEE' },
+};
+
+function buildEcheances(): Echeance[] {
+  const list: Echeance[] = [];
+  let id = 1;
+  // Nov 2025 → Oct 2026
+  for (let offset = 0; offset < 12; offset++) {
+    let mois = 11 + offset; // start Nov 2025
+    let annee = 2025;
+    while (mois > 12) {
+      mois -= 12;
+      annee += 1;
+    }
+    for (const bail of SEED_BAUX) {
+      const entree = new Date(bail.dateEntree);
+      const debutMois = new Date(annee, mois - 1, 1);
+      if (debutMois < new Date(entree.getFullYear(), entree.getMonth(), 1)) {
+        continue;
+      }
+      const isOct2026 = mois === 10 && annee === 2026;
+      const special = isOct2026 ? OCTOBRE_2026_STATUTS[bail.id] : undefined;
+      const montantPaye = special ? special.montantPaye : bail.loyerConvenu;
+      const statut = special ? special.statut : 'SOLDEE';
+      const resteDu = bail.loyerConvenu - montantPaye;
+      list.push({
+        id: id++,
+        bailId: bail.id,
+        mois,
+        annee,
+        montant: bail.loyerConvenu,
+        dateLimite: `${annee}-${String(mois).padStart(2, '0')}-10`,
+        montantPaye,
+        resteDu,
+        statut,
+      });
+    }
+  }
+  return list;
+}
+
+export const SEED_ECHEANCES: Echeance[] = buildEcheances();
 
 export const SEED_PAIEMENTS: Paiement[] = [
   { id: 1, bailId: 1, locataireId: 1, montant: 35000, datePaiement: '2026-10-28', mode: 'MOBILE_MONEY', referenceMM: 'OM-281026-781', annule: false, utilisateurSaisieId: 1, dateSaisie: '2026-10-28T10:14:00Z' },
@@ -221,6 +299,10 @@ export const SEED_PAIEMENTS: Paiement[] = [
   { id: 3, bailId: 3, locataireId: 3, montant: 65000, datePaiement: '2026-10-09', mode: 'ESPECES', annule: false, utilisateurSaisieId: 1, dateSaisie: '2026-10-09T11:00:00Z' },
   { id: 4, bailId: 5, locataireId: 5, montant: 80000, datePaiement: '2026-10-27', mode: 'MOBILE_MONEY', referenceMM: 'WAV-271026-442', annule: false, utilisateurSaisieId: 1, dateSaisie: '2026-10-27T16:20:00Z' },
   { id: 5, bailId: 6, locataireId: 6, montant: 55000, datePaiement: '2026-10-10', mode: 'MOBILE_MONEY', referenceMM: 'MTN-101026-901', annule: false, utilisateurSaisieId: 1, dateSaisie: '2026-10-10T12:00:00Z' },
+  { id: 6, bailId: 7, locataireId: 7, montant: 70000, datePaiement: '2026-10-05', mode: 'ESPECES', annule: false, utilisateurSaisieId: 1, dateSaisie: '2026-10-05T09:00:00Z' },
+  { id: 7, bailId: 8, locataireId: 8, montant: 40000, datePaiement: '2026-10-07', mode: 'MOBILE_MONEY', referenceMM: 'OM-071026-100', annule: false, utilisateurSaisieId: 1, dateSaisie: '2026-10-07T15:00:00Z' },
+  { id: 8, bailId: 10, locataireId: 10, montant: 75000, datePaiement: '2026-10-06', mode: 'ESPECES', annule: false, utilisateurSaisieId: 1, dateSaisie: '2026-10-06T11:30:00Z' },
+  { id: 9, bailId: 11, locataireId: 11, montant: 50000, datePaiement: '2026-10-04', mode: 'MOBILE_MONEY', referenceMM: 'WAV-041026-220', annule: false, utilisateurSaisieId: 1, dateSaisie: '2026-10-04T10:00:00Z' },
 ];
 
 export const SEED_QUITTANCES: Quittance[] = [
@@ -229,4 +311,46 @@ export const SEED_QUITTANCES: Quittance[] = [
   { id: 3, numero: 4520, paiementId: 3, dateEmission: '2026-10-09', locataireId: 3, logementId: 3, proprietaireId: 1, periodeCouverte: 'Octobre 2026', montant: 65000, montantEnLettres: 'soixante-cinq mille francs CFA', modePaiement: 'ESPECES', soldeRestantDu: 0, annulee: false, estDuplicata: false },
   { id: 4, numero: 4519, paiementId: 4, dateEmission: '2026-10-27', locataireId: 5, logementId: 7, proprietaireId: 3, periodeCouverte: 'Octobre 2026', montant: 80000, montantEnLettres: 'quatre-vingt mille francs CFA', modePaiement: 'MOBILE_MONEY', referenceMM: 'WAV-271026-442', soldeRestantDu: 0, annulee: false, estDuplicata: false },
   { id: 5, numero: 4518, paiementId: 5, dateEmission: '2026-10-10', locataireId: 6, logementId: 6, proprietaireId: 2, periodeCouverte: 'Octobre 2026', montant: 55000, montantEnLettres: 'cinquante-cinq mille francs CFA', modePaiement: 'MOBILE_MONEY', referenceMM: 'MTN-101026-901', soldeRestantDu: 0, annulee: false, estDuplicata: false },
+  { id: 6, numero: 4516, paiementId: 6, dateEmission: '2026-10-05', locataireId: 7, logementId: 4, proprietaireId: 1, periodeCouverte: 'Octobre 2026', montant: 70000, montantEnLettres: 'soixante-dix mille francs CFA', modePaiement: 'ESPECES', soldeRestantDu: 0, annulee: false, estDuplicata: false },
+  { id: 7, numero: 4515, paiementId: 7, dateEmission: '2026-10-07', locataireId: 8, logementId: 9, proprietaireId: 5, periodeCouverte: 'Octobre 2026', montant: 40000, montantEnLettres: 'quarante mille francs CFA', modePaiement: 'MOBILE_MONEY', referenceMM: 'OM-071026-100', soldeRestantDu: 0, annulee: false, estDuplicata: false },
+  { id: 8, numero: 4514, paiementId: 8, dateEmission: '2026-10-06', locataireId: 10, logementId: 13, proprietaireId: 9, periodeCouverte: 'Octobre 2026', montant: 75000, montantEnLettres: 'soixante-quinze mille francs CFA', modePaiement: 'ESPECES', soldeRestantDu: 0, annulee: false, estDuplicata: false },
+  { id: 9, numero: 4513, paiementId: 9, dateEmission: '2026-10-04', locataireId: 11, logementId: 15, proprietaireId: 11, periodeCouverte: 'Octobre 2026', montant: 50000, montantEnLettres: 'cinquante mille francs CFA', modePaiement: 'MOBILE_MONEY', referenceMM: 'WAV-041026-220', soldeRestantDu: 0, annulee: false, estDuplicata: false },
 ];
+
+/** Affectations FIFO des paiements seed (octobre 2026) pour annulation exacte. */
+export const SEED_AFFECTATIONS: AffectationPaiement[] = (() => {
+  const links: { paiementId: number; bailId: number; montant: number }[] = [
+    { paiementId: 1, bailId: 1, montant: 35000 },
+    { paiementId: 2, bailId: 2, montant: 60000 },
+    { paiementId: 3, bailId: 3, montant: 65000 },
+    { paiementId: 4, bailId: 5, montant: 80000 },
+    { paiementId: 5, bailId: 6, montant: 55000 },
+    { paiementId: 6, bailId: 7, montant: 70000 },
+    { paiementId: 7, bailId: 8, montant: 40000 },
+    { paiementId: 8, bailId: 10, montant: 75000 },
+    { paiementId: 9, bailId: 11, montant: 50000 },
+  ];
+  let id = 1;
+  const out: AffectationPaiement[] = [];
+  for (const link of links) {
+    const ech = SEED_ECHEANCES.find(
+      (e) => e.bailId === link.bailId && e.mois === 10 && e.annee === 2026
+    );
+    if (!ech) continue;
+    out.push({
+      id: id++,
+      paiementId: link.paiementId,
+      echeanceId: ech.id,
+      montant: link.montant,
+    });
+  }
+  return out;
+})();
+
+export const SEED_CAUTIONS: Caution[] = SEED_BAUX.map((b, i) => ({
+  id: i + 1,
+  bailId: b.id,
+  montantVerse: b.montantCaution,
+  dateVersement: b.dateEntree,
+  statut: 'ACTIVE' as const,
+}));

@@ -45,15 +45,17 @@ Ce document recense tous les formulaires, fenêtres modales, dialogues d'alerte 
 
 ---
 
-### 1.3 Paiements, Quittances & Cautions (Lot 2 — E3, E4)
+### 1.3 Paiements, Quittances & Cautions (Lot 2 — E3, E4) — **Implémenté**
 
-| Composant à concevoir | Story | Règle CDC | Description & Fonctionnalité |
+| Composant | Story | Statut | Notes d’écart / choix |
 |---|---|---|---|
-| **`PaymentModalForm`** | US-019 | RG-17, BF-13 | Saisie d'un paiement en 5 champs maximum : Locataire (recherche rapide), Montant (entier FCFA), Date, Mode (Espèces ou Mobile Money), Référence Mobile Money. Prévisualisation en direct de l'affectation FIFO sur les échéances et du solde restant. |
-| **`DuplicatePaymentAlertModal`** | US-021 | RG-19, BF-14 | Dialogue d'alerte immédiat lorsqu'un paiement identique (même locataire, même montant, même jour) est détecté. Boutons : « Annuler la saisie » ou « Confirmer le paiement » (flag `confirmerDoublon = true`). |
-| **`PaymentCancelModal`** | US-023 | RG-20, BF-15, US-065 | Annulation d'un paiement avec saisie obligatoire du motif. Aucune suppression physique : le paiement est marqué `annule = true`, le numéro de quittance est marqué « ANNULÉE », les échéances retrouvent leur état antérieur et l'action est consignée au journal. |
-| **`ReceiptCancelModal`** | US-029 | RG-24, BF-22 | Annulation d'une quittance liée avec saisie de motif et affichage du filigrane rouge « ANNULÉE » tout en conservant son numéro séquentiel sans trou. |
-| **`DepositRefundModal`** | US-033 | RG-13, RG-40, BF-37 | Calcul et enregistrement de la restitution de caution à la sortie : `Montant restitué = Caution initiale − Coût des travaux de remise en état`. Génération du reçu officiel de restitution. |
+| **`PaymentDrawer`** (ex-`PaymentModalForm`) | US-019 | **Fait** | Tiroir latéral (cohérent design Rentila) plutôt que modale centrée ; 5 champs max + aperçu FIFO. |
+| **Alerte doublon intégrée** | US-021 | **Fait** | Intégrée au tiroir (case à cocher) plutôt que modale séparée — même règle `confirmeDoublon`. |
+| **Modale annulation paiement** | US-023 | **Fait** | Motif obligatoire, restauration échéances via `affectations`, journal. |
+| **`QuittancePreview` + annulation** | US-025–029 | **Fait** | A4, lettres, duplicata, filigrane ANNULÉE ; export PDF = impression navigateur (hors ligne). |
+| **Restitution caution (dossier)** | US-033 | **Fait** | Formulaire inline dossier locataire + reçu ; pas de modale séparée. |
+| **Génération échéances runtime** | US-018 | **Partiel** | Seed 12 mois + à la création de bail les échéances futures restent à brancher au Lot 3/clôture si besoin d’un job périodique. |
+| **Consommation avance entrée sur échéances** | US-032 | **Partiel** | Surplus de paiement → `avances[]` ; imputation progressive des avances d’entrée sur les premiers mois non encore auto-consommée hors seed soldé. |
 
 ---
 

@@ -6,32 +6,17 @@ export const StatusBar: React.FC = () => {
   const { state } = useAppStore();
 
   return (
-    <footer
-      className="app-statusbar"
-      style={{
-        height: '28px',
-        backgroundColor: '#FFFFFF',
-        borderTop: '1px solid #DDE3F0',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0 20px',
-        fontSize: '11px',
-        color: '#5A6A85',
-        flexShrink: 0,
-        userSelect: 'none',
-      }}
-    >
+    <footer className="flex h-7 shrink-0 select-none items-center justify-between border-t border-slate-200/80 bg-white px-5 text-[12px] text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
       <div>
         <span>Données simulées · {formatDateFR(state.config.dateReferenceSimulation)}</span>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+      <div className="flex items-center gap-3">
         <span>Poste direction</span>
         <span>·</span>
         <span>2 postes connectés</span>
         <span>·</span>
-        <span style={{ color: '#1A6B3E', fontWeight: 600 }}>Hors internet (autonome)</span>
+        <span className="text-emerald-600 font-medium">Hors internet (autonome)</span>
       </div>
     </footer>
   );
