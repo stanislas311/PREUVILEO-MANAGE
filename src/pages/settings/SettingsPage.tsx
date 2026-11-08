@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { cn } from '@/lib/utils';
+import { formatNumeroQuittance } from '@/services/quittanceNumberService';
 import {
   Settings,
   Database,
@@ -37,6 +38,18 @@ export const SettingsPage: React.FC = () => {
   const [toleranceRetard, setToleranceRetard] = useState(state.config.toleranceRetardJours);
   const [penaliteActive, setPenaliteActive] = useState(state.config.penaliteRetardActive);
   const [tauxPenalite, setTauxPenalite] = useState(state.config.penaliteTauxPourcent);
+  const [seuilAccordTravaux, setSeuilAccordTravaux] = useState(state.config.seuilAccordTravauxFCFA ?? 0);
+  const [nomAgence, setNomAgence] = useState(state.config.nomAgence);
+  const [localiteAgence, setLocaliteAgence] = useState(state.config.localite);
+  const [activitesAgence, setActivitesAgence] = useState(state.config.activitesAgence);
+  const [adresseAgence, setAdresseAgence] = useState(state.config.adresseAgence);
+  const [ccAgence, setCcAgence] = useState(state.config.ccAgence);
+  const [rccmAgence, setRccmAgence] = useState(state.config.rccmAgence);
+  const [telephoneAgence, setTelephoneAgence] = useState(state.config.telephoneAgence);
+  const [emailAgence, setEmailAgence] = useState(state.config.emailAgence);
+  const [prochainNumeroQuittance, setProchainNumeroQuittance] = useState(
+    state.config.prochainNumeroQuittance
+  );
   const [sauvegardeSucces, setSauvegardeSucces] = useState<string | null>(null);
 
   const handleThemeChange = (theme: AppThemeMode) => {
@@ -61,6 +74,16 @@ export const SettingsPage: React.FC = () => {
       toleranceRetardJours: Number(toleranceRetard),
       penaliteRetardActive: penaliteActive,
       penaliteTauxPourcent: Number(tauxPenalite),
+      seuilAccordTravauxFCFA: Number(seuilAccordTravaux),
+      nomAgence: nomAgence.trim(),
+      localite: localiteAgence.trim(),
+      activitesAgence: activitesAgence.trim(),
+      adresseAgence: adresseAgence.trim(),
+      ccAgence: ccAgence.trim(),
+      rccmAgence: rccmAgence.trim(),
+      telephoneAgence: telephoneAgence.trim(),
+      emailAgence: emailAgence.trim(),
+      prochainNumeroQuittance: Math.max(1, Math.min(9_999_999, Math.round(prochainNumeroQuittance))),
     });
     setSauvegardeSucces('Paramètres enregistrés avec succès.');
     setTimeout(() => setSauvegardeSucces(null), 3500);
@@ -114,6 +137,40 @@ export const SettingsPage: React.FC = () => {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
         {/* Colonne gauche */}
         <div className="flex flex-col gap-5">
+          <section className="rentila-card p-5">
+            <h3 className="rentila-section-title mb-1">Identité de l&apos;agence</h3>
+            <p className="mb-4 text-[12px] text-slate-500">
+              Ces informations sont imprimées sur les quittances et modifiables par la directrice.
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Input label="Nom de l’agence" value={nomAgence} onChange={(e) => setNomAgence(e.target.value)} />
+              <Input label="Localité" value={localiteAgence} onChange={(e) => setLocaliteAgence(e.target.value)} />
+              <Input
+                label="Activités"
+                value={activitesAgence}
+                onChange={(e) => setActivitesAgence(e.target.value)}
+              />
+              <Input
+                label="Adresse"
+                value={adresseAgence}
+                onChange={(e) => setAdresseAgence(e.target.value)}
+              />
+              <Input label="CC" value={ccAgence} onChange={(e) => setCcAgence(e.target.value)} />
+              <Input label="RCCM" value={rccmAgence} onChange={(e) => setRccmAgence(e.target.value)} />
+              <Input
+                label="Téléphone"
+                value={telephoneAgence}
+                onChange={(e) => setTelephoneAgence(e.target.value)}
+              />
+              <Input
+                label="E-mail"
+                type="email"
+                value={emailAgence}
+                onChange={(e) => setEmailAgence(e.target.value)}
+              />
+            </div>
+          </section>
+
           {/* Apparence */}
           <section className="rentila-card p-5">
             <div className="mb-3 flex items-center gap-2">
@@ -246,6 +303,26 @@ export const SettingsPage: React.FC = () => {
                 )}
               </div>
 
+              <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
+                <div className="mb-1 text-[13px] font-medium text-slate-900 dark:text-white">
+                  Seuil d&apos;accord du propriétaire pour travaux
+                </div>
+                <p className="mb-3 text-[12px] text-slate-500">
+                  Montant en FCFA à partir duquel l&apos;accord formel du bailleur est obligatoire avant engagement. La valeur 0 FCFA signifie que l&apos;accord est systématiquement obligatoire pour tous les travaux.
+                </p>
+                <div className="max-w-xs">
+                  <Input
+                    label="Seuil d'accord (FCFA)"
+                    type="number"
+                    min={0}
+                    step={5000}
+                    value={seuilAccordTravaux}
+                    onChange={(e) => setSeuilAccordTravaux(Number(e.target.value))}
+                    helper="0 = accord toujours obligatoire"
+                  />
+                </div>
+              </div>
+
               <div className="flex flex-col gap-3 rounded-xl border border-dashed border-slate-200 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-700">
                 <div>
                   <div className="text-[13px] font-medium text-slate-900 dark:text-white">
@@ -267,13 +344,24 @@ export const SettingsPage: React.FC = () => {
             <h3 className="rentila-section-title mb-4">
               Numérotation des quittances
             </h3>
+            <div className="mb-3 max-w-xs">
+              <Input
+                label="Prochain numéro à attribuer (7 chiffres)"
+                type="number"
+                min={1}
+                max={9_999_999}
+                step={1}
+                value={prochainNumeroQuittance}
+                onChange={(e) => setProchainNumeroQuittance(Number(e.target.value))}
+              />
+            </div>
             <div className="space-y-0 text-[13px]">
               {[
                 ['Format officiel', '7 chiffres séquentiels (ex: 0004521)'],
                 ['Dernier numéro émis', '0004521'],
                 [
                   'Prochain numéro',
-                  `000${state.config.prochainNumeroQuittance}`,
+                  formatNumeroQuittance(prochainNumeroQuittance),
                 ],
               ].map(([label, value], i) => (
                 <div

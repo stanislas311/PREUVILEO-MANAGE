@@ -39,6 +39,7 @@ describe('Lot 2 — Création de bail (US-018 / US-030 / US-032)', () => {
         montantAvance: loyer * 2,
         fraisEntree: loyer,
       },
+      modeVersementEntree: 'COMBINE',
       utilisateurId: 1,
       prochainNumeroQuittance: DEFAULT_CONFIG.prochainNumeroQuittance,
       nextBailId: 100,
@@ -61,16 +62,49 @@ describe('Lot 2 — Création de bail (US-018 / US-030 / US-032)', () => {
     expect(res.echeances).toHaveLength(12);
     expect(res.caution.montantVerse).toBe(loyer * 2);
     expect(res.caution.statut).toBe('ACTIVE');
-    expect(res.paiements).toHaveLength(2); // caution + avance
-    expect(res.quittances).toHaveLength(2);
-    expect(res.quittances[0].numero).toBe(4522);
-    expect(res.quittances[1].numero).toBe(4523);
-    expect(res.prochainNumeroQuittance).toBe(4524);
+    expect(res.paiements).toHaveLength(1);
+    expect(res.paiements[0].montant).toBe(loyer * 4);
+    expect(res.quittances).toHaveLength(1);
+    expect(res.quittances[0].numero).toBe(DEFAULT_CONFIG.prochainNumeroQuittance);
+    expect(res.quittances[0].montant).toBe(loyer * 4);
+    expect(res.quittances[0].motif).toContain('Avance 2 mois + Caution 2 mois');
+    expect(res.prochainNumeroQuittance).toBe(DEFAULT_CONFIG.prochainNumeroQuittance + 1);
 
     const firstTwo = res.echeances.slice(0, 2);
     expect(firstTwo.every((e) => e.statut === 'SOLDEE' && e.resteDu === 0)).toBe(true);
     expect(res.echeances[2].statut).toBe('A_ECHOIR');
     expect(res.fraisEntree?.montantTotal).toBe(loyer);
+  });
+
+  it('émet une quittance par versement lorsque caution et avance sont séparées', () => {
+    const res = activateLease({
+      bail: {
+        locataireId: SEED_LOCATAIRES[0].id,
+        logementId: vacant.id,
+        dateEntree: '2026-10-01',
+        loyerConvenu: vacant.loyerMensuel,
+        moisCaution: 2,
+        montantCaution: vacant.loyerMensuel * 2,
+        moisAvance: 2,
+        montantAvance: vacant.loyerMensuel * 2,
+        fraisEntree: vacant.loyerMensuel,
+      },
+      modeVersementEntree: 'SEPARE',
+      utilisateurId: 1,
+      prochainNumeroQuittance: 4522,
+      nextBailId: 102,
+      logements: SEED_LOGEMENTS,
+      proprietes: SEED_PROPRIETES,
+      locataires: SEED_LOCATAIRES,
+    });
+
+    expect(res.paiements).toHaveLength(2);
+    expect(res.quittances).toHaveLength(2);
+    expect(res.quittances.map((q) => q.montant)).toEqual([
+      vacant.loyerMensuel * 2,
+      vacant.loyerMensuel * 2,
+    ]);
+    expect(res.prochainNumeroQuittance).toBe(4524);
   });
 
   it('génère l’échéance manquante à l’ouverture du mois suivant', () => {

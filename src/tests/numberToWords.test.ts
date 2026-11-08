@@ -19,6 +19,21 @@ describe('Conversion des Montants en Lettres Françaises (Annexe B Quittance)', 
   it('Cas particuliers et zéro', () => {
     expect(numberToFrenchWords(0)).toBe('zéro franc CFA');
     expect(numberToFrenchWords(1000)).toBe('mille francs CFA');
-    expect(numberToFrenchWords(1000000)).toBe('un million de francs CFA'.replace('de ', '')); // 'un million francs CFA'
+  });
+
+  it('Cas limites demandés (Point A.8)', () => {
+    expect(numberToFrenchWords(21)).toBe('vingt-et-un francs CFA');
+    expect(numberToFrenchWords(71)).toBe('soixante-et-onze francs CFA');
+    expect(numberToFrenchWords(80)).toBe('quatre-vingts francs CFA');
+    expect(numberToFrenchWords(81)).toBe('quatre-vingt-un francs CFA');
+    expect(numberToFrenchWords(91)).toBe('quatre-vingt-onze francs CFA');
+    expect(numberToFrenchWords(100)).toBe('cent francs CFA');
+    expect(numberToFrenchWords(200)).toBe('deux cents francs CFA');
+    expect(numberToFrenchWords(1000)).toBe('mille francs CFA');
+    expect(numberToFrenchWords(80000)).toBe('quatre-vingt mille francs CFA');
+    expect(numberToFrenchWords(200000)).toBe('deux cent mille francs CFA');
+    expect(numberToFrenchWords(1000000)).toBe('un million francs CFA');
+    expect(numberToFrenchWords(2000000)).toBe('deux millions francs CFA');
+    expect(numberToFrenchWords(1200000)).toBe('un million deux cent mille francs CFA');
   });
 });

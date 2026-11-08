@@ -6,9 +6,11 @@ import { RentRevisionModal } from '@/components/modals/RentRevisionModal';
 import { InspectionModal } from '@/components/modals/InspectionModal';
 import { TenantModalForm } from '@/components/modals/TenantModalForm';
 import { LeaseCreateModal } from '@/components/modals/LeaseCreateModal';
+import { QuittancePreview } from '@/components/rents/QuittancePreview';
 import { formatFCFA } from '@/utils/currency';
 import { formatDateFR, formatMoisAnnee, estEnRetard, joursDeRetard } from '@/utils/dateUtils';
 import { cn } from '@/lib/utils';
+import { numberToFrenchWords } from '@/utils/numberToWords';
 import {
   ArrowLeft,
   Phone,
@@ -21,7 +23,7 @@ import {
   Edit,
   ChevronRight,
 } from 'lucide-react';
-import { EtatDesLieux } from '@/types';
+import { EtatDesLieux, Quittance } from '@/types';
 
 export const TenantDetailPage: React.FC = () => {
   const { state, setActiveScreen, updateLocataire, restituerCaution, addBail } = useAppStore();
@@ -70,6 +72,7 @@ export const TenantDetailPage: React.FC = () => {
   const [showCreateLease, setShowCreateLease] = useState(false);
   const [travauxSortie, setTravauxSortie] = useState('0');
   const [restitutionMsg, setRestitutionMsg] = useState<string | null>(null);
+  const [restitutionPreview, setRestitutionPreview] = useState<Quittance | null>(null);
 
   const caution = bail
     ? state.cautions.find((c) => c.bailId === bail.id)
@@ -335,6 +338,26 @@ export const TenantDetailPage: React.FC = () => {
                         setRestitutionMsg(
                           `Reçu de restitution · ${formatFCFA(res.montantRestitue ?? 0)}`
                         );
+                        if (bail && logement && propriete) {
+                          const montant = res.montantRestitue ?? 0;
+                          setRestitutionPreview({
+                            id: -caution.id,
+                            numero: 0,
+                            paiementId: 0,
+                            dateEmission: dateRef,
+                            locataireId: tenant.id,
+                            logementId: logement.id,
+                            proprietaireId: propriete.proprietaireId,
+                            periodeCouverte: 'Restitution de caution',
+                            montant,
+                            montantEnLettres: numberToFrenchWords(montant),
+                            motif: `Restitution de caution · ${propriete.nom}, ${logement.designation}`,
+                            modePaiement: 'ESPECES',
+                            soldeRestantDu: 0,
+                            annulee: false,
+                            estDuplicata: false,
+                          });
+                        }
                       }}
                     >
                       Enregistrer la restitution
@@ -651,6 +674,22 @@ export const TenantDetailPage: React.FC = () => {
           bailId={bail.id}
           logementDesignation={logement.designation}
           locataireNom={`${tenant.nom} ${tenant.prenom}`}
+        />
+      )}
+      {restitutionPreview && (
+        <QuittancePreview
+          quittance={restitutionPreview}
+          locataire={tenant}
+          logement={logement ?? undefined}
+          proprietaire={
+            propriete
+              ? state.proprietaires.find((owner) => owner.id === propriete.proprietaireId)
+              : undefined
+          }
+          agence={state.config}
+          documentTitle="REÇU DE RESTITUTION DE CAUTION"
+          hideNumber
+          onClose={() => setRestitutionPreview(null)}
         />
       )}
     </div>

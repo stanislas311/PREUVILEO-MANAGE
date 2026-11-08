@@ -239,9 +239,14 @@ export const WorksPage: React.FC = () => {
             />
             Accord du propriétaire obtenu
           </label>
-          <p className="text-[11px] text-slate-400">
-            Le cahier n’indique pas de seuil d’accord automatique : l’accord est saisi
-            explicitement, sans montant seuil inventé.
+          <p className="text-[11px] text-slate-500">
+            Seuil d&apos;accord configuré dans Paramètres :{' '}
+            <strong className="text-slate-700 dark:text-slate-300">
+              {formatFCFA(state.config.seuilAccordTravauxFCFA ?? 0)}
+            </strong>{' '}
+            {(state.config.seuilAccordTravauxFCFA ?? 0) === 0
+              ? '(accord systématiquement obligatoire pour tous travaux).'
+              : `(accord obligatoire dès que le montant atteint ou dépasse ce seuil).`}
           </p>
         </div>
       </Modal>

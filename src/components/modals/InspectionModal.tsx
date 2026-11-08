@@ -37,7 +37,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
       type,
       date,
       observations: observations.trim(),
-      responsableId: 1, // Mme Guei
+      responsableId: 1,
     });
     onClose();
   };

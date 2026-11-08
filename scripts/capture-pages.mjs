@@ -18,7 +18,7 @@ async function prepare(page) {
     localStorage.clear();
   });
   await page.reload({ waitUntil: 'networkidle' });
-  await page.getByPlaceholder(/mme\.guei/i).fill('mme.guei');
+  await page.getByPlaceholder(/direction\.demo/i).fill('direction.demo');
   await page.locator('input[type="password"]').fill('direction2026');
   await page.getByRole('button', { name: /connecter|connexion/i }).click();
   await page.waitForTimeout(1000);

@@ -10,7 +10,7 @@ import { media } from '@/data/media';
 export const LoginPage: React.FC = () => {
   const { login } = useAppStore();
 
-  const [identifiant, setIdentifiant] = useState('mme.guei');
+  const [identifiant, setIdentifiant] = useState('direction.demo');
   const [motDePasse, setMotDePasse] = useState('direction2026');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
@@ -61,10 +61,10 @@ export const LoginPage: React.FC = () => {
 
   const handleSelectDemoRole = (roleKey: 'directrice' | 'gestionnaire' | 'agent') => {
     if (roleKey === 'directrice') {
-      setIdentifiant('mme.guei');
+      setIdentifiant('direction.demo');
       setMotDePasse('direction2026');
     } else if (roleKey === 'gestionnaire') {
-      setIdentifiant('alain.k');
+      setIdentifiant('gestionnaire.demo');
       setMotDePasse('gestion2026');
     } else {
       setIdentifiant('agent.bonoua');
@@ -172,7 +172,7 @@ export const LoginPage: React.FC = () => {
             <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-3.5">
               <Input
                 label="Identifiant"
-                placeholder="ex · mme.guei"
+                placeholder="ex · direction.demo"
                 value={identifiant}
                 onChange={(e) => {
                   setIdentifiant(e.target.value);
@@ -224,7 +224,7 @@ export const LoginPage: React.FC = () => {
                   type="button"
                   className="font-medium text-[#0071D7] hover:underline"
                   onClick={() =>
-                    alert("Contactez Mme Guei, directrice, pour réinitialiser l'accès.")
+                    alert("Contactez la directrice pour réinitialiser l'accès.")
                   }
                 >
                   Mot de passe oublié ?
@@ -262,8 +262,8 @@ export const LoginPage: React.FC = () => {
                   <div className="absolute bottom-full left-0 right-0 z-20 mb-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-float dark:border-slate-700 dark:bg-slate-900">
                     {(
                       [
-                        ['directrice', 'Mme Guei', 'Directrice'],
-                        ['gestionnaire', 'Alain Kouamé', 'Gestionnaire'],
+                        ['directrice', 'Clarisse N’Guessan', 'Directrice'],
+                        ['gestionnaire', 'Armand Yapi', 'Gestionnaire'],
                         ['agent', "Agent d'accueil", 'Accueil'],
                       ] as const
                     ).map(([key, name, role]) => (

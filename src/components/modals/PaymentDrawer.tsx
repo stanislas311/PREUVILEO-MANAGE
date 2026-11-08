@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Sheet,
   SheetContent,
@@ -42,6 +42,7 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
   const [datePaiement, setDatePaiement] = useState(dateRef);
   const [mode, setMode] = useState<ModePaiement>('ESPECES');
   const [referenceMM, setReferenceMM] = useState('');
+  const [motifOverride, setMotifOverride] = useState('');
   const [confirmeDoublon, setConfirmeDoublon] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +54,7 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
       setDatePaiement(dateRef);
       setMode('ESPECES');
       setReferenceMM('');
+      setMotifOverride('');
       setConfirmeDoublon(false);
       setError(null);
       setSearch('');
@@ -88,6 +90,22 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
     return previewAllocation(echeances, montantNum);
   }, [bail, montantNum, state.echeances]);
 
+  const motifSuggere = useMemo(() => {
+    if (!preview || !bail) return '';
+    const logement = state.logements.find((l) => l.id === bail.logementId);
+    const propriete = logement
+      ? state.proprietes.find((p) => p.id === logement.proprieteId)
+      : undefined;
+    if (!logement || !propriete) return '';
+    const periode = preview.periodeCouverte.toLocaleLowerCase('fr-FR');
+    const articlePeriode = /^[aeiouàâäéèêëïîôöùûü]/i.test(periode) ? "d'" : 'de ';
+    return `Loyer ${articlePeriode}${periode} · ${propriete.nom}, ${logement.designation}`;
+  }, [bail, preview, state.logements, state.proprietes]);
+
+  useEffect(() => {
+    setMotifOverride('');
+  }, [locataireId, montantNum, datePaiement]);
+
   const dup =
     locataireId && montantNum > 0
       ? checkDuplicatePayment(state.paiements, locataireId, montantNum, datePaiement)
@@ -114,6 +132,7 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
       datePaiement,
       mode,
       referenceMM: mode === 'MOBILE_MONEY' ? referenceMM : undefined,
+      motif: motifOverride.trim() || motifSuggere,
       confirmeDoublon,
     });
     setSaving(false);
@@ -305,6 +324,20 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
                   {formatFCFA(preview.soldeRestantDuTotal)}
                 </span>
               </div>
+            </div>
+          )}
+
+          {preview && (
+            <div>
+              <label className="mb-1.5 block text-[12px] font-medium text-slate-600">
+                Motif de la quittance (modifiable avant émission)
+              </label>
+              <textarea
+                className="min-h-20 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-800 outline-none focus:border-[#0071D7] focus:ring-2 focus:ring-[#0071D7]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                value={motifOverride || motifSuggere}
+                onChange={(event) => setMotifOverride(event.target.value)}
+                aria-label="Motif de la quittance"
+              />
             </div>
           )}
 

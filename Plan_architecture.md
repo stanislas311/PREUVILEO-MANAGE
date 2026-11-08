@@ -124,7 +124,7 @@ PREUVILEO-MANAGE/
 │   ├── styles/                       # Styles globaux et d'impression
 │   │   ├── globals.css               # Variables CSS, reset, typographie
 │   │   ├── themes.css                # Variables spécifiques Clair / Sombre / Agence
-│   │   └── printA4.css               # Styles d'impression @media print pour Quittance et Relevé A4
+│   │   └── printA4.css               # Styles d'impression pour quittance carnet et relevé A4
 │   │
 │   ├── components/                   # Composants du Design System
 │   │   ├── ui/                       # Composants atomiques
@@ -148,7 +148,7 @@ PREUVILEO-MANAGE/
 │   │   │
 │   │   └── shared/                   # Composants métier partagés
 │   │       ├── PermissionGuard.tsx   # Contrôle d'accès par rôle/fonction
-│   │       ├── ReceiptViewer.tsx     # Quittance A4 avec logo RAMIA GROUP et styles print
+│   │       ├── QuittancePreview.tsx  # Bloc quittance paysage, aperçu et impression A4
 │   │       ├── StatementViewer.tsx   # Relevé propriétaire A4 avec styles print
 │   │       ├── ReminderQuickCopy.tsx # Bouton de copie du texte de relance
 │   │       └── GlobalSearchModal.tsx # Recherche universelle rapide (< 30s)
@@ -218,8 +218,9 @@ PREUVILEO-MANAGE/
 - Permet de conserver toutes les créations, modifications, annulations de paiement, avancements de dossiers d'impayés et clôtures de mois entre les changements d'écrans et lors du rechargement de la page (F5).
 - Bouton de réinitialisation des données de démonstration disponible dans l'Administration.
 
-### 4.5 Styles d'impression A4 (`printA4.css`)
-- Feuilles de style `@media print` dédiées pour la Quittance (Annexe B) et le Relevé de gestion propriétaire.
-- Masquage automatique de la barre latérale, de l'en-tête, de la barre d'état et des boutons d'action lors de l'impression (`window.print()`).
-- Format A4 portrait strict (210mm × 297mm) avec marges d'impression calibrées, typographie nette, gestion des sauts de page (`break-inside: avoid`) et filigranes vectoriels (« DUPLICATA » ou « ANNULÉE »).
-
+### 4.5 Modèle de quittance et styles d'impression (`printA4.css`)
+- La quittance est un bloc paysage d'environ 2:1, aperçu sur fond gris, imprimé en haut d'une feuille A4 portrait.
+- L'impression masque l'interface et conserve le logo, l'identité d'agence configurable, les libellés, les montants, la signature et les filigranes « DUPLICATA » / « ANNULÉE ».
+- L'option « 2 exemplaires par feuille » est désactivée par défaut ; activée, elle imprime l'original et la copie agence sur la même feuille A4.
+- Un versement combiné caution + avance à l'entrée produit un seul paiement et une seule quittance ; des versements distincts produisent chacun leur quittance.
+- La numérotation séquentielle à 7 chiffres est réglable dans les paramètres. Les reçus de restitution de caution réutilisent le même gabarit avec un titre adapté.

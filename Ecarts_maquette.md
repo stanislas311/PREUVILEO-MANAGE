@@ -66,22 +66,50 @@ Ce document recense tous les formulaires, fenêtres modales, dialogues d'alerte 
 | **Répartition frais d'entrée** | US-036 | **Fait** | Intégrée à `LeaseCreateModal` (2 ou 3 parties, somme = 1 mois). |
 | **Validation versement** | US-039 | **Fait** | Modale dans `DisbursementsPage`, réservée à la directrice. |
 | **Clôture de mois** | US-040 | **Fait** | Chiffres figés + correction ultérieure tracée au journal. |
-| **Ordre de travail** | US-042–044 | **Fait** | `WorksPage` : justificatifs locaux, imputation versement ou caution. |
-| **Seuil d’accord propriétaire** | US-042 | **Ouvert** | Non défini dans le CDC. Aucun seuil inventé : case « accord obtenu » obligatoire. |
+| **Ordre de travail** | US-042–044 | **Fait (simulé)** | `WorksPage` : justificatifs enregistrés sous forme de noms de fichiers locaux (simulation locale acceptée en phase desktop, pas de serveur de stockage distant). Imputation au versement ou à la caution. |
+| **Seuil d’accord propriétaire** | US-042 | **Fait** | Paramètre `seuilAccordTravauxFCFA` dans Paramètres (0 FCFA par défaut, accord systématiquement obligatoire pour tous les travaux). |
+
+#### Synthèse Lot 3 — points A1 à A9
+
+| Point | Correction / résultat |
+|---|---|
+| **A1** | Frais d’agence calculés selon le mandat et son taux applicable. |
+| **A2** | Taux conservé sur le versement pour préserver l’historique après modification du mandat. |
+| **A3** | Frais d’entrée répartissables entre deux ou trois parties, avec validation du total. |
+| **A4** | Calcul du net propriétaire : loyers encaissés moins frais d’agence et travaux imputables. |
+| **A5** | Relevé propriétaire imprimable en A4 avec détail de la période et zone de signature. |
+| **A6** | Enregistrement du versement, de sa date et de son mode, avec état « à verser / versé ». |
+| **A7** | Clôture mensuelle et traçabilité des corrections ultérieures. |
+| **A8** | Liste et rappel des versements à effectuer à l’approche du 15. |
+| **A9** | Enregistrement des travaux et justificatifs, puis imputation au versement ou à la caution. |
+
+Captures : [Versements](./captures/versements@1x.png) · [Travaux](./captures/travaux@1x.png).
 
 ---
 
 ### 1.5 Impayés & Procédures Légales (Lot 4 — E7, E8)
 
-| Composant à concevoir | Story | Règle CDC | Description & Fonctionnalité |
-|---|---|---|---|
-| **`QuickReminderModal`** | US-047 | RG-31, BF-29 | Message de relance amiable pré-rédigé et personnalisé (nom, logement, montant, mois dus, compte Mobile Money de l'agence) avec bouton de copie en 1 clic dans le presse-papiers pour SMS ou WhatsApp (aucun envoi automatique). |
-| **`OpenArrearsCaseModal`** | US-048 | RG-32, BF-30 | Ouverture formelle d'un dossier d'impayé lorsque la tolérance réglable est dépassée. Liaison automatique avec le bail et l'historique des impayés. |
-| **`ArrearsStageProgressionModal`** | US-049 | RG-33, BF-30 | Avancement d'étape dans la procédure légale : Relance → Sommation de payer → Mise en demeure → Huissier de justice → Issue. Enregistrement pour chaque étape : Date de l'acte, Document joint, Responsable. Réservé à la directrice pour sommation et huissier. |
-| **`LegalLetterGeneratorModal`** | US-050 | US-050, BF-30 | Générateur de courriers juridiques pré-remplis (Sommation et Mise en demeure) prêts pour impression et export PDF. |
-| **`ProcedureFeeModal`** | US-051 | RG-34, BF-31 | Saisie des frais de procédure (frais d'huissier, frais de justice) imputés au relevé de gestion du propriétaire. |
-| **`ArrearsCaseCloseModal`** | US-052 | RG-35, BF-32 | Enregistrement de la décision de clôture du dossier d'impayé : Règlement intégral par le locataire, Expulsion sans recouvrement, ou Poursuite en justice. |
-| **`ExcelImportWizard`** | US-054 | RG-44, RG-45, BF-41-43 | Assistant d'importation Excel en 4 étapes : (1) Sélection du fichier, (2) Analyse sans écriture, (3) Rapport interactif des anomalies (données manquantes, doublons), (4) Validation finale ou annulation totale en bloc sans altération de la base. |
+| Composant / story | Statut | Notes de réalisation et limites connues |
+|---|---|---|
+| **US-045–046 · Retards et liste des impayés** | **Fait** | Calcul dynamique à partir de la date de référence, liste par locataire/logement, montant restant et ancienneté. |
+| **US-047 · Relance amiable** | **Partiel** | Message personnalisé copiable manuellement ; aucun envoi automatique ni journal de relance effectuée. |
+| **US-048 · Ouverture d’un dossier** | **Partiel** | Dossier lié au bail et à son historique ; le bouton permet encore une ouverture manuelle avant que le délai de tolérance ne soit imposé comme garde-fou. |
+| **US-049 · Étapes de procédure** | **Partiel** | Étapes, responsable, date, frais et référence de document sont historisés ; la pièce jointe est une référence de fichier, pas un téléversement. Sommation et huissier sont réservés à la directrice. |
+| **US-050 · Courriers de procédure** | **Fait (modèles)** | Sommation et mise en demeure préremplies, imprimables en A4 ; modèles signalés comme devant être validés par la direction ou un professionnel compétent. |
+| **US-051 · Frais de procédure** | **Partiel** | Frais enregistrés dans le dossier ; leur intégration automatique au relevé propriétaire reste à confirmer. |
+| **US-052 · Clôture et issue** | **Fait** | Règlement, expulsion sans recouvrement ou poursuite, avec date et commentaire de clôture. |
+| **US-053 · Pénalités** | **Partiel** | Paramètres disponibles ; l’application effective de la pénalité au calcul de la dette n’est pas incluse dans cette livraison. |
+| **US-054 · Reprise Excel** | **Fait** | Analyse locale sans écriture, arbitrage des anomalies, validation explicite, journalisation et annulation en bloc du lot. |
+
+Captures : [Impayés](./captures/impayes@1x.png) · [Import Excel](./captures/import-excel@1x.png).
+
+### 1.7 Modèle de quittance — comparaison au carnet
+
+La photo source au nom masqué est conservée dans [`docs/modeles/quittance-carnet-masque.png`](./docs/modeles/quittance-carnet-masque.png). Le rendu écran et la sortie imprimable sont comparés côte à côte dans [`docs/modeles/comparaison-quittance.png`](./docs/modeles/comparaison-quittance.png) ; le PDF A4 est [`docs/modeles/quittance-a4.pdf`](./docs/modeles/quittance-a4.pdf).
+
+Les écarts demandés sont corrigés : « Reçu de : », deux lignes pointillées pour le montant en lettres et le motif, activités sur deux lignes rouges, titre renforcé, montants Avance/Reste réservés aux paiements partiels (et aux valeurs d’avance d’entrée), annulation confirmée avec motif obligatoire, motif modifiable avant émission puis verrouillé, fenêtre à marges arrondies limitée à 90 % de l’écran avec défilement interne. Les données de démonstration utilisent des identités fictives ; les libellés génériques restent uniquement dans l’exemple d’import Excel.
+
+Écarts résiduels observés : le carnet montre « Reçu de M. », remplacé ici par « Reçu de : » conformément à la correction demandée ; le numéro affiché (0004522) est celui du jeu de démonstration et le numéro de départ reste réglable dans les paramètres (la photo montre 0000071). Le nom masqué est remplacé par un nom fictif. La typographie imprimée est numérique et la signature reste à faire à la main ; l’application ne reproduit ni l’écriture manuscrite ni la perspective/texture de la photo.
 
 ---
 

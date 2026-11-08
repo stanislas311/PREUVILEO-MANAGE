@@ -49,7 +49,7 @@ export const UserModalForm: React.FC<UserModalFormProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={initialData ? "Modifier l'utilisateur" : "Créer un utilisateur agence"}
-      subtitle="Les comptes sont créés par la directrice (Mme Guei) pour chaque collaborateur."
+      subtitle="Les comptes sont créés par la directrice pour chaque collaborateur."
       maxWidth="540px"
       footer={
         <>

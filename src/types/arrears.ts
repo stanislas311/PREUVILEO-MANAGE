@@ -24,3 +24,16 @@ export interface DossierImpaye {
   commentaireIssue?: string;
   clos: boolean;
 }
+
+export interface ImportBatch {
+  id: string; // ex: "BATCH-20261107-1"
+  date: string;
+  fichierNom: string;
+  lignesImportees: number;
+  anomaliesTraitees: number;
+  utilisateurId: number;
+  statut: 'VALIDE' | 'ANNULE_ROLLBACK';
+  createdLocataireIds: number[];
+  createdLogementIds: number[];
+  createdBailIds: number[];
+}

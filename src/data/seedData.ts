@@ -69,9 +69,9 @@ export const SEED_ROLES: Role[] = [
 export const SEED_USERS: Utilisateur[] = [
   {
     id: 1,
-    nom: 'Guei',
-    prenom: 'Mme',
-    identifiant: 'mme.guei',
+    nom: 'N’Guessan',
+    prenom: 'Clarisse',
+    identifiant: 'direction.demo',
     motDePasse: 'direction2026',
     role: SEED_ROLES[0],
     questionSecrete: 'Nom de votre première agence ?',
@@ -83,9 +83,9 @@ export const SEED_USERS: Utilisateur[] = [
   },
   {
     id: 2,
-    nom: 'Kouamé',
-    prenom: 'Alain',
-    identifiant: 'alain.k',
+    nom: 'Yapi',
+    prenom: 'Armand',
+    identifiant: 'gestionnaire.demo',
     motDePasse: 'gestion2026',
     role: SEED_ROLES[1],
     questionSecrete: 'Votre ville natale ?',
@@ -103,16 +103,16 @@ export const SEED_USERS: Utilisateur[] = [
    ========================================================================== */
 
 export const SEED_PROPRIETAIRES: Proprietaire[] = [
-  { id: 1, code: 'PROP-0001', nom: 'Kouassi', prenom: 'Jean', telephone: '07 48 25 16 30', estRamiaGroup: false, archive: false, dateCreation: '2025-01-01' },
-  { id: 2, code: 'PROP-0002', nom: 'Diabaté', prenom: 'Awa', telephone: '05 64 18 32 70', estRamiaGroup: false, archive: false, dateCreation: '2025-01-10' },
-  { id: 3, code: 'PROP-0003', nom: 'Bamba', prenom: 'Moussa', telephone: '01 52 63 40 18', estRamiaGroup: false, archive: false, dateCreation: '2025-02-01' },
-  { id: 4, code: 'PROP-0004', nom: 'N’Guessan', prenom: 'Élisabeth', telephone: '07 89 42 61 05', estRamiaGroup: false, archive: false, dateCreation: '2025-02-15' },
-  { id: 5, code: 'PROP-0005', nom: 'Yao', prenom: 'Paul', telephone: '05 76 31 84 22', estRamiaGroup: false, archive: false, dateCreation: '2025-03-01' },
-  { id: 6, code: 'PROP-0006', nom: 'Touré', prenom: 'Bakary', telephone: '07 12 34 56 78', estRamiaGroup: false, archive: false, dateCreation: '2025-03-10' },
-  { id: 7, code: 'PROP-0007', nom: 'Dadié', prenom: 'Christine', telephone: '05 23 45 67 89', estRamiaGroup: false, archive: false, dateCreation: '2025-03-20' },
-  { id: 8, code: 'PROP-0008', nom: 'Konan', prenom: 'Honoré', telephone: '01 34 56 78 90', estRamiaGroup: false, archive: false, dateCreation: '2025-04-01' },
-  { id: 9, code: 'PROP-0009', nom: 'Cissé', prenom: 'Fatim', telephone: '07 45 67 89 01', estRamiaGroup: false, archive: false, dateCreation: '2025-04-15' },
-  { id: 10, code: 'PROP-0010', nom: 'Amon', prenom: 'Pierre', telephone: '05 56 78 90 12', estRamiaGroup: false, archive: false, dateCreation: '2025-05-01' },
+  { id: 1, code: 'PROP-0001', nom: 'Kouassi', prenom: 'Aïssata', telephone: '07 48 25 16 30', estRamiaGroup: false, archive: false, dateCreation: '2025-01-01' },
+  { id: 2, code: 'PROP-0002', nom: 'Koffi', prenom: 'Yao', telephone: '05 64 18 32 70', estRamiaGroup: false, archive: false, dateCreation: '2025-01-10' },
+  { id: 3, code: 'PROP-0003', nom: 'Konan', prenom: 'Mireille', telephone: '01 52 63 40 18', estRamiaGroup: false, archive: false, dateCreation: '2025-02-01' },
+  { id: 4, code: 'PROP-0004', nom: 'N’Dri', prenom: 'Serge', telephone: '07 89 42 61 05', estRamiaGroup: false, archive: false, dateCreation: '2025-02-15' },
+  { id: 5, code: 'PROP-0005', nom: 'Bamba', prenom: 'Fatou', telephone: '05 76 31 84 22', estRamiaGroup: false, archive: false, dateCreation: '2025-03-01' },
+  { id: 6, code: 'PROP-0006', nom: 'Yao', prenom: 'Franck', telephone: '07 12 34 56 78', estRamiaGroup: false, archive: false, dateCreation: '2025-03-10' },
+  { id: 7, code: 'PROP-0007', nom: 'Amani', prenom: 'Carine', telephone: '05 23 45 67 89', estRamiaGroup: false, archive: false, dateCreation: '2025-03-20' },
+  { id: 8, code: 'PROP-0008', nom: 'Kouamé', prenom: 'Brice', telephone: '01 34 56 78 90', estRamiaGroup: false, archive: false, dateCreation: '2025-04-01' },
+  { id: 9, code: 'PROP-0009', nom: 'Ouattara', prenom: 'Mariam', telephone: '07 45 67 89 01', estRamiaGroup: false, archive: false, dateCreation: '2025-04-15' },
+  { id: 10, code: 'PROP-0010', nom: 'Touré', prenom: 'Lacina', telephone: '05 56 78 90 12', estRamiaGroup: false, archive: false, dateCreation: '2025-05-01' },
   { id: 11, code: 'PROP-0011', nom: 'RAMIA GROUP', prenom: 'SARLU', telephone: '07 00 00 00 00', estRamiaGroup: true, archive: false, dateCreation: '2024-01-01' },
 ];
 
@@ -180,17 +180,17 @@ export const SEED_LOGEMENTS: Logement[] = [
    ========================================================================== */
 
 export const SEED_LOCATAIRES: Locataire[] = [
-  { id: 1, code: 'LOC-0001', nom: 'Koné', prenom: 'Aminata', telephone: '07 68 42 15 30', typeIdentite: 'CNI', numeroIdentite: 'C0087412891', profession: 'Commerçante', dateCreation: '2026-01-01' },
-  { id: 2, code: 'LOC-0002', nom: 'N’Dri', prenom: 'Koffi', telephone: '05 46 27 38 19', typeIdentite: 'CNI', numeroIdentite: 'C0198273641', profession: 'Enseignant', dateCreation: '2026-01-01' },
-  { id: 3, code: 'LOC-0003', nom: 'Touré', prenom: 'Mariam', telephone: '01 43 65 28 90', typeIdentite: 'CNI', numeroIdentite: 'C0056192837', profession: 'Infirmière', dateCreation: '2026-01-01' },
-  { id: 4, code: 'LOC-0004', nom: 'Yao', prenom: 'Serge', telephone: '07 56 31 42 80', typeIdentite: 'CNI', numeroIdentite: 'C0012398471', profession: 'Technicien', dateCreation: '2026-02-01' },
-  { id: 5, code: 'LOC-0005', nom: 'Traoré', prenom: 'Adama', telephone: '05 73 84 21 60', typeIdentite: 'Passeport', numeroIdentite: '09AA12837', profession: 'Cadre bancaire', dateCreation: '2026-01-15' },
-  { id: 6, code: 'LOC-0006', nom: 'Bamba', prenom: 'Fatou', telephone: '01 62 45 38 70', typeIdentite: 'CNI', numeroIdentite: 'C0098172635', profession: 'Comptable', dateCreation: '2026-02-15' },
-  { id: 7, code: 'LOC-0007', nom: 'Koffi', prenom: 'Bernard', telephone: '07 11 22 33 44', typeIdentite: 'CNI', numeroIdentite: 'C0071122334', profession: 'Artisan', dateCreation: '2026-01-01' },
-  { id: 8, code: 'LOC-0008', nom: 'Ouattara', prenom: 'Aïcha', telephone: '05 99 88 77 66', typeIdentite: 'CNI', numeroIdentite: 'C0059988776', profession: 'Secrétaire', dateCreation: '2026-03-01' },
-  { id: 9, code: 'LOC-0009', nom: 'Dembélé', prenom: 'Issa', telephone: '01 22 33 44 55', typeIdentite: 'CNI', numeroIdentite: 'C0012233445', profession: 'Chauffeur', dateCreation: '2026-03-01' },
-  { id: 10, code: 'LOC-0010', nom: 'Soro', prenom: 'Grace', telephone: '07 55 44 33 22', typeIdentite: 'CNI', numeroIdentite: 'C0075544332', profession: 'Coiffeuse', dateCreation: '2026-04-01' },
-  { id: 11, code: 'LOC-0011', nom: 'Ble', prenom: 'Yves', telephone: '05 33 22 11 00', typeIdentite: 'CNI', numeroIdentite: 'C0053322110', profession: 'Informaticien', dateCreation: '2026-04-01' },
+  { id: 1, code: 'LOC-0001', nom: 'Kouassi', prenom: 'Aminata', telephone: '07 68 42 15 30', typeIdentite: 'CNI', numeroIdentite: 'C0087412891', profession: 'Commerçante', dateCreation: '2026-01-01' },
+  { id: 2, code: 'LOC-0002', nom: 'Yao', prenom: 'Kouamé', telephone: '05 46 27 38 19', typeIdentite: 'CNI', numeroIdentite: 'C0198273641', profession: 'Enseignant', dateCreation: '2026-01-01' },
+  { id: 3, code: 'LOC-0003', nom: 'Koffi', prenom: 'Nadège', telephone: '01 43 65 28 90', typeIdentite: 'CNI', numeroIdentite: 'C0056192837', profession: 'Infirmière', dateCreation: '2026-01-01' },
+  { id: 4, code: 'LOC-0004', nom: 'N’Guessan', prenom: 'Jean-Marc', telephone: '07 56 31 42 80', typeIdentite: 'CNI', numeroIdentite: 'C0012398471', profession: 'Technicien', dateCreation: '2026-02-01' },
+  { id: 5, code: 'LOC-0005', nom: 'Bamba', prenom: 'Mariam', telephone: '05 73 84 21 60', typeIdentite: 'Passeport', numeroIdentite: '09AA12837', profession: 'Cadre', dateCreation: '2026-01-15' },
+  { id: 6, code: 'LOC-0006', nom: 'Koné', prenom: 'Éric', telephone: '01 62 45 38 70', typeIdentite: 'CNI', numeroIdentite: 'C0098172635', profession: 'Comptable', dateCreation: '2026-02-15' },
+  { id: 7, code: 'LOC-0007', nom: 'Yapi', prenom: 'Awa', telephone: '07 11 22 33 44', typeIdentite: 'CNI', numeroIdentite: 'C0071122334', profession: 'Artisane', dateCreation: '2026-01-01' },
+  { id: 8, code: 'LOC-0008', nom: 'Kouamé', prenom: 'Boris', telephone: '05 99 88 77 66', typeIdentite: 'CNI', numeroIdentite: 'C0059988776', profession: 'Secrétaire', dateCreation: '2026-03-01' },
+  { id: 9, code: 'LOC-0009', nom: 'Touré', prenom: 'Salimata', telephone: '01 22 33 44 55', typeIdentite: 'CNI', numeroIdentite: 'C0012233445', profession: 'Chauffeuse', dateCreation: '2026-03-01' },
+  { id: 10, code: 'LOC-0010', nom: 'Amani', prenom: 'Germain', telephone: '07 55 44 33 22', typeIdentite: 'CNI', numeroIdentite: 'C0075544332', profession: 'Coiffeur', dateCreation: '2026-04-01' },
+  { id: 11, code: 'LOC-0011', nom: 'N’Dri', prenom: 'Élise', telephone: '05 33 22 11 00', typeIdentite: 'CNI', numeroIdentite: 'C0053322110', profession: 'Informaticienne', dateCreation: '2026-04-01' },
 ];
 
 function makeBail(
@@ -240,15 +240,15 @@ const OCTOBRE_2026_STATUTS: Record<
   number,
   { montantPaye: number; statut: Echeance['statut'] }
 > = {
-  1: { montantPaye: 35000, statut: 'PARTIELLE' }, // Aminata — partiel
+  1: { montantPaye: 35000, statut: 'PARTIELLE' }, // Aminata Kouassi — partiel
   2: { montantPaye: 60000, statut: 'SOLDEE' },
   3: { montantPaye: 65000, statut: 'SOLDEE' },
-  4: { montantPaye: 0, statut: 'IMPAYEE' }, // Yao Serge — retard
+  4: { montantPaye: 0, statut: 'IMPAYEE' }, // Jean-Marc N’Guessan — retard
   5: { montantPaye: 80000, statut: 'SOLDEE' },
   6: { montantPaye: 55000, statut: 'SOLDEE' },
   7: { montantPaye: 70000, statut: 'SOLDEE' },
   8: { montantPaye: 40000, statut: 'SOLDEE' },
-  9: { montantPaye: 0, statut: 'IMPAYEE' }, // Issa — retard
+  9: { montantPaye: 0, statut: 'IMPAYEE' }, // Salimata Touré — retard
   10: { montantPaye: 75000, statut: 'SOLDEE' },
   11: { montantPaye: 50000, statut: 'SOLDEE' },
 };
@@ -306,7 +306,7 @@ export const SEED_PAIEMENTS: Paiement[] = [
 ];
 
 export const SEED_QUITTANCES: Quittance[] = [
-  { id: 1, numero: 4521, paiementId: 1, dateEmission: '2026-10-28', locataireId: 1, logementId: 1, proprietaireId: 1, periodeCouverte: 'Octobre 2026', montant: 35000, montantEnLettres: 'trente-cinq mille francs CFA', modePaiement: 'MOBILE_MONEY', referenceMM: 'OM-281026-781', soldeRestantDu: 25000, annulee: false, estDuplicata: false },
+  { id: 1, numero: 4521, paiementId: 1, dateEmission: '2026-10-28', locataireId: 1, logementId: 1, proprietaireId: 1, periodeCouverte: 'Octobre 2026', montant: 35000, montantEnLettres: 'trente-cinq mille francs CFA', motif: 'Loyer d’octobre 2026 · Résidence Les Palmiers, PAL-01', avance: 35000, reste: 25000, modePaiement: 'MOBILE_MONEY', referenceMM: 'OM-281026-781', soldeRestantDu: 25000, annulee: false, estDuplicata: false },
   { id: 2, numero: 4517, paiementId: 2, dateEmission: '2026-10-08', locataireId: 2, logementId: 2, proprietaireId: 1, periodeCouverte: 'Octobre 2026', montant: 60000, montantEnLettres: 'soixante mille francs CFA', modePaiement: 'ESPECES', soldeRestantDu: 0, annulee: false, estDuplicata: false },
   { id: 3, numero: 4520, paiementId: 3, dateEmission: '2026-10-09', locataireId: 3, logementId: 3, proprietaireId: 1, periodeCouverte: 'Octobre 2026', montant: 65000, montantEnLettres: 'soixante-cinq mille francs CFA', modePaiement: 'ESPECES', soldeRestantDu: 0, annulee: false, estDuplicata: false },
   { id: 4, numero: 4519, paiementId: 4, dateEmission: '2026-10-27', locataireId: 5, logementId: 7, proprietaireId: 3, periodeCouverte: 'Octobre 2026', montant: 80000, montantEnLettres: 'quatre-vingt mille francs CFA', modePaiement: 'MOBILE_MONEY', referenceMM: 'WAV-271026-442', soldeRestantDu: 0, annulee: false, estDuplicata: false },

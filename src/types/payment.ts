@@ -42,6 +42,9 @@ export interface Quittance {
   periodeCouverte: string; // Ex: "Octobre 2026" ou "Janvier - Février 2026"
   montant: number; // Entier FCFA
   montantEnLettres: string; // "quatre-vingt mille francs CFA"
+  motif?: string;
+  avance?: number;
+  reste?: number;
   modePaiement: ModePaiement;
   referenceMM?: string;
   soldeRestantDu: number; // Entier FCFA (0 si soldé)

@@ -16,14 +16,9 @@ import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { ReleveProprietairePreview } from '@/components/disbursements/ReleveProprietairePreview';
 import { formatFCFA } from '@/utils/currency';
 import { formatMoisAnnee } from '@/utils/dateUtils';
-import { computeOwnerStatement } from '@/services/disbursementService';
-import { propertyImage } from '@/data/media';
-import {
-  calculerFraisAgence,
-  calculerMontantAVerser,
-} from '@/utils/financialCalculations';
 import { CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, FileText, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -60,6 +55,12 @@ export const DisbursementsPage: React.FC = () => {
   const isDirectrice = state.currentUser?.role.nom === 'Administrateur';
   const cloture = state.moisClotures.find((c) => c.mois === mois && c.annee === annee);
 
+  // Totaux réels du mois issus exclusivement du store
+  const totalLoyersMois = versements.reduce((s, v) => s + v.loyersEncaisses, 0);
+  const totalFraisMois = versements.reduce((s, v) => s + v.fraisAgence, 0);
+  const totalTravauxMois = versements.reduce((s, v) => s + v.montantTravaux, 0);
+  const totalNetMois = versements.reduce((s, v) => s + v.montantAVerser, 0);
+
   const chartByOwner = useMemo(() => {
     const map = new Map<number, { name: string; aVerser: number; verse: number }>();
     for (const v of versements) {
@@ -74,10 +75,6 @@ export const DisbursementsPage: React.FC = () => {
     }
     return Array.from(map.values());
   }, [versements, state.proprietaires]);
-
-  // Exemple CDC
-  const demoFrais = calculerFraisAgence(615000, 10, false);
-  const demoNet = calculerMontantAVerser(615000, demoFrais, 58000);
 
   const handleValidate = () => {
     if (validateId == null) return;
@@ -225,30 +222,41 @@ export const DisbursementsPage: React.FC = () => {
           </CardContent>
         </Card>
 
+        {/* Synthèse financière réelle du mois (Point A.1) */}
         <Card>
           <CardHeader className="border-b border-slate-100 pb-3 dark:border-slate-800">
-            <CardTitle className="text-[15px] font-semibold">Contrôle CDC</CardTitle>
+            <CardTitle className="text-[15px] font-semibold">
+              Synthèse financière
+            </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 p-4 text-[13px]">
+          <CardContent className="space-y-2.5 p-4 text-[13px]">
             <div className="flex justify-between">
-              <span className="text-slate-500">Loyers</span>
-              <span className="tabular-nums font-medium">{formatFCFA(615000)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Frais 10 %</span>
-              <span className="tabular-nums font-medium">{formatFCFA(demoFrais)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Travaux</span>
-              <span className="tabular-nums font-medium">{formatFCFA(58000)}</span>
-            </div>
-            <div className="flex justify-between border-t border-slate-100 pt-2 dark:border-slate-800">
-              <span className="font-semibold">Net à verser</span>
-              <span className="tabular-nums font-semibold text-[#0071D7]">
-                {formatFCFA(demoNet)}
+              <span className="text-slate-500">Loyers encaissés</span>
+              <span className="tabular-nums font-medium text-slate-900 dark:text-white">
+                {formatFCFA(totalLoyersMois)}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400">615 000 − 61 500 − 58 000 = 495 500</p>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Frais d&apos;agence</span>
+              <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
+                − {formatFCFA(totalFraisMois)}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Travaux déduits</span>
+              <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
+                − {formatFCFA(totalTravauxMois)}
+              </span>
+            </div>
+            <div className="flex justify-between border-t border-slate-100 pt-2.5 dark:border-slate-800">
+              <span className="font-semibold text-slate-900 dark:text-white">Net total à verser</span>
+              <span className="tabular-nums font-bold text-[#FC5A0F]">
+                {formatFCFA(totalNetMois)}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              {versements.length} versement(s) calculé(s) pour le mois
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -270,7 +278,7 @@ export const DisbursementsPage: React.FC = () => {
                   <th className="px-4 py-3 text-right font-medium">À verser</th>
                   <th className="px-4 py-3 font-medium">Échéance</th>
                   <th className="px-4 py-3 font-medium">Statut</th>
-                  <th className="px-4 py-3" />
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -308,7 +316,7 @@ export const DisbursementsPage: React.FC = () => {
                           {v.statut === 'A_VERSER' ? 'À verser' : 'Versé'}
                         </Badge>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-4 py-2.5 text-right">
                         <div className="flex justify-end gap-1">
                           <Button
                             variant="ghost"
@@ -425,125 +433,17 @@ export const DisbursementsPage: React.FC = () => {
         </div>
       </Modal>
 
-      <Modal
-        isOpen={relevePropId != null}
-        onClose={() => setRelevePropId(null)}
-        title="Relevé propriétaire"
-        maxWidth="max-w-3xl"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setRelevePropId(null)}>
-              Fermer
-            </Button>
-            <Button variant="primary" onClick={() => window.print()}>
-              Imprimer A4
-            </Button>
-          </>
-        }
-      >
-        {releveOwner && (
-          <div id="releve-print" className="space-y-6 bg-white p-2 text-[13px] dark:bg-slate-900">
-            <div className="flex justify-between border-b border-slate-200 pb-4 dark:border-slate-700">
-              <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#0071D7]">
-                  Relevé de gestion
-                </div>
-                <div className="text-[18px] font-semibold">{state.config.nomAgence}</div>
-                <div className="text-slate-500">{state.config.localite}</div>
-              </div>
-              <div className="text-right">
-                <div className="font-semibold">
-                  {`${releveOwner.prenom || ''} ${releveOwner.nom}`.trim()}
-                </div>
-                <div className="text-slate-500">{formatMoisAnnee(mois, annee)}</div>
-              </div>
-            </div>
-
-            {releveProps.map((prop) => {
-              const st = computeOwnerStatement({
-                proprietaire: releveOwner,
-                propriete: prop,
-                mois,
-                annee,
-                logements: state.logements,
-                baux: state.baux,
-                echeances: state.echeances,
-                travaux: state.travaux,
-                mandats: state.mandats,
-                dateRef,
-              });
-              return (
-                <div key={prop.id} className="space-y-2">
-                  <div className="flex items-center gap-3">
-                    <img
-                      src={propertyImage(prop.id)}
-                      alt=""
-                      className="h-12 w-16 rounded-lg object-cover"
-                    />
-                    <div className="font-semibold">{prop.nom}</div>
-                  </div>
-                  <table className="w-full text-[12px]">
-                    <thead>
-                      <tr className="text-left text-slate-500">
-                        <th className="py-1">Logement</th>
-                        <th className="py-1 text-right">Attendu</th>
-                        <th className="py-1 text-right">Encaissé</th>
-                        <th className="py-1 text-right">Reste</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {st.lignes.map((l) => (
-                        <tr key={l.logementId} className="border-t border-slate-100 dark:border-slate-800">
-                          <td className="py-1.5">{l.designation}</td>
-                          <td className="py-1.5 text-right tabular-nums">{formatFCFA(l.loyerAttendu)}</td>
-                          <td className="py-1.5 text-right tabular-nums">{formatFCFA(l.loyerEncaisse)}</td>
-                          <td className="py-1.5 text-right tabular-nums">{formatFCFA(l.resteDu)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-3 dark:bg-slate-800/50 sm:grid-cols-4">
-                    <div>
-                      <div className="text-[11px] text-slate-500">Total encaissé</div>
-                      <div className="text-right tabular-nums font-semibold">
-                        {formatFCFA(st.loyersEncaisses)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500">
-                        Frais ({st.tauxApplique} %)
-                      </div>
-                      <div className="text-right tabular-nums font-semibold">
-                        {formatFCFA(st.fraisAgence)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500">Travaux</div>
-                      <div className="text-right tabular-nums font-semibold">
-                        {formatFCFA(st.montantTravaux)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500">À verser</div>
-                      <div className="text-right tabular-nums font-semibold text-[#0071D7]">
-                        {formatFCFA(st.montantAVerser)}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-
-            <div className="flex justify-between pt-8 text-[12px] text-slate-500">
-              <div>Document établi par {state.config.nomAgence}</div>
-              <div className="text-right">
-                Signature / cachet
-                <div className="mt-8 h-10 w-40 border-b border-dashed border-slate-300" />
-              </div>
-            </div>
-          </div>
-        )}
-      </Modal>
+      {/* Aperçu Relevé Propriétaire A4 (Point A.2, A.3, A.4) */}
+      {relevePropId != null && releveOwner && (
+        <ReleveProprietairePreview
+          proprietaire={releveOwner}
+          mois={mois}
+          annee={annee}
+          proprietes={releveProps}
+          isCloture={Boolean(cloture)}
+          onClose={() => setRelevePropId(null)}
+        />
+      )}
     </div>
   );
 };

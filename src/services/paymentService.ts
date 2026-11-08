@@ -25,6 +25,7 @@ export interface PaymentInput {
   datePaiement: string; // AAAA-MM-JJ
   mode: ModePaiement;
   referenceMM?: string;
+  motif?: string;
   confirmeDoublon?: boolean;
   utilisateurSaisieId: number;
 }
@@ -244,6 +245,22 @@ export function commitPaymentAtomic(
     }
 
     const quittanceId = Math.max(0, ...snap.quittances.map((q) => q.id)) + 1;
+    const periodeCouverte =
+      preview.periodeCouverte ||
+      formatMoisAnnee(
+        Number(input.datePaiement.slice(5, 7)),
+        Number(input.datePaiement.slice(0, 4))
+      );
+    const periodeEnLettresMinuscules = periodeCouverte.toLocaleLowerCase('fr-FR');
+    const articlePeriode = /^[aeiouàâäéèêëïîôöùûü]/i.test(periodeEnLettresMinuscules)
+      ? "d'"
+      : 'de ';
+    const affectationPartielle = [...preview.affectations]
+      .reverse()
+      .find((affectation) => affectation.statutApres === 'PARTIELLE');
+    const echeancePartielle = affectationPartielle
+      ? fifo.echeancesMisesAJour.find((e) => e.id === affectationPartielle.echeanceId)
+      : undefined;
     const quittance: Quittance = {
       id: quittanceId,
       numero: numeroAttribue,
@@ -252,12 +269,14 @@ export function commitPaymentAtomic(
       locataireId: input.locataireId,
       logementId: logement.id,
       proprietaireId: propriete.proprietaireId,
-      periodeCouverte: preview.periodeCouverte || formatMoisAnnee(
-        Number(input.datePaiement.slice(5, 7)),
-        Number(input.datePaiement.slice(0, 4))
-      ),
+      periodeCouverte,
       montant,
       montantEnLettres: numberToFrenchWords(montant),
+      motif:
+        input.motif?.trim() ||
+        `Loyer ${articlePeriode}${periodeEnLettresMinuscules} · ${propriete.nom}, ${logement.designation}`,
+      avance: affectationPartielle?.montant,
+      reste: echeancePartielle?.resteDu,
       modePaiement: input.mode,
       referenceMM: input.referenceMM,
       soldeRestantDu: fifo.soldeRestantDuTotal,

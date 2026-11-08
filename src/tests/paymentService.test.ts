@@ -58,6 +58,9 @@ describe('Lot 2 — Paiements & quittances', () => {
     expect(echOct.statut).toBe('PARTIELLE');
     expect(echOct.montantPaye).toBe(25000);
     expect(echOct.resteDu).toBe(35000);
+    expect(partiel.quittance.avance).toBe(25000);
+    expect(partiel.quittance.reste).toBe(35000);
+    expect(partiel.quittance.motif).toContain('Loyer');
 
     const complement = commitPaymentAtomic(partiel.snapshot, {
       locataireId: 4,

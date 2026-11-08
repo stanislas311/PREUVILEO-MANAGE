@@ -62,7 +62,7 @@ export const DashboardPage: React.FC = () => {
 
   const prenom = state.currentUser
     ? `${state.currentUser.prenom} ${state.currentUser.nom}`.trim()
-    : 'Mme Guei';
+    : 'Clarisse N’Guessan';
 
   const echeancesEnRetard = state.echeances.filter(
     (e) =>

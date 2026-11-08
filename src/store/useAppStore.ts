@@ -20,7 +20,13 @@ import {
   JournalOperation,
   ConfigurationApp,
   ModePaiement,
+  DossierImpaye,
+  EtapeImpayeHistorique,
+  EtapeImpaye,
+  IssueImpaye,
+  ImportBatch,
 } from '@/types';
+import type { LigneExcelBrute } from '@/services/excelImportService';
 import {
   SEED_PROPRIETAIRES,
   SEED_MANDATS,
@@ -89,6 +95,9 @@ export interface AppState {
   utilisateurs: Utilisateur[];
   roles: Role[];
   journal: JournalOperation[];
+  dossiersImpayes: DossierImpaye[];
+  etapesImpayes: EtapeImpayeHistorique[];
+  importBatches: ImportBatch[];
 }
 
 function getInitialState(): AppState {
@@ -117,6 +126,9 @@ function getInitialState(): AppState {
         versements: parsed.versements ?? defaults.versements,
         travaux: parsed.travaux ?? defaults.travaux,
         moisClotures: parsed.moisClotures ?? defaults.moisClotures,
+        dossiersImpayes: parsed.dossiersImpayes ?? defaults.dossiersImpayes,
+        etapesImpayes: parsed.etapesImpayes ?? defaults.etapesImpayes,
+        importBatches: parsed.importBatches ?? defaults.importBatches,
       };
     }
   } catch (e) {
@@ -162,11 +174,34 @@ function createDefaultState(): AppState {
     moisClotures: [],
     utilisateurs: SEED_USERS,
     roles: SEED_ROLES,
+    dossiersImpayes: [
+      {
+        id: 1,
+        bailId: 3,
+        locataireId: 3,
+        dateOuverture: '2026-10-25',
+        montantDu: 100000,
+        etapeActuelle: 'RELANCE',
+        fraisProcedure: 0,
+        clos: false,
+      },
+    ],
+    etapesImpayes: [
+      {
+        id: 1,
+        dossierId: 1,
+        etape: 'RELANCE',
+        date: '2026-10-25',
+        responsableId: 2,
+        commentaire: 'Relance amiable transmise suite échéance dépassée de 15 jours.',
+      },
+    ],
+    importBatches: [],
     journal: [
       {
         id: 1,
         utilisateurId: 1,
-        utilisateurNom: 'Mme Guei',
+        utilisateurNom: 'Clarisse N’Guessan',
         dateHeure: '2026-10-28T08:30:00Z',
         action: 'Connexion direction',
         entite: 'Session',
@@ -387,6 +422,10 @@ export function useAppStore() {
   ) => {
     const bailData = 'bail' in payload ? payload.bail : payload;
     const fraisSplit = 'bail' in payload ? payload.fraisEntreeSplit : undefined;
+    const modeVersementEntree =
+      'bail' in payload ? payload.modeVersementEntree : undefined;
+    const motifsQuittancesEntree =
+      'bail' in payload ? payload.motifsQuittancesEntree : undefined;
     const maxId = (arr: { id: number }[]) => arr.reduce((m, x) => Math.max(m, x.id), 0);
 
     const result = activateLease({
@@ -405,6 +444,8 @@ export function useAppStore() {
       proprietes: globalState.proprietes,
       locataires: globalState.locataires,
       fraisEntreeSplit: fraisSplit,
+      modeVersementEntree,
+      motifsQuittancesEntree,
     });
 
     globalState.logements = globalState.logements.map((l) =>
@@ -553,6 +594,25 @@ export function useAppStore() {
       i === 0 ? { ...j, utilisateurNom: userName } : j
     );
     applyPaymentSnapshot(result.snapshot);
+
+    // Auto-clôture de dossier impayé si dette soldée (Point B)
+    const unpaidLeft = globalState.echeances.some((e) => {
+      const b = globalState.baux.find((x) => x.id === e.bailId);
+      return b?.locataireId === input.locataireId && (e.statut === 'IMPAYEE' || e.statut === 'PARTIELLE') && e.resteDu > 0;
+    });
+    if (!unpaidLeft) {
+      globalState.dossiersImpayes = globalState.dossiersImpayes.map((d) =>
+        d.locataireId === input.locataireId && !d.clos
+          ? {
+              ...d,
+              clos: true,
+              issue: 'REGLEMENT' as const,
+              dateIssue: input.datePaiement,
+              commentaireIssue: 'Dette intégralement soldée par le locataire avant issue',
+            }
+          : d
+      );
+    }
     notify();
     return {
       success: true,
@@ -767,6 +827,260 @@ export function useAppStore() {
     return { success: true };
   };
 
+
+  const ouvrirDossierImpaye = (data: {
+    bailId: number;
+    locataireId: number;
+    montantDu: number;
+    responsableId?: number;
+    commentaire?: string;
+  }): { success: boolean; message?: string; dossierId?: number } => {
+    const existing = globalState.dossiersImpayes.find(
+      (d) => d.bailId === data.bailId && !d.clos
+    );
+    if (existing) {
+      return { success: false, message: 'Un dossier d’impayé est déjà ouvert pour ce bail.' };
+    }
+    const nextId =
+      globalState.dossiersImpayes.reduce((m, d) => Math.max(m, d.id), 0) + 1;
+    const dateOuverture = globalState.config.dateReferenceSimulation;
+    const respId = data.responsableId ?? globalState.currentUser?.id ?? 1;
+
+    const nouveauDossier: DossierImpaye = {
+      id: nextId,
+      bailId: data.bailId,
+      locataireId: data.locataireId,
+      dateOuverture,
+      montantDu: data.montantDu,
+      etapeActuelle: 'RELANCE',
+      fraisProcedure: 0,
+      clos: false,
+    };
+
+    const nextEtapeId =
+      globalState.etapesImpayes.reduce((m, e) => Math.max(m, e.id), 0) + 1;
+    const premiereEtape: EtapeImpayeHistorique = {
+      id: nextEtapeId,
+      dossierId: nextId,
+      etape: 'RELANCE',
+      date: dateOuverture,
+      responsableId: respId,
+      commentaire: data.commentaire || 'Ouverture du dossier d’impayé suite dépassement tolérance.',
+    };
+
+    globalState.dossiersImpayes = [...globalState.dossiersImpayes, nouveauDossier];
+    globalState.etapesImpayes = [...globalState.etapesImpayes, premiereEtape];
+
+    logAction('Ouverture dossier impayé', 'DossierImpaye', nextId, `Bail #${data.bailId} · Montant: ${data.montantDu} FCFA`);
+    notify();
+    return { success: true, dossierId: nextId };
+  };
+
+  const avancerEtapeImpaye = (
+    dossierId: number,
+    data: {
+      etape: EtapeImpaye;
+      document?: string;
+      frais?: number;
+      commentaire?: string;
+      responsableId?: number;
+    }
+  ): { success: boolean; message?: string } => {
+    const d = globalState.dossiersImpayes.find((x) => x.id === dossierId);
+    if (!d || d.clos) {
+      return { success: false, message: 'Dossier introuvable ou déjà clos.' };
+    }
+
+    if ((data.etape === 'SOMMATION' || data.etape === 'HUISSIER') && globalState.currentUser?.role.nom !== 'Administrateur') {
+      return { success: false, message: 'Seule la directrice est habilitée à valider une Sommation ou transmission à l’Huissier.' };
+    }
+
+    const respId = data.responsableId ?? globalState.currentUser?.id ?? 1;
+    const dateActe = globalState.config.dateReferenceSimulation;
+    const frais = Number(data.frais) || 0;
+
+    globalState.dossiersImpayes = globalState.dossiersImpayes.map((item) =>
+      item.id === dossierId
+        ? {
+            ...item,
+            etapeActuelle: data.etape,
+            fraisProcedure: item.fraisProcedure + frais,
+          }
+        : item
+    );
+
+    const nextEtapeId =
+      globalState.etapesImpayes.reduce((m, e) => Math.max(m, e.id), 0) + 1;
+    const nouvelleEtape: EtapeImpayeHistorique = {
+      id: nextEtapeId,
+      dossierId,
+      etape: data.etape,
+      date: dateActe,
+      document: data.document,
+      responsableId: respId,
+      commentaire: data.commentaire,
+    };
+    globalState.etapesImpayes = [...globalState.etapesImpayes, nouvelleEtape];
+
+    logAction('Étape procédure impayé', 'DossierImpaye', dossierId, `Passage à l'étape ${data.etape} · Frais: ${frais} FCFA`);
+    notify();
+    return { success: true };
+  };
+
+  const cloturerDossierImpaye = (
+    dossierId: number,
+    data: { issue: IssueImpaye; commentaire?: string }
+  ): { success: boolean; message?: string } => {
+    const d = globalState.dossiersImpayes.find((x) => x.id === dossierId);
+    if (!d || d.clos) {
+      return { success: false, message: 'Dossier introuvable ou déjà clos.' };
+    }
+    const dateCloture = globalState.config.dateReferenceSimulation;
+
+    globalState.dossiersImpayes = globalState.dossiersImpayes.map((item) =>
+      item.id === dossierId
+        ? {
+            ...item,
+            clos: true,
+            issue: data.issue,
+            dateIssue: dateCloture,
+            commentaireIssue: data.commentaire,
+          }
+        : item
+    );
+
+    logAction('Clôture dossier impayé', 'DossierImpaye', dossierId, `Issue: ${data.issue} · ${data.commentaire || ''}`);
+    notify();
+    return { success: true };
+  };
+
+  const appliquerImportExcel = (
+    batchId: string,
+    fichierNom: string,
+    rows: LigneExcelBrute[],
+    resolutions: Record<string, string>
+  ): { success: boolean; message?: string } => {
+    if (globalState.currentUser?.role.nom !== 'Administrateur') {
+      return { success: false, message: 'Action strictement réservée à la directrice.' };
+    }
+
+    let nextLogId = globalState.logements.reduce((m, l) => Math.max(m, l.id), 0) + 1;
+    let nextLocId = globalState.locataires.reduce((m, l) => Math.max(m, l.id), 0) + 1;
+    let nextBailId = globalState.baux.reduce((m, b) => Math.max(m, b.id), 0) + 1;
+
+    const newLocataires: Locataire[] = [];
+    const newLogements: Logement[] = [];
+    const newBaux: Bail[] = [];
+
+    const defaultProp = globalState.proprietes[0];
+
+    rows.forEach((row, idx) => {
+      const ligneNum = idx + 2;
+      const nomLoc = String(row.Locataire || '').trim();
+      if (!nomLoc) return;
+
+      const loyer = Number(row.Loyer_Mensuel) || 50000;
+      let caution = Number(row.Caution) || loyer * 2;
+      const resCaution = resolutions[`anom-caution-${ligneNum}`];
+      if (resCaution === 'CONVERTIR_2_MOIS') caution = loyer * 2;
+      else if (resCaution === 'ZERO_NOTE') caution = 0;
+
+      const locId = nextLocId++;
+      const parts = nomLoc.split(' ');
+      const prenom = parts.length > 1 ? parts[0] : '';
+      const nom = parts.length > 1 ? parts.slice(1).join(' ') : nomLoc;
+
+      newLocataires.push({
+        id: locId,
+        code: `LOC-${String(locId).padStart(4, '0')}`,
+        prenom,
+        nom,
+        telephone: String(row.Telephone_Locataire || '+225 07 00 00 00'),
+        typeIdentite: 'CNI',
+        numeroIdentite: `CNI-${String(locId).padStart(6, '0')}`,
+        profession: 'Salarié',
+        dateCreation: globalState.config.dateReferenceSimulation,
+      });
+
+      const logId = nextLogId++;
+      newLogements.push({
+        id: logId,
+        proprieteId: defaultProp?.id ?? 1,
+        code: `LOG-${String(logId).padStart(4, '0')}`,
+        designation: String(row.Logement || `Porte ${logId}`),
+        type: '2 pièces',
+        loyerMensuel: loyer,
+        statut: 'OCCUPE',
+      });
+
+      const bailId = nextBailId++;
+      newBaux.push({
+        id: bailId,
+        logementId: logId,
+        locataireId: locId,
+        dateEntree: globalState.config.dateReferenceSimulation,
+        loyerConvenu: loyer,
+        moisCaution: 2,
+        montantCaution: caution,
+        moisAvance: 2,
+        montantAvance: loyer * 2,
+        fraisEntree: loyer,
+        statut: 'ACTIF',
+        dateCreation: globalState.config.dateReferenceSimulation,
+      });
+    });
+
+    const newBatch: ImportBatch = {
+      id: batchId,
+      date: globalState.config.dateReferenceSimulation,
+      fichierNom,
+      lignesImportees: rows.length,
+      anomaliesTraitees: Object.keys(resolutions).length,
+      utilisateurId: globalState.currentUser.id,
+      statut: 'VALIDE',
+      createdLocataireIds: newLocataires.map((l) => l.id),
+      createdLogementIds: newLogements.map((l) => l.id),
+      createdBailIds: newBaux.map((b) => b.id),
+    };
+
+    globalState.locataires = [...globalState.locataires, ...newLocataires];
+    globalState.logements = [...globalState.logements, ...newLogements];
+    globalState.baux = [...globalState.baux, ...newBaux];
+    globalState.importBatches = [...globalState.importBatches, newBatch];
+
+    logAction('Import Excel validé', 'ImportBatch', 0, `Lot ${batchId} · ${rows.length} lignes écrites`);
+    notify();
+    return { success: true };
+  };
+
+  const annulerImportExcel = (batchId: string): { success: boolean; message?: string } => {
+    if (globalState.currentUser?.role.nom !== 'Administrateur') {
+      return { success: false, message: 'Action strictement réservée à la directrice.' };
+    }
+    const batch = globalState.importBatches.find((b) => b.id === batchId && b.statut === 'VALIDE');
+    if (!batch) {
+      return { success: false, message: 'Lot d’import introuvable ou déjà annulé.' };
+    }
+
+    globalState.locataires = globalState.locataires.filter(
+      (l) => !batch.createdLocataireIds.includes(l.id)
+    );
+    globalState.logements = globalState.logements.filter(
+      (l) => !batch.createdLogementIds.includes(l.id)
+    );
+    globalState.baux = globalState.baux.filter(
+      (b) => !batch.createdBailIds.includes(b.id)
+    );
+
+    globalState.importBatches = globalState.importBatches.map((b) =>
+      b.id === batchId ? { ...b, statut: 'ANNULE_ROLLBACK' as const } : b
+    );
+
+    logAction('Rollback Import Excel', 'ImportBatch', 0, `Lot ${batchId} annulé · enregistrements supprimés`);
+    notify();
+    return { success: true };
+  };
+
   return {
     state,
     setActiveScreen,
@@ -799,5 +1113,10 @@ export function useAppStore() {
     addTravaux,
     cloturerMois,
     corrigerMoisCloture,
+    ouvrirDossierImpaye,
+    avancerEtapeImpaye,
+    cloturerDossierImpaye,
+    appliquerImportExcel,
+    annulerImportExcel,
   };
 }

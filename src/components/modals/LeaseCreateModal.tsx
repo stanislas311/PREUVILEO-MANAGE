@@ -5,6 +5,7 @@ import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { formatFCFA } from '@/utils/currency';
 import { validerRepartitionFraisEntree } from '@/utils/financialCalculations';
+import { formatMoisAnnee } from '@/utils/dateUtils';
 import { Locataire, Logement, Propriete } from '@/types';
 import type { LeaseCreatePayload } from '@/services/leaseService';
 
@@ -52,6 +53,14 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
   );
   const [moisCaution, setMoisCaution] = useState(2);
   const [moisAvance, setMoisAvance] = useState(2);
+  const [modeVersementEntree, setModeVersementEntree] = useState<'COMBINE' | 'SEPARE'>(
+    'COMBINE'
+  );
+  const [motifsOverrides, setMotifsOverrides] = useState<{
+    combinee?: string;
+    caution?: string;
+    avance?: string;
+  }>({});
 
   useEffect(() => {
     if (selectedLogement) {
@@ -83,6 +92,31 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
 
   const montantCaution = loyerConvenu * moisCaution;
   const montantAvance = loyerConvenu * moisAvance;
+  const dateParts = dateEntree.split('-').map(Number);
+  const moisAvanceNoms =
+    Number.isFinite(dateParts[0]) && Number.isFinite(dateParts[1])
+      ? Array.from({ length: Math.max(0, moisAvance) }, (_, index) => {
+          const numeroMois = dateParts[1] + index;
+          const annee = dateParts[0] + Math.floor((numeroMois - 1) / 12);
+          const mois = ((numeroMois - 1) % 12) + 1;
+          return formatMoisAnnee(mois, annee).toLocaleLowerCase('fr-FR');
+        })
+      : [];
+  const logementLabel = selectedLogement
+    ? `${proprietes.find((p) => p.id === selectedLogement.proprieteId)?.nom ?? ''}, ${selectedLogement.designation}`
+    : '';
+  const motifsSuggérés = {
+    combinee:
+      `Avance ${moisAvance} mois + Caution ${moisCaution} mois` +
+      (moisAvanceNoms.length ? ` : ${moisAvanceNoms.join(' / ')}` : '') +
+      ` · ${logementLabel}`,
+    caution: `Caution (${moisCaution} mois) · ${logementLabel}`,
+    avance: `Avance ${moisAvance} mois : ${moisAvanceNoms.join(' / ')} · ${logementLabel}`,
+  };
+
+  useEffect(() => {
+    setMotifsOverrides({});
+  }, [logementId, dateEntree, moisCaution, moisAvance]);
 
   const validationFrais = validerRepartitionFraisEntree(
     loyerConvenu,
@@ -99,6 +133,12 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
     }
 
     onSubmit({
+      modeVersementEntree,
+      motifsQuittancesEntree: {
+        combinee: motifsOverrides.combinee ?? motifsSuggérés.combinee,
+        caution: motifsOverrides.caution ?? motifsSuggérés.caution,
+        avance: motifsOverrides.avance ?? motifsSuggérés.avance,
+      },
       bail: {
         locataireId: Number(locataireId),
         logementId: Number(logementId),
@@ -212,6 +252,29 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
               <div className="mt-1 text-[12px] font-medium text-[#0071D7]">
                 Montant caution : {formatFCFA(montantCaution)}
               </div>
+              <fieldset className="flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+                <legend className="px-1 text-[12px] font-medium text-slate-700 dark:text-slate-300">
+                  Versement à l&apos;entrée
+                </legend>
+                <label className="flex items-start gap-2 text-[12px] text-slate-600 dark:text-slate-300">
+                  <input
+                    type="radio"
+                    name="modeVersementEntree"
+                    checked={modeVersementEntree === 'COMBINE'}
+                    onChange={() => setModeVersementEntree('COMBINE')}
+                  />
+                  Un seul versement caution + avance (une quittance)
+                </label>
+                <label className="flex items-start gap-2 text-[12px] text-slate-600 dark:text-slate-300">
+                  <input
+                    type="radio"
+                    name="modeVersementEntree"
+                    checked={modeVersementEntree === 'SEPARE'}
+                    onChange={() => setModeVersementEntree('SEPARE')}
+                  />
+                  Versements séparés (une quittance par versement)
+                </label>
+              </fieldset>
             </div>
             <div>
               <Input
@@ -224,6 +287,43 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
               />
               <div className="mt-1 text-[12px] font-medium text-[#0071D7]">
                 Montant avance : {formatFCFA(montantAvance)}
+              </div>
+              <div className="space-y-2">
+                {modeVersementEntree === 'COMBINE' ? (
+                  <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                    Motif de la quittance combinée (modifiable avant émission)
+                    <textarea
+                      className="mt-1.5 min-h-16 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-normal text-slate-800 outline-none focus:border-[#0071D7] focus:ring-2 focus:ring-[#0071D7]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      value={motifsOverrides.combinee ?? motifsSuggérés.combinee}
+                      onChange={(event) =>
+                        setMotifsOverrides((current) => ({ ...current, combinee: event.target.value }))
+                      }
+                    />
+                  </label>
+                ) : (
+                  <>
+                    <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                      Motif de la quittance de caution
+                      <textarea
+                        className="mt-1.5 min-h-16 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-normal text-slate-800 outline-none focus:border-[#0071D7] focus:ring-2 focus:ring-[#0071D7]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        value={motifsOverrides.caution ?? motifsSuggérés.caution}
+                        onChange={(event) =>
+                          setMotifsOverrides((current) => ({ ...current, caution: event.target.value }))
+                        }
+                      />
+                    </label>
+                    <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                      Motif de la quittance d&apos;avance
+                      <textarea
+                        className="mt-1.5 min-h-16 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-normal text-slate-800 outline-none focus:border-[#0071D7] focus:ring-2 focus:ring-[#0071D7]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        value={motifsOverrides.avance ?? motifsSuggérés.avance}
+                        onChange={(event) =>
+                          setMotifsOverrides((current) => ({ ...current, avance: event.target.value }))
+                        }
+                      />
+                    </label>
+                  </>
+                )}
               </div>
             </div>
           </div>

@@ -22,6 +22,12 @@ import { affecterPaiementFIFO } from '@/utils/financialCalculations';
 
 export interface LeaseCreatePayload {
   bail: Omit<Bail, 'id' | 'statut' | 'dateCreation'>;
+  modeVersementEntree: 'COMBINE' | 'SEPARE';
+  motifsQuittancesEntree?: {
+    combinee?: string;
+    caution?: string;
+    avance?: string;
+  };
   fraisEntreeSplit: {
     nombreParties: 2 | 3;
     partDemarcheur: number;
@@ -32,6 +38,8 @@ export interface LeaseCreatePayload {
 
 export interface LeaseActivationInput {
   bail: Omit<Bail, 'id' | 'statut' | 'dateCreation'>;
+  modeVersementEntree?: 'COMBINE' | 'SEPARE';
+  motifsQuittancesEntree?: LeaseCreatePayload['motifsQuittancesEntree'];
   /** Durée en mois si pas de dateSortie (défaut 12). */
   dureeMoisDefaut?: number;
   utilisateurId: number;
@@ -248,7 +256,8 @@ export function activateLease(input: LeaseActivationInput): LeaseActivationResul
     paiement: Paiement,
     montant: number,
     periode: string,
-    soldeRestantDu: number
+    soldeRestantDu: number,
+    details: { motif?: string; avance?: number; reste?: number } = {}
   ) => {
     const numero = counter.consume();
     const q: Quittance = {
@@ -262,6 +271,9 @@ export function activateLease(input: LeaseActivationInput): LeaseActivationResul
       periodeCouverte: periode,
       montant,
       montantEnLettres: numberToFrenchWords(montant),
+      motif: details.motif ?? periode,
+      avance: details.avance,
+      reste: details.reste,
       modePaiement: paiement.mode,
       soldeRestantDu,
       annulee: false,
@@ -280,30 +292,52 @@ export function activateLease(input: LeaseActivationInput): LeaseActivationResul
     statut: 'ACTIVE',
   };
 
+  const versementCombine =
+    input.modeVersementEntree !== 'SEPARE' &&
+    bail.montantCaution > 0 &&
+    bail.montantAvance > 0;
+  const paiementCombine: Paiement | undefined = versementCombine
+    ? {
+        id: nextPay++,
+        bailId,
+        locataireId: bail.locataireId,
+        montant: bail.montantCaution + bail.montantAvance,
+        datePaiement: bail.dateEntree,
+        mode: 'ESPECES',
+        annule: false,
+        utilisateurSaisieId: input.utilisateurId,
+        dateSaisie: new Date().toISOString(),
+      }
+    : undefined;
+  if (paiementCombine) paiements.push(paiementCombine);
+
   if (bail.montantCaution > 0) {
-    const payCaution: Paiement = {
-      id: nextPay++,
-      bailId,
-      locataireId: bail.locataireId,
-      montant: bail.montantCaution,
-      datePaiement: bail.dateEntree,
-      mode: 'ESPECES',
-      annule: false,
-      utilisateurSaisieId: input.utilisateurId,
-      dateSaisie: new Date().toISOString(),
-    };
-    paiements.push(payCaution);
-    emitQuittance(
-      payCaution,
-      bail.montantCaution,
-      `Caution (${bail.moisCaution} mois)`,
-      0
-    );
+    if (!versementCombine) {
+      const payCaution: Paiement = {
+        id: nextPay++,
+        bailId,
+        locataireId: bail.locataireId,
+        montant: bail.montantCaution,
+        datePaiement: bail.dateEntree,
+        mode: 'ESPECES',
+        annule: false,
+        utilisateurSaisieId: input.utilisateurId,
+        dateSaisie: new Date().toISOString(),
+      };
+      paiements.push(payCaution);
+      emitQuittance(
+        payCaution,
+        bail.montantCaution,
+        `Caution (${bail.moisCaution} mois)`,
+        0,
+        { motif: input.motifsQuittancesEntree?.caution }
+      );
+    }
   }
 
   // --- Avance : couvre les N premières échéances ---
   if (bail.montantAvance > 0 && echeances.length > 0) {
-    const payAvance: Paiement = {
+    const payAvance: Paiement = paiementCombine ?? {
       id: nextPay++,
       bailId,
       locataireId: bail.locataireId,
@@ -314,7 +348,7 @@ export function activateLease(input: LeaseActivationInput): LeaseActivationResul
       utilisateurSaisieId: input.utilisateurId,
       dateSaisie: new Date().toISOString(),
     };
-    paiements.push(payAvance);
+    if (!paiementCombine) paiements.push(payAvance);
 
     const fifo = affecterPaiementFIFO(echeances, bail.montantAvance);
     const byId = new Map(fifo.echeancesMisesAJour.map((e) => [e.id, e]));
@@ -358,7 +392,39 @@ export function activateLease(input: LeaseActivationInput): LeaseActivationResul
       periode = `Avance · ${formatMoisAnnee(covered[0].mois, covered[0].annee)} – ${formatMoisAnnee(covered[covered.length - 1].mois, covered[covered.length - 1].annee)}`;
     }
 
-    emitQuittance(payAvance, bail.montantAvance, periode, fifo.soldeRestantDuTotal);
+    if (versementCombine && paiementCombine) {
+      const dateEntree = parseYmd(bail.dateEntree);
+      const moisAvance = Array.from({ length: bail.moisAvance }, (_, index) => {
+        const month = addMonths(dateEntree.y, dateEntree.m, index);
+        return formatMoisAnnee(month.m, month.y).toLocaleLowerCase('fr-FR');
+      });
+      const periodeCombinee =
+        `Avance ${bail.moisAvance} mois + Caution ${bail.moisCaution} mois` +
+        (moisAvance.length ? ` : ${moisAvance.join(' / ')}` : '');
+      const motifCombine =
+        input.motifsQuittancesEntree?.combinee?.trim() ||
+        `${periodeCombinee} · ${propriete.nom}, ${logement.designation}`;
+      emitQuittance(
+        paiementCombine,
+        paiementCombine.montant,
+        periodeCombinee,
+        fifo.soldeRestantDuTotal,
+        { motif: motifCombine, avance: bail.montantAvance }
+      );
+    } else {
+      const moisCouverts = covered.map((e) =>
+        formatMoisAnnee(e.mois, e.annee).toLocaleLowerCase('fr-FR')
+      );
+      emitQuittance(payAvance, bail.montantAvance, periode, fifo.soldeRestantDuTotal, {
+        motif:
+          input.motifsQuittancesEntree?.avance?.trim() ||
+          (moisCouverts.length
+            ? `Avance ${moisCouverts.length} mois : ${moisCouverts.join(' / ')} · ${propriete.nom}, ${logement.designation}`
+            : `Avance · ${propriete.nom}, ${logement.designation}`),
+        avance: bail.montantAvance,
+        reste: fifo.soldeRestantDuTotal > 0 ? fifo.soldeRestantDuTotal : undefined,
+      });
+    }
   }
 
   let fraisEntree: FraisEntree | undefined;

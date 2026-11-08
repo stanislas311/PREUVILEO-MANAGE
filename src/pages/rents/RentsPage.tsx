@@ -87,6 +87,7 @@ export const RentsPage: React.FC = () => {
   const [tab, setTab] = useState<TabId>('mois');
   const [showPayment, setShowPayment] = useState(false);
   const [selectedQuittance, setSelectedQuittance] = useState<Quittance | null>(null);
+  const [quittanceToCancel, setQuittanceToCancel] = useState<Quittance | null>(null);
   const [cancelPaymentId, setCancelPaymentId] = useState<number | null>(null);
   const [cancelMotif, setCancelMotif] = useState('');
   const [cancelQuittanceId, setCancelQuittanceId] = useState<number | null>(null);
@@ -211,11 +212,19 @@ export const RentsPage: React.FC = () => {
     toast.success('Quittance marquée annulée (numéro conservé)');
     setCancelQuittanceId(null);
     setCancelQMotif('');
-    setSelectedQuittance((q) =>
-      q && q.id === cancelQuittanceId
-        ? { ...q, annulee: true, motifAnnulation: cancelQMotif }
-        : q
+    setSelectedQuittance(
+      quittanceToCancel?.id === cancelQuittanceId
+        ? { ...quittanceToCancel, annulee: true, motifAnnulation: cancelQMotif }
+        : null
     );
+    setQuittanceToCancel(null);
+  };
+
+  const closeCancelQuittance = () => {
+    setCancelQuittanceId(null);
+    setCancelQMotif('');
+    setSelectedQuittance(quittanceToCancel);
+    setQuittanceToCancel(null);
   };
 
   return (
@@ -588,13 +597,7 @@ export const RentsPage: React.FC = () => {
 
       <PaymentDrawer open={showPayment} onOpenChange={setShowPayment} />
 
-      <Modal
-        isOpen={!!selectedQuittance}
-        onClose={() => setSelectedQuittance(null)}
-        title="Quittance de loyer"
-        maxWidth="max-w-3xl"
-      >
-        {selectedQuittance && (
+      {selectedQuittance && (
           <QuittancePreview
             quittance={selectedQuittance}
             locataire={state.locataires.find((l) => l.id === selectedQuittance.locataireId)}
@@ -602,21 +605,34 @@ export const RentsPage: React.FC = () => {
             proprietaire={state.proprietaires.find(
               (p) => p.id === selectedQuittance.proprietaireId
             )}
-            agenceNom={state.config.nomAgence}
-            agenceLocalite={state.config.localite}
+            agence={state.config}
+            motifDefault={(() => {
+              const periode = selectedQuittance.periodeCouverte.toLocaleLowerCase('fr-FR');
+              const articlePeriode = /^[aeiouàâäéèêëïîôöùûü]/i.test(periode) ? "d'" : 'de ';
+              const logement = state.logements.find(
+                (item) => item.id === selectedQuittance.logementId
+              );
+              const propriete = logement
+                ? state.proprietes.find((item) => item.id === logement.proprieteId)
+                : undefined;
+              return `Loyer ${articlePeriode}${periode} · ${
+                propriete?.nom ?? ''
+              }, ${logement?.designation ?? ''}`;
+            })()}
             onDuplicata={() => {
               genererDuplicataQuittance(selectedQuittance.id);
               setSelectedQuittance({ ...selectedQuittance, estDuplicata: true });
               toast.success('Duplicata marqué');
             }}
             onAnnuler={() => {
+              setQuittanceToCancel(selectedQuittance);
+              setSelectedQuittance(null);
               setCancelQuittanceId(selectedQuittance.id);
               setCancelQMotif('');
             }}
             onClose={() => setSelectedQuittance(null)}
           />
-        )}
-      </Modal>
+      )}
 
       <Modal
         isOpen={cancelPaymentId != null}
@@ -646,15 +662,19 @@ export const RentsPage: React.FC = () => {
 
       <Modal
         isOpen={cancelQuittanceId != null}
-        onClose={() => setCancelQuittanceId(null)}
+        onClose={closeCancelQuittance}
         title="Annuler la quittance"
         subtitle="Le numéro est conservé et marqué ANNULÉE"
         footer={
           <>
-            <Button variant="outline" onClick={() => setCancelQuittanceId(null)}>
+            <Button variant="outline" onClick={closeCancelQuittance}>
               Fermer
             </Button>
-            <Button variant="destructive" onClick={handleCancelQuittance}>
+            <Button
+              variant="destructive"
+              onClick={handleCancelQuittance}
+              disabled={!cancelQMotif.trim()}
+            >
               Marquer annulée
             </Button>
           </>
@@ -667,6 +687,7 @@ export const RentsPage: React.FC = () => {
           value={cancelQMotif}
           onChange={(e) => setCancelQMotif(e.target.value)}
           placeholder="Motif d’annulation"
+          required
         />
       </Modal>
     </div>

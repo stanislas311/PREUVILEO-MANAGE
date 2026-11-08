@@ -153,7 +153,7 @@ export const Header: React.FC<HeaderProps> = ({ title, onOpenMenu }) => {
                   <div className="text-[13px] font-medium text-slate-900 dark:text-white">
                     {state.currentUser
                       ? `${state.currentUser.prenom} ${state.currentUser.nom}`
-                      : 'Mme Guei'}
+                      : 'Clarisse N’Guessan'}
                   </div>
                   <div className="text-[12px] text-slate-500 dark:text-slate-400">
                     {formatDateFR(state.config.dateReferenceSimulation)}

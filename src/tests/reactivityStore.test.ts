@@ -44,6 +44,9 @@ function baseState(): AppState {
     utilisateurs: SEED_USERS,
     roles: SEED_ROLES,
     journal: [],
+    dossiersImpayes: [],
+    etapesImpayes: [],
+    importBatches: [],
   };
 }
 

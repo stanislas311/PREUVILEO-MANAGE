@@ -5,12 +5,10 @@ import { Badge } from '@/components/ui/Badge';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { UserModalForm } from '@/components/modals/UserModalForm';
 import { PropertyAssignmentModal } from '@/components/modals/PropertyAssignmentModal';
+import { ExcelImportPanel } from '@/components/admin/ExcelImportPanel';
 import { cn } from '@/lib/utils';
 import {
   UserPlus,
-  CheckCircle2,
-  FileSpreadsheet,
-  AlertTriangle,
 } from 'lucide-react';
 import { Utilisateur } from '@/types';
 
@@ -23,8 +21,6 @@ export const AdministrationPage: React.FC = () => {
   const [showAddUser, setShowAddUser] = useState(false);
   const [editingUser, setEditingUser] = useState<Utilisateur | null>(null);
   const [assignmentUser, setAssignmentUser] = useState<Utilisateur | null>(null);
-  const [importStep, setImportStep] = useState<1 | 2 | 3>(1);
-  const [importReport] = useState({ total: 13, valides: 12, anomalies: 1 });
 
   const handleToggleActive = (user: Utilisateur) => {
     if (user.role.protege) {
@@ -294,107 +290,7 @@ export const AdministrationPage: React.FC = () => {
         </div>
       )}
 
-      {activeTab === 'import_excel' && (
-        <div className="rentila-card p-6">
-          <div className="mb-5 flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0071D7]/10 text-[#0071D7]">
-              <FileSpreadsheet size={20} />
-            </span>
-            <div>
-              <h3 className="rentila-section-title">Import & reprise Excel</h3>
-              <p className="mt-0.5 text-[13px] text-slate-500">
-                1. Analyse · 2. Anomalies · 3. Confirmation
-              </p>
-            </div>
-          </div>
-
-          <div className="mb-6 flex flex-wrap gap-4 border-b border-slate-100 pb-4 dark:border-slate-800">
-            {[
-              { step: 1, label: 'Chargement' },
-              { step: 2, label: 'Anomalies' },
-              { step: 3, label: 'Confirmation' },
-            ].map(({ step, label }) => {
-              const done = importStep >= step;
-              const final = importStep === 3 && step === 3;
-              return (
-                <div
-                  key={step}
-                  className={cn(
-                    'flex items-center gap-2 text-[13px] font-medium',
-                    done ? (final ? 'text-emerald-700' : 'text-[#0071D7]') : 'text-slate-400'
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'flex h-6 w-6 items-center justify-center rounded-full text-[12px] text-white',
-                      final ? 'bg-emerald-600' : done ? 'bg-[#0071D7]' : 'bg-slate-300'
-                    )}
-                  >
-                    {step}
-                  </span>
-                  {label}
-                </div>
-              );
-            })}
-          </div>
-
-          {importStep === 1 && (
-            <button
-              type="button"
-              onClick={() => setImportStep(2)}
-              className="flex w-full flex-col items-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/80 px-6 py-10 text-center transition-colors hover:border-[#0071D7]/40 hover:bg-[#0071D7]/5 dark:border-slate-700 dark:bg-slate-950/40"
-            >
-              <FileSpreadsheet size={36} className="mb-3 text-[#0071D7]" />
-              <div className="text-[15px] font-semibold text-slate-900 dark:text-white">
-                RAMIA_2026.xlsx
-              </div>
-              <div className="mt-1 text-[13px] text-slate-500">
-                Cliquez pour charger et lancer l&apos;analyse
-              </div>
-            </button>
-          )}
-
-          {importStep === 2 && (
-            <div className="space-y-4">
-              <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950/30">
-                <AlertTriangle size={20} className="mt-0.5 shrink-0 text-red-600" />
-                <div>
-                  <div className="text-[14px] font-semibold text-red-700 dark:text-red-300">
-                    1 anomalie sur {importReport.total} enregistrements
-                  </div>
-                  <p className="mt-1 text-[12px] text-slate-600 dark:text-slate-400">
-                    Ligne 8 : logement sans loyer (« Porte B4 ») — ignoré pour éviter toute
-                    incohérence.
-                  </p>
-                </div>
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setImportStep(1)}>
-                  Annuler
-                </Button>
-                <Button variant="primary" onClick={() => setImportStep(3)}>
-                  Intégrer les {importReport.valides} biens conformes
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {importStep === 3 && (
-            <div className="py-8 text-center">
-              <CheckCircle2 size={44} className="mx-auto mb-3 text-emerald-600" />
-              <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white">
-                Reprise finalisée
-              </h4>
-              <p className="mx-auto mt-2 max-w-md text-[13px] text-slate-500">
-                Données fusionnées dans la base locale et consignées au journal d&apos;audit.
-              </p>
-              <Button variant="outline" className="mt-5" onClick={() => setImportStep(1)}>
-                Autre import
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
+      {activeTab === 'import_excel' && <ExcelImportPanel />}
 
       {showAddUser && (
         <UserModalForm

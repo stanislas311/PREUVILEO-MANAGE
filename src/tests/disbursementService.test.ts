@@ -83,4 +83,40 @@ describe('Lot 3 — Versements', () => {
     expect(v.tauxApplique).toBe(st.tauxApplique);
     expect(v.statut).toBe('A_VERSER');
   });
+
+  it('Cohérence stricte : pour chaque propriétaire, les montants de la page Versements égalent ceux de son relevé (Point A.1)', () => {
+    const mois = 10;
+    const annee = 2026;
+    const dateRef = '2026-10-28';
+
+    const tiersOwners = SEED_PROPRIETAIRES.filter((p) => !p.estRamiaGroup);
+
+    for (const owner of tiersOwners) {
+      const ownerProps = SEED_PROPRIETES.filter((p) => p.proprietaireId === owner.id && !p.archive);
+
+      for (const prop of ownerProps) {
+        const statement = computeOwnerStatement({
+          proprietaire: owner,
+          propriete: prop,
+          mois,
+          annee,
+          logements: SEED_LOGEMENTS,
+          baux: SEED_BAUX,
+          echeances: SEED_ECHEANCES,
+          travaux: [],
+          mandats: SEED_MANDATS,
+          dateRef,
+        });
+
+        const versement = statementToVersement(statement, 100);
+        if (versement) {
+          // L'égalité stricte entre la ligne versement et le relevé
+          expect(versement.loyersEncaisses).toBe(statement.loyersEncaisses);
+          expect(versement.fraisAgence).toBe(statement.fraisAgence);
+          expect(versement.montantTravaux).toBe(statement.montantTravaux);
+          expect(versement.montantAVerser).toBe(statement.montantAVerser);
+        }
+      }
+    }
+  });
 });

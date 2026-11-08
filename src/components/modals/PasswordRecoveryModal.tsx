@@ -54,7 +54,7 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({ on
             label="Identifiant"
             value={identifiant}
             onChange={(e) => setIdentifiant(e.target.value)}
-            placeholder="ex: mme.guei"
+            placeholder="ex: direction.demo"
             required
           />
           <div className="flex justify-end gap-2">

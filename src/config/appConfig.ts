@@ -3,6 +3,12 @@ import { ConfigurationApp } from '@/types';
 export const DEFAULT_CONFIG: ConfigurationApp = {
   nomAgence: 'RAMIA GROUP SARLU',
   localite: 'Bonoua',
+  activitesAgence: 'Gestion Immobilière - Construction - Complexe Résidentiel / Transport - Commerce Général',
+  adresseAgence: 'SAMO (Bonoua) 200m du Commissariat sur la voie non bitumée',
+  ccAgence: '2303126 Z',
+  rccmAgence: 'CI-GRDBSM-2023-B-6625',
+  telephoneAgence: '+225 07 58 87 46 96',
+  emailAgence: 'ramiagroup@gmail.com',
   tauxGestionDefaut: 10,
   limitePaiementMensuel: 10,
   toleranceRetardMois: 1, // Exemple paramétrable
@@ -10,7 +16,8 @@ export const DEFAULT_CONFIG: ConfigurationApp = {
   penaliteRetardActive: false, // Inactive par défaut
   penaliteTauxPourcent: 0,
   penalitePeriodicite: 'MENSUELLE',
-  prochainNumeroQuittance: 4522, // Faisant suite aux maquettes (0004521)
+  seuilAccordTravauxFCFA: 0, // 0 = accord systématiquement obligatoire
+  prochainNumeroQuittance: 4522, // Suite à la dernière quittance de démonstration (0004521)
   dureeInactiviteMinutes: 15,
   maxEchecsConnexion: 5,
   theme: 'system',

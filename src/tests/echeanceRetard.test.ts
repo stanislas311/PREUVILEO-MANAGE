@@ -15,7 +15,7 @@ describe('Règle Métier US-045 & RG-30 : Retard dynamique calculé', () => {
   });
 
   it('Une échéance IMPAYEE passée après le 10 est EN RETARD avec calcul des jours', () => {
-    // Cas de Yao Serge : échéance au 10/10/2026, date du jour au 28/10/2026 (18 jours de retard)
+    // Cas d'un locataire démo : échéance au 10/10/2026, date du jour au 28/10/2026
     const echeanceYaoSerge: Pick<Echeance, 'statut' | 'dateLimite'> = {
       statut: 'IMPAYEE',
       dateLimite: '2026-10-10',
@@ -25,7 +25,7 @@ describe('Règle Métier US-045 & RG-30 : Retard dynamique calculé', () => {
   });
 
   it('Une échéance PARTIELLE après le 10 est ÉGALEMENT EN RETARD (solde restant)', () => {
-    // Cas d’Aminata Koné : 35 000 payés sur 60 000, reste 25 000 dû après le 10/10
+    // Cas d'un paiement partiel : 35 000 payés sur 60 000, reste 25 000 dû après le 10/10
     const echeancePartielle: Pick<Echeance, 'statut' | 'dateLimite'> = {
       statut: 'PARTIELLE',
       dateLimite: '2026-10-10',
