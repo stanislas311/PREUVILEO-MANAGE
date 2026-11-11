@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { calculerRecapitulatifJournalier } from '@/services/reportService';
+import * as XLSX from 'xlsx';
+import {
+  calculerRecapitulatifJournalier,
+  creerClasseurExcel,
+} from '@/services/reportService';
 
 describe('Lot 5 — état journalier de caisse', () => {
-  it('ventile le jour et cumule le mois en excluant les paiements annulés', () => {
+  it('ventile exactement espèces et Mobile Money, et cumule le mois en excluant les paiements annulés', () => {
     const report = calculerRecapitulatifJournalier(
       {
         paiements: [
@@ -27,11 +31,35 @@ describe('Lot 5 — état journalier de caisse', () => {
       '2026-11-08'
     );
 
-    expect(report.totalJour).toBe(17500);
-    expect(report.totalMois).toBe(27500);
-    expect(report.especes).toBe(10000);
-    expect(report.mobileMoney).toBe(7500);
+    expect(report).toMatchObject({
+      totalJour: 17500,
+      totalMois: 27500,
+      especes: 10000,
+      mobileMoney: 7500,
+    });
+    expect(report.totalJour).toBe(report.especes + report.mobileMoney);
     expect(report.encaissements).toHaveLength(3);
     expect(report.encaissements.some((entry) => entry.montant === 99000)).toBe(false);
+  });
+
+  it('exporte un vrai classeur XLSX avec en-têtes nommés et montants numériques', () => {
+    const workbook = creerClasseurExcel(
+      ['Locataire', 'Montant (FCFA)', 'Mode'],
+      [['Awa fictive', 35000, 'ESPECES']],
+      'Encaissements journaliers'
+    );
+    const bytes = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' });
+    const reopened = XLSX.read(bytes, { type: 'array' });
+    const sheet = reopened.Sheets[reopened.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json<Record<string, string | number>>(sheet, {
+      raw: true,
+    });
+
+    expect(reopened.SheetNames).toEqual(['Encaissements journaliers']);
+    expect(rows).toEqual([
+      { Locataire: 'Awa fictive', 'Montant (FCFA)': 35000, Mode: 'ESPECES' },
+    ]);
+    expect(typeof rows[0]['Montant (FCFA)']).toBe('number');
+    expect(sheet.B2).toMatchObject({ t: 'n', v: 35000 });
   });
 });

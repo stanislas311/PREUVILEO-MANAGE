@@ -1,4 +1,4 @@
-import type { Candidat, EncaissementVisite } from '@/types';
+import type { Candidat, EncaissementVisite, Locataire } from '@/types';
 
 export type EncaissementVisiteResult =
   | {
@@ -55,4 +55,30 @@ export function peutTransformerCandidat(candidat: Candidat | undefined): boolean
       candidat.statutVisite === 'ACCEPTEE' &&
       candidat.encaissementVisiteId
   );
+}
+
+export function creerLocataireDepuisCandidat(
+  candidat: Candidat,
+  locataireId: number,
+  code: string,
+  dateCreation: string
+): { ok: true; locataire: Locataire; candidat: Candidat } | { ok: false; error: string } {
+  if (!peutTransformerCandidat(candidat)) {
+    return { ok: false, error: 'Le candidat doit avoir accepté et réglé les frais de visite.' };
+  }
+  const locataire: Locataire = {
+    id: locataireId,
+    code,
+    nom: candidat.nom,
+    prenom: candidat.prenom,
+    telephone: candidat.telephone,
+    typeIdentite: 'CNI',
+    numeroIdentite: '',
+    dateCreation,
+  };
+  return {
+    ok: true,
+    locataire,
+    candidat: { ...candidat, transformeEnLocataire: true, locataireId },
+  };
 }

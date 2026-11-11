@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { collecterFraisVisite, peutTransformerCandidat } from '@/services/vacancyService';
+import {
+  collecterFraisVisite,
+  creerLocataireDepuisCandidat,
+  peutTransformerCandidat,
+} from '@/services/vacancyService';
 import type { Candidat } from '@/types';
 
 const candidate: Candidat = {
@@ -80,5 +84,55 @@ describe('Lot 6 — accord, frais de visite et transformation', () => {
     }
     expect(peutTransformerCandidat(accepted)).toBe(false);
     expect(peutTransformerCandidat(undefined)).toBe(false);
+  });
+
+  it('crée un locataire fidèle au candidat après accord et encaissement, avec le lien de conversion', () => {
+    const accepted = { ...candidate, statutVisite: 'ACCEPTEE' as const };
+    const collection = collecterFraisVisite({
+      candidats: [accepted],
+      encaissements: [],
+      candidatId: candidate.id,
+      montant: 5000,
+      mode: 'ESPECES',
+      date: '2026-11-09',
+      utilisateurId: 3,
+    });
+    expect(collection.ok).toBe(true);
+    if (!collection.ok) return;
+
+    const result = creerLocataireDepuisCandidat(
+      collection.candidats[0],
+      42,
+      'LOC-0042',
+      '2026-11-11'
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      locataire: {
+        id: 42,
+        code: 'LOC-0042',
+        nom: candidate.nom,
+        prenom: candidate.prenom,
+        telephone: candidate.telephone,
+        typeIdentite: 'CNI',
+      },
+      candidat: {
+        transformeEnLocataire: true,
+        locataireId: 42,
+      },
+    });
+  });
+
+  it('refuse de transformer en locataire un candidat sans accord ou sans règlement', () => {
+    expect(creerLocataireDepuisCandidat(candidate, 42, 'LOC-0042', '2026-11-11')).toMatchObject({
+      ok: false,
+      error: 'Le candidat doit avoir accepté et réglé les frais de visite.',
+    });
+    expect(creerLocataireDepuisCandidat(
+      { ...candidate, statutVisite: 'ACCEPTEE' },
+      42,
+      'LOC-0042',
+      '2026-11-11'
+    )).toMatchObject({ ok: false });
   });
 });

@@ -1,5 +1,17 @@
+import * as XLSX from 'xlsx';
 import type { AppState, MoisCloture } from '@/store/useAppStore';
 import { formatFCFA } from '@/utils/currency';
+
+export function creerClasseurExcel(
+  headers: string[],
+  rows: (string | number)[][],
+  sheetName: string
+): XLSX.WorkBook {
+  const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.slice(0, 31));
+  return workbook;
+}
 
 export interface EncaissementJournalier {
   id: string;

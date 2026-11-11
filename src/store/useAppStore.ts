@@ -71,7 +71,11 @@ import {
 import { calculerRestitutionCaution } from '@/utils/financialCalculations';
 import type { LeaseCreatePayload } from '@/services/leaseService';
 import { estProprieteAutorisee, verifierDroit } from '@/utils/permissions';
-import { collecterFraisVisite, peutTransformerCandidat } from '@/services/vacancyService';
+import {
+  collecterFraisVisite,
+  creerLocataireDepuisCandidat,
+  peutTransformerCandidat,
+} from '@/services/vacancyService';
 import {
   avancerDossier,
   cloturerDossier,
@@ -80,6 +84,7 @@ import {
   ouvrirDossier,
 } from '@/services/arrearsService';
 import { annulerLotImport } from '@/services/importBatchService';
+import { restaurerEtatSauvegarde } from '@/services/backupService';
 
 /** v4 : activation bail + Lot 3 versements/travaux. */
 const STORAGE_KEY = 'preuvileo_state_v4';
@@ -123,25 +128,6 @@ export interface AppState {
   importBatches: ImportBatch[];
   candidats: Candidat[];
   encaissementsVisites: EncaissementVisite[];
-}
-
-const STATE_ARRAY_FIELDS = [
-  'proprietaires', 'mandats', 'proprietes', 'logements', 'locataires', 'baux',
-  'echeances', 'paiements', 'quittances', 'affectations', 'avances', 'cautions',
-  'fraisEntrees', 'versements', 'travaux', 'moisClotures', 'utilisateurs',
-  'roles', 'journal', 'dossiersImpayes', 'etapesImpayes', 'importBatches',
-  'candidats', 'encaissementsVisites',
-] as const;
-
-function isAppState(value: unknown): value is AppState {
-  if (!value || typeof value !== 'object') return false;
-  const candidate = value as Record<string, unknown>;
-  return (
-    Boolean(candidate.config && typeof candidate.config === 'object') &&
-    STATE_ARRAY_FIELDS.every((field) => Array.isArray(candidate[field])) &&
-    (candidate.currentUser === null || typeof candidate.currentUser === 'object') &&
-    typeof candidate.activeScreen === 'string'
-  );
 }
 
 function getInitialState(): AppState {
@@ -1314,17 +1300,19 @@ export function useAppStore() {
         ? { success: true, locataire: existant }
         : { success: false, message: 'Le locataire lié à cette visite est introuvable.' };
     }
-    const locataire = addLocataire({
-      nom: candidat.nom,
-      prenom: candidat.prenom,
-      telephone: candidat.telephone,
-      typeIdentite: 'CNI',
-      numeroIdentite: '',
-    });
+    const nextNum = globalState.locataires.length + 1;
+    const result = creerLocataireDepuisCandidat(
+      candidat,
+      Date.now(),
+      `LOC-${nextNum.toString().padStart(4, '0')}`,
+      new Date().toISOString().split('T')[0]
+    );
+    if (!result.ok) return { success: false, message: result.error };
+    const locataire = result.locataire;
+    globalState.locataires = [...globalState.locataires, locataire];
+    logAction('Création locataire', 'Locataire', locataire.id, `Ajout locataire ${locataire.prenom} ${locataire.nom} (${locataire.code})`);
     globalState.candidats = globalState.candidats.map((item) =>
-      item.id === candidatId
-        ? { ...item, transformeEnLocataire: true, locataireId: locataire.id }
-        : item
+      item.id === candidatId ? result.candidat : item
     );
     logAction('Candidat transformé en locataire', 'Candidat', candidatId, `${locataire.prenom} ${locataire.nom}`);
     notify();
@@ -1347,52 +1335,20 @@ export function useAppStore() {
   const restaurerSauvegarde = (
     contents: string
   ): { success: boolean; message?: string } => {
-    let payload: unknown;
-    try {
-      payload = JSON.parse(contents);
-    } catch (error) {
-      return {
-        success: false,
-        message: error instanceof Error ? `Fichier JSON invalide : ${error.message}` : 'Fichier JSON invalide.',
-      };
-    }
-    if (!payload || typeof payload !== 'object') {
-      return { success: false, message: 'Format de sauvegarde inconnu.' };
-    }
-    const document = payload as Record<string, unknown>;
-    if (
-      document.format !== 'PREUVILEO_BACKUP_V1' ||
-      !isAppState(document.state) ||
-      typeof document.state.config.dateReferenceSimulation !== 'string'
-    ) {
-      return { success: false, message: 'Cette sauvegarde est invalide ou incompatible.' };
-    }
+    const restoredResult = restaurerEtatSauvegarde(
+      contents,
+      {
+        currentUser: globalState.currentUser,
+        activeScreen: globalState.activeScreen,
+      },
+      new Date().toISOString()
+    );
+    if (!restoredResult.ok) return { success: false, message: restoredResult.error };
     if (typeof window === 'undefined') {
       return { success: false, message: 'La restauration locale est indisponible hors navigateur.' };
     }
 
-    const restored: AppState = {
-      ...document.state,
-      currentUser: globalState.currentUser,
-      isLocked: false,
-      activeScreen: globalState.activeScreen,
-    };
-    const utilisateur = globalState.currentUser;
-    restored.journal = [
-      {
-        id: Date.now(),
-        utilisateurId: utilisateur?.id ?? 1,
-        utilisateurNom: utilisateur
-          ? `${utilisateur.prenom} ${utilisateur.nom}`
-          : 'Système',
-        dateHeure: new Date().toISOString(),
-        action: 'Restauration sauvegarde',
-        entite: 'Sauvegarde',
-        entiteId: 0,
-        details: 'Restauration confirmée de l’état complet de l’application.',
-      },
-      ...restored.journal,
-    ];
+    const restored = restoredResult.state;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
     } catch (error) {

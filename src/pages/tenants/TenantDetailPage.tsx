@@ -490,10 +490,25 @@ export const TenantDetailPage: React.FC = () => {
                     {echeances.map((e) => {
                       const estRetard = e.statut !== 'SOLDEE' && estEnRetard(e, dateRef);
                       const jours = estRetard ? joursDeRetard(e, dateRef) : 0;
-                      const paiementsBail = state.paiements.filter((p) => p.bailId === e.bailId);
-                      const derniereQuittance = state.quittances.find((q) =>
-                        paiementsBail.some((p) => p.id === q.paiementId)
+                      const paiementIdsEcheance = new Set(
+                        state.affectations
+                          .filter((a) => a.echeanceId === e.id)
+                          .map((a) => a.paiementId)
                       );
+                      const derniereQuittance = state.quittances
+                        .filter(
+                          (q) =>
+                            paiementIdsEcheance.has(q.paiementId) &&
+                            !q.annulee &&
+                            state.paiements.some(
+                              (p) => p.id === q.paiementId && !p.annule
+                            )
+                        )
+                        .sort(
+                          (a, b) =>
+                            b.dateEmission.localeCompare(a.dateEmission) ||
+                            b.numero - a.numero
+                        )[0];
 
                       return (
                         <tr

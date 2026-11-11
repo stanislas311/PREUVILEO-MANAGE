@@ -65,7 +65,8 @@ async function runScenario(name, role, run) {
   }
 }
 
-async function pay(page, tenant, amount, date, confirmDuplicate = false) {
+async function pay(page, tenant, amount, date, { expectDuplicate = false } = {}) {
+  const initialState = await readState(page);
   await page.getByRole('button', { name: 'Enregistrer un paiement' }).click();
   const search = page.getByPlaceholder('Rechercher nom, code, téléphone…');
   if (await search.isVisible()) {
@@ -74,11 +75,24 @@ async function pay(page, tenant, amount, date, confirmDuplicate = false) {
   }
   await page.getByText('Montant (FCFA)', { exact: true }).locator('..').locator('input').fill(String(amount));
   await page.locator('input[type="date"]').last().fill(date);
-  if (confirmDuplicate) {
-    const duplicateCheckbox = page.getByLabel('Confirmer malgré le doublon probable');
-    if (await duplicateCheckbox.isVisible()) await duplicateCheckbox.check();
-  }
   await page.getByRole('button', { name: 'Valider le paiement' }).click();
+  const duplicateCheckbox = page.getByLabel('Confirmer malgré le doublon probable');
+  if (expectDuplicate) {
+    await duplicateCheckbox.waitFor();
+    if ((await readState(page)).paiements.length !== initialState.paiements.length) {
+      throw new Error('Un paiement a été écrit avant la confirmation du doublon.');
+    }
+    await page.getByRole('button', { name: 'Valider le paiement' }).click();
+    await page.getByText('Confirmez qu’il ne s’agit pas d’un doublon.').waitFor();
+    if ((await readState(page)).paiements.length !== initialState.paiements.length) {
+      throw new Error('Le paiement a été enregistré sans confirmation explicite.');
+    }
+    await duplicateCheckbox.check();
+    await page.getByRole('button', { name: 'Valider le paiement' }).click();
+  } else if (await duplicateCheckbox.count()) {
+    throw new Error('Un avertissement de doublon inattendu est apparu.');
+  }
+  await page.getByRole('heading', { name: 'Enregistrer un paiement' }).waitFor({ state: 'hidden' });
 }
 
 await runScenario('connexion-droits-par-role', 'directrice', async (page) => {
@@ -119,11 +133,49 @@ await runScenario('entree-locataire-bail-caution-avance-quittance', 'directrice'
   const availableUnits = await page.getByLabel('Logement à attribuer').locator('option').count();
   if (availableUnits < 2) throw new Error('Aucun logement vacant sélectionnable.');
   await page.getByLabel('Logement à attribuer').selectOption({ index: 1 });
+  if (
+    !(await page
+      .getByLabel('Un seul versement caution + avance (une quittance)', { exact: true })
+      .isChecked())
+  ) {
+    throw new Error('Le scénario doit émettre une quittance pour le versement combiné caution + avance.');
+  }
   await page.getByRole('button', { name: 'Valider et activer le bail' }).click();
+  const stateAfterLease = await readState(page);
+  const lease = stateAfterLease.baux.find(
+    (item) => item.locataireId === tenant.id && item.statut === 'ACTIF'
+  );
+  if (!lease) throw new Error('Le bail créé n’est pas présent dans le store.');
+  const entrancePayments = stateAfterLease.paiements.filter(
+    (item) => item.bailId === lease.id && !item.annule
+  );
+  const entranceReceipts = stateAfterLease.quittances.filter(
+    (item) => item.locataireId === tenant.id && !item.annulee
+  );
+  if (
+    entrancePayments.length !== 1 ||
+    entrancePayments[0].montant !== lease.montantCaution + lease.montantAvance ||
+    entranceReceipts.length !== 1 ||
+    entranceReceipts[0].paiementId !== entrancePayments[0].id ||
+    entranceReceipts[0].montant !== entrancePayments[0].montant ||
+    entranceReceipts[0].avance !== lease.montantAvance
+  ) {
+    throw new Error('Le versement combiné doit produire un seul paiement et une quittance au montant total.');
+  }
+  if (!stateAfterLease.cautions.some((item) => item.bailId === lease.id && item.montantVerse === lease.montantCaution)) {
+    throw new Error('La caution du nouveau bail n’a pas été enregistrée au bon montant.');
+  }
   await row.getByRole('button', { name: 'Dossier' }).click();
   await page.getByText('Caution entrée (2 mois)').waitFor();
   await page.getByText('Avances entrée (2 mois)').waitFor();
-  await page.getByText(/N° \d{7}/).first().waitFor();
+  const receiptNumber = String(entranceReceipts[0].numero).padStart(7, '0');
+  const receiptBadge = page.getByText(`N° ${receiptNumber}`, { exact: true });
+  const expectedReceiptOccurrences = stateAfterLease.affectations.filter(
+    (item) => item.paiementId === entrancePayments[0].id
+  ).length;
+  if ((await receiptBadge.count()) !== expectedReceiptOccurrences) {
+    throw new Error('La quittance doit apparaître uniquement sur les échéances couvertes par le versement.');
+  }
 });
 
 await runScenario('paiement-partiel-puis-complement', 'directrice', async (page) => {
@@ -143,7 +195,9 @@ await runScenario('paiement-partiel-puis-complement', 'directrice', async (page)
   if (current?.statut !== 'PARTIELLE' || current.resteDu <= 0) {
     throw new Error('Le premier encaissement n’a pas rendu l’échéance partielle.');
   }
-  await pay(page, tenant, current.resteDu, before.config.dateReferenceSimulation, true);
+  await pay(page, tenant, current.resteDu, before.config.dateReferenceSimulation, {
+    expectDuplicate: true,
+  });
   state = await readState(page);
   current = state.echeances.find((entry) => entry.id === firstDue.id);
   if (current?.statut !== 'SOLDEE' || current.resteDu !== 0) {
@@ -166,6 +220,24 @@ await runScenario('doublon-avec-avertissement', 'directrice', async (page) => {
   await page.locator('input[type="date"]').last().fill(existing.datePaiement);
   await page.getByRole('button', { name: 'Valider le paiement' }).click();
   await page.getByLabel('Confirmer malgré le doublon probable').waitFor();
+  const duplicateState = await readState(page);
+  if (duplicateState.paiements.length !== state.paiements.length) {
+    throw new Error('Le doublon a créé une écriture avant confirmation.');
+  }
+  await page.getByRole('button', { name: 'Valider le paiement' }).click();
+  await page.getByText('Confirmez qu’il ne s’agit pas d’un doublon.').waitFor();
+  if ((await readState(page)).paiements.length !== state.paiements.length) {
+    throw new Error('Le paiement a été persisté sans confirmation.');
+  }
+  await page.getByLabel('Confirmer malgré le doublon probable').check();
+  await page.getByRole('button', { name: 'Valider le paiement' }).click();
+  const confirmedState = await readState(page);
+  const confirmed = confirmedState.paiements.find(
+    (payment) => !state.paiements.some((existingPayment) => existingPayment.id === payment.id)
+  );
+  if (!confirmed?.confirmeDoublon) {
+    throw new Error('La confirmation du doublon n’a pas été enregistrée sur le paiement.');
+  }
 });
 
 await runScenario('annulation-avec-motif', 'directrice', async (page) => {
@@ -175,7 +247,7 @@ await runScenario('annulation-avec-motif', 'directrice', async (page) => {
   );
   if (!tenant) throw new Error('Aucun locataire avec bail actif.');
   await go(page, 'Loyers');
-  await pay(page, tenant, 1234, state.config.dateReferenceSimulation, true);
+  await pay(page, tenant, 1234, state.config.dateReferenceSimulation);
   await page.getByRole('button', { name: 'Quittances' }).click();
   await page.getByRole('button', { name: 'Annuler paiement' }).last().click();
   await page.getByPlaceholder('Ex. Erreur de montant / doublon confirmé').fill('Test de recette annulé');
@@ -190,11 +262,17 @@ await runScenario('releve-et-versement', 'directrice', async (page) => {
   await go(page, 'Versements');
   await page.getByRole('heading', { name: 'Versements propriétaires' }).waitFor();
   await page.getByText('Par propriétaire').waitFor();
+  const before = await readState(page);
+  const expectedPayout = before.versements.find((item) => item.statut === 'A_VERSER');
   const payout = page.getByRole('button', { name: 'Verser', exact: true }).first();
-  if (await payout.count()) {
-    await payout.click();
-    await page.getByRole('button', { name: 'Confirmer versé' }).click();
-    await page.getByText('Versement marqué comme versé').waitFor();
+  await payout.waitFor();
+  if (!expectedPayout) throw new Error('Aucun versement en attente dans le jeu de recette.');
+  await payout.click();
+  await page.getByRole('button', { name: 'Confirmer versé' }).click();
+  await page.getByText('Versement marqué comme versé').waitFor();
+  const after = await readState(page);
+  if (!after.versements.some((item) => item.id === expectedPayout.id && item.statut === 'VERSE')) {
+    throw new Error('Le versement confirmé n’a pas été persisté comme versé.');
   }
   await page.getByRole('button', { name: /Relevé/ }).first().click();
   await page.getByText('Relevé de gestion locative').waitFor();
@@ -203,7 +281,9 @@ await runScenario('releve-et-versement', 'directrice', async (page) => {
 await runScenario('cloture-et-correction-auditee', 'directrice', async (page) => {
   await go(page, 'Versements');
   const closeButton = page.getByRole('button', { name: 'Clôturer le mois' });
-  if (await closeButton.isEnabled()) await closeButton.click();
+  await closeButton.waitFor();
+  if (!(await closeButton.isEnabled())) throw new Error('La clôture devrait être disponible dans ce scénario isolé.');
+  await closeButton.click();
   await page.getByText('totaux figés').waitFor();
   await page.getByPlaceholder('Motif de correction').fill('Correction recette auditée');
   const expected = page.getByLabel('Total attendu corrigé');
@@ -254,7 +334,26 @@ await runScenario('import-excel-anomalies-annulation-lot', 'directrice', async (
   await page.getByText(/Importation réussie/).waitFor();
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Annuler ce lot' }).last().click();
-  await page.getByText('Annulé (Rollback)').waitFor();
+  const stateAfterRollback = await readState(page);
+  const batch = stateAfterRollback.importBatches.at(-1);
+  if (batch?.statut !== 'ANNULE_ROLLBACK') {
+    throw new Error(`Le lot importé n’a pas été annulé (statut: ${batch?.statut ?? 'absent'}).`);
+  }
+  for (const id of batch.createdLocataireIds) {
+    if (stateAfterRollback.locataires.some((tenant) => tenant.id === id)) {
+      throw new Error(`Le rollback a laissé le locataire importé ${id}.`);
+    }
+  }
+  for (const id of batch.createdLogementIds) {
+    if (stateAfterRollback.logements.some((unit) => unit.id === id)) {
+      throw new Error(`Le rollback a laissé le logement importé ${id}.`);
+    }
+    for (const id of batch.createdBailIds) {
+      if (stateAfterRollback.baux.some((lease) => lease.id === id)) {
+        throw new Error(`Le rollback a laissé le bail importé ${id}.`);
+      }
+    }
+  }
 });
 
 await runScenario('sauvegarde-restauration-sans-rechargement', 'directrice', async (page) => {
@@ -307,7 +406,17 @@ await runScenario('vacant-visite-frais-transformation-bail', 'agent', async (pag
   }
   await page.getByRole('button', { name: 'Valider et activer le bail' }).click();
   const state = await readState(page);
-  if (!state.baux.some((bail) => state.locataires.some((tenant) => tenant.id === bail.locataireId && tenant.nom === 'Kouadio'))) {
+  const transformed = state.candidats.find((item) => item.nom === 'Kouadio');
+  const tenant = transformed && state.locataires.find((item) => item.id === transformed.locataireId);
+  const lease = tenant && state.baux.find((item) => item.locataireId === tenant.id);
+  if (
+    !transformed?.transformeEnLocataire ||
+    !tenant ||
+    tenant.prenom !== 'Aya' ||
+    tenant.telephone !== '0700000402' ||
+    !lease ||
+    lease.logementId !== transformed.logementViseId
+  ) {
     throw new Error('La transformation candidat → locataire → bail n’a pas abouti.');
   }
 });

@@ -13,6 +13,7 @@ import { formatDateFR, estEnRetard } from '@/utils/dateUtils';
 import { computeOwnerStatement } from '@/services/disbursementService';
 import {
   calculerRecapitulatifJournalier,
+  creerClasseurExcel,
   formatModePaiement,
 } from '@/services/reportService';
 import { estProprieteAutorisee, verifierDroit } from '@/utils/permissions';
@@ -316,9 +317,11 @@ export const ReportsPage: React.FC = () => {
 
   const exportExcel = (dataset: ExportDataset) => {
     try {
-      const worksheet = XLSX.utils.aoa_to_sheet([dataset.headers, ...dataset.rows]);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, dataset.key.slice(0, 31));
+      const workbook = creerClasseurExcel(
+        dataset.headers,
+        dataset.rows,
+        dataset.key
+      );
       XLSX.writeFile(
         workbook,
         `preuvileo-${dataset.key}-${selectedDate}.xlsx`,

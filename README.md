@@ -24,6 +24,7 @@ Vite indique ensuite l’adresse locale à ouvrir (par défaut `http://localhost
 | `npm run preview` | Sert localement le build déjà produit. |
 | `node scripts/capture-lots5-6.mjs` | Lance la recette/capture Playwright des lots 5 et 6 (Chrome requis). |
 | `node scripts/recette-playwright.mjs` | Lance les scénarios Playwright de recette (Chrome requis). |
+| `node scripts/audit-ui-pages.mjs` | Capture 16 écrans en thème clair et sombre à 1440×900 (Chrome requis). |
 
 ## Comptes de démonstration
 
@@ -62,6 +63,7 @@ Le compte Agent est limité à la fonction Vacants (logements, demandes de visit
 - La restauration reconnaît le format courant `PREUVILEO_BACKUP_V1`; la migration de sauvegardes historiques n'est pas garantie.
 - Les exports Excel sont générés localement. Les PDF sont produits par l'impression du navigateur.
 - La recette des critères de performance sur 500 logements et des essais concurrents sur plusieurs postes doit être réalisée avec la direction.
+- Le déroulé de présentation en 10 minutes est décrit dans [`docs/Demo.md`](./docs/Demo.md).
 
 ## Préparer un back-end Express et PostgreSQL
 
