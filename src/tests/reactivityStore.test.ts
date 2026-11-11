@@ -15,6 +15,7 @@ import {
   SEED_MANDATS,
   SEED_USERS,
   SEED_ROLES,
+  SEED_CANDIDATS,
 } from '@/data/seedData';
 import { DEFAULT_CONFIG } from '@/config/appConfig';
 import type { AppState } from '@/store/useAppStore';
@@ -47,6 +48,8 @@ function baseState(): AppState {
     dossiersImpayes: [],
     etapesImpayes: [],
     importBatches: [],
+    candidats: SEED_CANDIDATS,
+    encaissementsVisites: [],
   };
 }
 

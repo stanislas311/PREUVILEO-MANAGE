@@ -25,6 +25,9 @@ import {
   EtapeImpaye,
   IssueImpaye,
   ImportBatch,
+  Candidat,
+  EncaissementVisite,
+  StatutVisite,
 } from '@/types';
 import type { LigneExcelBrute } from '@/services/excelImportService';
 import {
@@ -41,6 +44,7 @@ import {
   SEED_CAUTIONS,
   SEED_USERS,
   SEED_ROLES,
+  SEED_CANDIDATS,
 } from '@/data/seedData';
 import { DEFAULT_CONFIG, normalizeTheme } from '@/config/appConfig';
 import {
@@ -57,6 +61,16 @@ import {
 } from '@/services/disbursementService';
 import { calculerRestitutionCaution } from '@/utils/financialCalculations';
 import type { LeaseCreatePayload } from '@/services/leaseService';
+import { estProprieteAutorisee, verifierDroit } from '@/utils/permissions';
+import { collecterFraisVisite, peutTransformerCandidat } from '@/services/vacancyService';
+import {
+  avancerDossier,
+  cloturerDossier,
+  cloturerDossiersRegles,
+  montantEligiblePourDossier,
+  ouvrirDossier,
+} from '@/services/arrearsService';
+import { annulerLotImport } from '@/services/importBatchService';
 
 /** v4 : activation bail + Lot 3 versements/travaux. */
 const STORAGE_KEY = 'preuvileo_state_v4';
@@ -98,6 +112,27 @@ export interface AppState {
   dossiersImpayes: DossierImpaye[];
   etapesImpayes: EtapeImpayeHistorique[];
   importBatches: ImportBatch[];
+  candidats: Candidat[];
+  encaissementsVisites: EncaissementVisite[];
+}
+
+const STATE_ARRAY_FIELDS = [
+  'proprietaires', 'mandats', 'proprietes', 'logements', 'locataires', 'baux',
+  'echeances', 'paiements', 'quittances', 'affectations', 'avances', 'cautions',
+  'fraisEntrees', 'versements', 'travaux', 'moisClotures', 'utilisateurs',
+  'roles', 'journal', 'dossiersImpayes', 'etapesImpayes', 'importBatches',
+  'candidats', 'encaissementsVisites',
+] as const;
+
+function isAppState(value: unknown): value is AppState {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    Boolean(candidate.config && typeof candidate.config === 'object') &&
+    STATE_ARRAY_FIELDS.every((field) => Array.isArray(candidate[field])) &&
+    (candidate.currentUser === null || typeof candidate.currentUser === 'object') &&
+    typeof candidate.activeScreen === 'string'
+  );
 }
 
 function getInitialState(): AppState {
@@ -114,10 +149,44 @@ function getInitialState(): AppState {
         theme: normalizeTheme(parsed.config?.theme),
       };
       const defaults = createDefaultState();
+      const standardRoles = defaults.roles;
+      const parsedRoles: Role[] = Array.isArray(parsed.roles) ? parsed.roles : standardRoles;
+      const roles = parsedRoles.map((role) => {
+        const standard = standardRoles.find((item) => item.nom === role.nom);
+        if (!standard) return role;
+        if (role.nom === 'Agent') {
+          return { ...role, droits: standard.droits };
+        }
+        const mergedRights = [...role.droits];
+        for (const right of standard.droits) {
+          const index = mergedRights.findIndex((item) => item.fonction === right.fonction);
+          if (index < 0) mergedRights.push(right);
+        }
+        return { ...role, droits: mergedRights };
+      });
+      if (!roles.some((role) => role.nom === 'Agent')) {
+        roles.push(standardRoles.find((role) => role.nom === 'Agent')!);
+      }
+      const parsedUsers: Utilisateur[] = Array.isArray(parsed.utilisateurs)
+        ? parsed.utilisateurs
+        : defaults.utilisateurs;
+      const utilisateurs = parsedUsers.map((user) => ({
+        ...user,
+        role: roles.find((role) => role.id === user.role.id || role.nom === user.role.nom) ?? user.role,
+      }));
+      const demoAgent = defaults.utilisateurs.find((user) => user.identifiant === 'agent.bonoua');
+      if (demoAgent && !utilisateurs.some((user) => user.identifiant === demoAgent.identifiant)) {
+        utilisateurs.push({
+          ...demoAgent,
+          role: roles.find((role) => role.nom === 'Agent') ?? demoAgent.role,
+        });
+      }
       return {
         ...defaults,
         ...parsed,
         config,
+        roles,
+        utilisateurs,
         currentUser: parsed.currentUser !== undefined ? parsed.currentUser : null,
         affectations: parsed.affectations ?? defaults.affectations,
         avances: parsed.avances ?? defaults.avances,
@@ -129,6 +198,8 @@ function getInitialState(): AppState {
         dossiersImpayes: parsed.dossiersImpayes ?? defaults.dossiersImpayes,
         etapesImpayes: parsed.etapesImpayes ?? defaults.etapesImpayes,
         importBatches: parsed.importBatches ?? defaults.importBatches,
+        candidats: parsed.candidats ?? defaults.candidats,
+        encaissementsVisites: parsed.encaissementsVisites ?? defaults.encaissementsVisites,
       };
     }
   } catch (e) {
@@ -197,6 +268,8 @@ function createDefaultState(): AppState {
       },
     ],
     importBatches: [],
+    candidats: SEED_CANDIDATS,
+    encaissementsVisites: [],
     journal: [
       {
         id: 1,
@@ -293,7 +366,7 @@ export function useAppStore() {
     globalState.currentUser = user;
     globalState.isLocked = false;
     if (globalState.activeScreen === 'login') {
-      globalState.activeScreen = 'dashboard';
+      globalState.activeScreen = user.role.nom === 'Agent' ? 'vacancies' : 'dashboard';
     }
     logAction('Connexion réussie', 'Utilisateur', user.id, `Connexion de ${user.prenom} ${user.nom}`);
     notify();
@@ -596,23 +669,13 @@ export function useAppStore() {
     applyPaymentSnapshot(result.snapshot);
 
     // Auto-clôture de dossier impayé si dette soldée (Point B)
-    const unpaidLeft = globalState.echeances.some((e) => {
-      const b = globalState.baux.find((x) => x.id === e.bailId);
-      return b?.locataireId === input.locataireId && (e.statut === 'IMPAYEE' || e.statut === 'PARTIELLE') && e.resteDu > 0;
-    });
-    if (!unpaidLeft) {
-      globalState.dossiersImpayes = globalState.dossiersImpayes.map((d) =>
-        d.locataireId === input.locataireId && !d.clos
-          ? {
-              ...d,
-              clos: true,
-              issue: 'REGLEMENT' as const,
-              dateIssue: input.datePaiement,
-              commentaireIssue: 'Dette intégralement soldée par le locataire avant issue',
-            }
-          : d
-      );
-    }
+    globalState.dossiersImpayes = cloturerDossiersRegles(
+      globalState.dossiersImpayes,
+      globalState.echeances,
+      globalState.baux,
+      input.locataireId,
+      input.datePaiement
+    );
     notify();
     return {
       success: true,
@@ -835,43 +898,39 @@ export function useAppStore() {
     responsableId?: number;
     commentaire?: string;
   }): { success: boolean; message?: string; dossierId?: number } => {
-    const existing = globalState.dossiersImpayes.find(
-      (d) => d.bailId === data.bailId && !d.clos
+    const dateOuverture = globalState.config.dateReferenceSimulation;
+    const montantEligible = montantEligiblePourDossier(
+      globalState.echeances,
+      data.bailId,
+      dateOuverture,
+      globalState.config.toleranceRetardJours
     );
-    if (existing) {
-      return { success: false, message: 'Un dossier d’impayé est déjà ouvert pour ce bail.' };
+    if (montantEligible <= 0) {
+      return {
+        success: false,
+        message: 'Aucune échéance ne dépasse actuellement la tolérance paramétrée.',
+      };
     }
     const nextId =
       globalState.dossiersImpayes.reduce((m, d) => Math.max(m, d.id), 0) + 1;
-    const dateOuverture = globalState.config.dateReferenceSimulation;
     const respId = data.responsableId ?? globalState.currentUser?.id ?? 1;
-
-    const nouveauDossier: DossierImpaye = {
-      id: nextId,
-      bailId: data.bailId,
-      locataireId: data.locataireId,
-      dateOuverture,
-      montantDu: data.montantDu,
-      etapeActuelle: 'RELANCE',
-      fraisProcedure: 0,
-      clos: false,
-    };
-
     const nextEtapeId =
       globalState.etapesImpayes.reduce((m, e) => Math.max(m, e.id), 0) + 1;
-    const premiereEtape: EtapeImpayeHistorique = {
-      id: nextEtapeId,
-      dossierId: nextId,
-      etape: 'RELANCE',
+    const result = ouvrirDossier(globalState.dossiersImpayes, {
+      bailId: data.bailId,
+      locataireId: data.locataireId,
+      montantDu: montantEligible,
       date: dateOuverture,
       responsableId: respId,
-      commentaire: data.commentaire || 'Ouverture du dossier d’impayé suite dépassement tolérance.',
-    };
+      commentaire: data.commentaire,
+      dossierId: nextId,
+      etapeId: nextEtapeId,
+    });
+    if (!result.ok) return { success: false, message: result.error };
+    globalState.dossiersImpayes = [...globalState.dossiersImpayes, result.dossier];
+    globalState.etapesImpayes = [...globalState.etapesImpayes, result.premiereEtape];
 
-    globalState.dossiersImpayes = [...globalState.dossiersImpayes, nouveauDossier];
-    globalState.etapesImpayes = [...globalState.etapesImpayes, premiereEtape];
-
-    logAction('Ouverture dossier impayé', 'DossierImpaye', nextId, `Bail #${data.bailId} · Montant: ${data.montantDu} FCFA`);
+    logAction('Ouverture dossier impayé', 'DossierImpaye', nextId, `Bail #${data.bailId} · Montant: ${montantEligible} FCFA`);
     notify();
     return { success: true, dossierId: nextId };
   };
@@ -886,11 +945,6 @@ export function useAppStore() {
       responsableId?: number;
     }
   ): { success: boolean; message?: string } => {
-    const d = globalState.dossiersImpayes.find((x) => x.id === dossierId);
-    if (!d || d.clos) {
-      return { success: false, message: 'Dossier introuvable ou déjà clos.' };
-    }
-
     if ((data.etape === 'SOMMATION' || data.etape === 'HUISSIER') && globalState.currentUser?.role.nom !== 'Administrateur') {
       return { success: false, message: 'Seule la directrice est habilitée à valider une Sommation ou transmission à l’Huissier.' };
     }
@@ -899,28 +953,25 @@ export function useAppStore() {
     const dateActe = globalState.config.dateReferenceSimulation;
     const frais = Number(data.frais) || 0;
 
-    globalState.dossiersImpayes = globalState.dossiersImpayes.map((item) =>
-      item.id === dossierId
-        ? {
-            ...item,
-            etapeActuelle: data.etape,
-            fraisProcedure: item.fraisProcedure + frais,
-          }
-        : item
-    );
-
     const nextEtapeId =
       globalState.etapesImpayes.reduce((m, e) => Math.max(m, e.id), 0) + 1;
-    const nouvelleEtape: EtapeImpayeHistorique = {
-      id: nextEtapeId,
-      dossierId,
-      etape: data.etape,
-      date: dateActe,
-      document: data.document,
-      responsableId: respId,
-      commentaire: data.commentaire,
-    };
-    globalState.etapesImpayes = [...globalState.etapesImpayes, nouvelleEtape];
+    const result = avancerDossier(
+      globalState.dossiersImpayes,
+      globalState.etapesImpayes,
+      {
+        dossierId,
+        etape: data.etape,
+        date: dateActe,
+        responsableId: respId,
+        document: data.document,
+        frais,
+        commentaire: data.commentaire,
+        etapeId: nextEtapeId,
+      }
+    );
+    if (!result.ok) return { success: false, message: result.error };
+    globalState.dossiersImpayes = result.dossiers;
+    globalState.etapesImpayes = result.historique;
 
     logAction('Étape procédure impayé', 'DossierImpaye', dossierId, `Passage à l'étape ${data.etape} · Frais: ${frais} FCFA`);
     notify();
@@ -931,23 +982,16 @@ export function useAppStore() {
     dossierId: number,
     data: { issue: IssueImpaye; commentaire?: string }
   ): { success: boolean; message?: string } => {
-    const d = globalState.dossiersImpayes.find((x) => x.id === dossierId);
-    if (!d || d.clos) {
-      return { success: false, message: 'Dossier introuvable ou déjà clos.' };
-    }
     const dateCloture = globalState.config.dateReferenceSimulation;
-
-    globalState.dossiersImpayes = globalState.dossiersImpayes.map((item) =>
-      item.id === dossierId
-        ? {
-            ...item,
-            clos: true,
-            issue: data.issue,
-            dateIssue: dateCloture,
-            commentaireIssue: data.commentaire,
-          }
-        : item
+    const result = cloturerDossier(
+      globalState.dossiersImpayes,
+      dossierId,
+      data.issue,
+      dateCloture,
+      data.commentaire
     );
+    if (!result.ok) return { success: false, message: result.error };
+    globalState.dossiersImpayes = result.dossiers;
 
     logAction('Clôture dossier impayé', 'DossierImpaye', dossierId, `Issue: ${data.issue} · ${data.commentaire || ''}`);
     notify();
@@ -1062,22 +1106,276 @@ export function useAppStore() {
       return { success: false, message: 'Lot d’import introuvable ou déjà annulé.' };
     }
 
-    globalState.locataires = globalState.locataires.filter(
-      (l) => !batch.createdLocataireIds.includes(l.id)
+    const rollback = annulerLotImport(
+      batch,
+      globalState.locataires,
+      globalState.logements,
+      globalState.baux
     );
-    globalState.logements = globalState.logements.filter(
-      (l) => !batch.createdLogementIds.includes(l.id)
-    );
-    globalState.baux = globalState.baux.filter(
-      (b) => !batch.createdBailIds.includes(b.id)
-    );
-
+    globalState.locataires = rollback.locataires;
+    globalState.logements = rollback.logements;
+    globalState.baux = rollback.baux;
     globalState.importBatches = globalState.importBatches.map((b) =>
-      b.id === batchId ? { ...b, statut: 'ANNULE_ROLLBACK' as const } : b
+      b.id === batchId ? rollback.batch : b
     );
 
     logAction('Rollback Import Excel', 'ImportBatch', 0, `Lot ${batchId} annulé · enregistrements supprimés`);
     notify();
+    return { success: true };
+  };
+
+  const mettreAJourDisponibiliteLogement = (
+    logementId: number,
+    disponible: boolean
+  ): { success: boolean; message?: string } => {
+    if (!verifierDroit(globalState.currentUser, 'VACANTS', 'MODIFICATION')) {
+      return { success: false, message: 'Droit de gestion des logements vacants requis.' };
+    }
+    const logement = globalState.logements.find((item) => item.id === logementId);
+    if (!logement) return { success: false, message: 'Logement introuvable.' };
+    if (!estProprieteAutorisee(globalState.currentUser, logement.proprieteId)) {
+      return { success: false, message: 'Ce logement est hors de votre périmètre autorisé.' };
+    }
+
+    const bailActif = globalState.baux.some(
+      (bail) => bail.logementId === logementId && bail.statut === 'ACTIF'
+    );
+    if (disponible && bailActif) {
+      return { success: false, message: 'Un bail actif empêche de marquer ce logement vacant.' };
+    }
+
+    globalState.logements = globalState.logements.map((item) =>
+      item.id === logementId
+        ? {
+            ...item,
+            statut: disponible ? 'VACANT' : 'OCCUPE',
+            dateLiberation: disponible
+              ? item.dateLiberation ?? globalState.config.dateReferenceSimulation
+              : undefined,
+          }
+        : item
+    );
+    logAction(
+      disponible ? 'Logement marqué vacant' : 'Logement marqué occupé',
+      'Logement',
+      logementId,
+      logement.designation
+    );
+    notify();
+    return { success: true };
+  };
+
+  const ajouterCandidat = (
+    data: Omit<
+      Candidat,
+      | 'id'
+      | 'statutVisite'
+      | 'transformeEnLocataire'
+      | 'enregistreParId'
+      | 'dateEnregistrement'
+    >
+  ): { success: boolean; message?: string; candidat?: Candidat } => {
+    if (!verifierDroit(globalState.currentUser, 'VACANTS', 'MODIFICATION')) {
+      return { success: false, message: 'Droit de gestion des visites requis.' };
+    }
+    const logement = globalState.logements.find(
+      (item) => item.id === data.logementViseId && item.statut === 'VACANT'
+    );
+    if (!logement) {
+      return { success: false, message: 'Choisissez un logement actuellement vacant.' };
+    }
+    if (!estProprieteAutorisee(globalState.currentUser, logement.proprieteId)) {
+      return { success: false, message: 'Ce logement est hors de votre périmètre autorisé.' };
+    }
+    if (!data.nom.trim() || !data.prenom.trim() || !data.telephone.trim()) {
+      return { success: false, message: 'Nom, prénom et téléphone sont obligatoires.' };
+    }
+    const candidat: Candidat = {
+      ...data,
+      nom: data.nom.trim(),
+      prenom: data.prenom.trim(),
+      telephone: data.telephone.trim(),
+      id: globalState.candidats.reduce((max, item) => Math.max(max, item.id), 0) + 1,
+      statutVisite: 'PLANIFIEE',
+      transformeEnLocataire: false,
+      enregistreParId: globalState.currentUser?.id ?? 1,
+      dateEnregistrement: globalState.config.dateReferenceSimulation,
+    };
+    globalState.candidats = [...globalState.candidats, candidat];
+    logAction('Visite planifiée', 'Candidat', candidat.id, `${candidat.prenom} ${candidat.nom} · ${logement.designation}`);
+    notify();
+    return { success: true, candidat };
+  };
+
+  const modifierStatutVisite = (
+    candidatId: number,
+    statutVisite: StatutVisite
+  ): { success: boolean; message?: string } => {
+    if (!verifierDroit(globalState.currentUser, 'VACANTS', 'MODIFICATION')) {
+      return { success: false, message: 'Droit de gestion des visites requis.' };
+    }
+    const candidat = globalState.candidats.find((item) => item.id === candidatId);
+    if (!candidat) return { success: false, message: 'Visite introuvable.' };
+    const logement = globalState.logements.find((item) => item.id === candidat.logementViseId);
+    if (!logement || !estProprieteAutorisee(globalState.currentUser, logement.proprieteId)) {
+      return { success: false, message: 'Cette visite est hors de votre périmètre autorisé.' };
+    }
+    if (candidat.transformeEnLocataire) {
+      return { success: false, message: 'Cette visite a déjà été transformée en bail.' };
+    }
+    globalState.candidats = globalState.candidats.map((item) =>
+      item.id === candidatId ? { ...item, statutVisite } : item
+    );
+    logAction('Statut visite modifié', 'Candidat', candidatId, statutVisite);
+    notify();
+    return { success: true };
+  };
+
+  const encaisserFraisVisite = (
+    candidatId: number,
+    montant: number,
+    mode: 'ESPECES' | 'MOBILE_MONEY'
+  ): { success: boolean; message?: string; encaissement?: EncaissementVisite } => {
+    if (!verifierDroit(globalState.currentUser, 'VACANTS', 'MODIFICATION')) {
+      return { success: false, message: 'Droit de gestion des visites requis.' };
+    }
+    const candidat = globalState.candidats.find((item) => item.id === candidatId);
+    const logement = candidat
+      ? globalState.logements.find((item) => item.id === candidat.logementViseId)
+      : undefined;
+    if (!logement || !estProprieteAutorisee(globalState.currentUser, logement.proprieteId)) {
+      return { success: false, message: 'Cette visite est hors de votre périmètre autorisé.' };
+    }
+    const result = collecterFraisVisite({
+      candidats: globalState.candidats,
+      encaissements: globalState.encaissementsVisites,
+      candidatId,
+      montant,
+      date: globalState.config.dateReferenceSimulation,
+      mode,
+      utilisateurId: globalState.currentUser?.id ?? 1,
+    });
+    if (!result.ok) return { success: false, message: result.error };
+    globalState.candidats = result.candidats;
+    globalState.encaissementsVisites = result.encaissements;
+    logAction('Frais de visite encaissés', 'EncaissementVisite', result.encaissement.id, `${montant} FCFA · ${mode}`);
+    notify();
+    return { success: true, encaissement: result.encaissement };
+  };
+
+  const transformerCandidatEnLocataire = (
+    candidatId: number
+  ): { success: boolean; message?: string; locataire?: Locataire } => {
+    if (!verifierDroit(globalState.currentUser, 'VACANTS', 'MODIFICATION')) {
+      return { success: false, message: 'Droit de gestion des visites requis.' };
+    }
+    const candidat = globalState.candidats.find((item) => item.id === candidatId);
+    if (!candidat) return { success: false, message: 'Visite introuvable.' };
+    if (candidat.statutVisite !== 'ACCEPTEE') {
+      return { success: false, message: 'Un accord est requis avant de transformer le candidat.' };
+    }
+    const logement = globalState.logements.find((item) => item.id === candidat.logementViseId);
+    if (!logement || !estProprieteAutorisee(globalState.currentUser, logement.proprieteId)) {
+      return { success: false, message: 'Cette visite est hors de votre périmètre autorisé.' };
+    }
+    if (!peutTransformerCandidat(candidat)) {
+      return { success: false, message: 'Encaissez les frais de visite avant de créer le locataire.' };
+    }
+    if (candidat.locataireId) {
+      const existant = globalState.locataires.find((item) => item.id === candidat.locataireId);
+      return existant
+        ? { success: true, locataire: existant }
+        : { success: false, message: 'Le locataire lié à cette visite est introuvable.' };
+    }
+    const locataire = addLocataire({
+      nom: candidat.nom,
+      prenom: candidat.prenom,
+      telephone: candidat.telephone,
+      typeIdentite: 'CNI',
+      numeroIdentite: '',
+    });
+    globalState.candidats = globalState.candidats.map((item) =>
+      item.id === candidatId
+        ? { ...item, transformeEnLocataire: true, locataireId: locataire.id }
+        : item
+    );
+    logAction('Candidat transformé en locataire', 'Candidat', candidatId, `${locataire.prenom} ${locataire.nom}`);
+    notify();
+    return { success: true, locataire };
+  };
+
+  const creerSauvegarde = (): string => {
+    logAction('Sauvegarde manuelle', 'Sauvegarde', 0, 'Export complet de l’état local.');
+    return JSON.stringify(
+      {
+        format: 'PREUVILEO_BACKUP_V1',
+        createdAt: new Date().toISOString(),
+        state: globalState,
+      },
+      null,
+      2
+    );
+  };
+
+  const restaurerSauvegarde = (
+    contents: string
+  ): { success: boolean; message?: string } => {
+    let payload: unknown;
+    try {
+      payload = JSON.parse(contents);
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? `Fichier JSON invalide : ${error.message}` : 'Fichier JSON invalide.',
+      };
+    }
+    if (!payload || typeof payload !== 'object') {
+      return { success: false, message: 'Format de sauvegarde inconnu.' };
+    }
+    const document = payload as Record<string, unknown>;
+    if (
+      document.format !== 'PREUVILEO_BACKUP_V1' ||
+      !isAppState(document.state) ||
+      typeof document.state.config.dateReferenceSimulation !== 'string'
+    ) {
+      return { success: false, message: 'Cette sauvegarde est invalide ou incompatible.' };
+    }
+    if (typeof window === 'undefined') {
+      return { success: false, message: 'La restauration locale est indisponible hors navigateur.' };
+    }
+
+    const restored: AppState = {
+      ...document.state,
+      currentUser: globalState.currentUser,
+      isLocked: false,
+      activeScreen: globalState.activeScreen,
+    };
+    const utilisateur = globalState.currentUser;
+    restored.journal = [
+      {
+        id: Date.now(),
+        utilisateurId: utilisateur?.id ?? 1,
+        utilisateurNom: utilisateur
+          ? `${utilisateur.prenom} ${utilisateur.nom}`
+          : 'Système',
+        dateHeure: new Date().toISOString(),
+        action: 'Restauration sauvegarde',
+        entite: 'Sauvegarde',
+        entiteId: 0,
+        details: 'Restauration confirmée de l’état complet de l’application.',
+      },
+      ...restored.journal,
+    ];
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? `Impossible d’enregistrer la restauration : ${error.message}` : 'Impossible d’enregistrer la restauration.',
+      };
+    }
+    globalState = restored;
+    listeners.forEach((listener) => listener(globalState));
     return { success: true };
   };
 
@@ -1118,5 +1416,12 @@ export function useAppStore() {
     cloturerDossierImpaye,
     appliquerImportExcel,
     annulerImportExcel,
+    mettreAJourDisponibiliteLogement,
+    ajouterCandidat,
+    modifierStatutVisite,
+    encaisserFraisVisite,
+    transformerCandidatEnLocataire,
+    creerSauvegarde,
+    restaurerSauvegarde,
   };
 }

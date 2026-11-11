@@ -19,6 +19,7 @@ import {
 import ramiaIcon from '@/assets/logo/ramia-icon.png';
 import { cn } from '@/lib/utils';
 import { estEnRetard } from '@/utils/dateUtils';
+import { verifierDroit } from '@/utils/permissions';
 
 interface NavItem {
   id: string;
@@ -65,6 +66,23 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
     { id: 'settings', label: 'Paramètres', icon: <Settings size={18} strokeWidth={1.75} /> },
   ];
 
+  const navPermissions: Record<string, string> = {
+    dashboard: 'RAPPORTS',
+    owners: 'PROPRIETAIRES',
+    tenants: 'LOCATAIRES',
+    rents: 'PAIEMENTS',
+    disbursements: 'VERSEMENTS',
+    arrears: 'IMPAYES',
+    works: 'TRAVAUX',
+    vacancies: 'VACANTS',
+    reports: 'RAPPORTS',
+    administration: 'ADMINISTRATION',
+    settings: 'ADMINISTRATION',
+  };
+  const permittedNavItems = navItems.filter((item) =>
+    verifierDroit(state.currentUser, navPermissions[item.id], 'LECTURE')
+  );
+
   const go = (id: string) => {
     setActiveScreen(id);
     onNavigate?.();
@@ -102,7 +120,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
       </div>
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-3">
-        {navItems.map((item) => {
+        {permittedNavItems.map((item) => {
           const isActive =
             state.activeScreen === item.id ||
             (item.id === 'owners' && state.activeScreen === 'property_detail') ||

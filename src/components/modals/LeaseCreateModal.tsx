@@ -20,6 +20,7 @@ interface LeaseCreateModalProps {
   proprietes: Propriete[];
   defaultLocataireId?: number;
   defaultLogementId?: number;
+  defaultDateEntree?: string;
 }
 
 export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
@@ -31,6 +32,7 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
   proprietes,
   defaultLocataireId,
   defaultLogementId,
+  defaultDateEntree = '2026-11-01',
 }) => {
   const [locataireId, setLocataireId] = useState<number>(
     defaultLocataireId || (locataires[0]?.id ?? 1)
@@ -46,7 +48,7 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
 
   const selectedLogement = logements.find((l) => l.id === Number(logementId));
 
-  const [dateEntree, setDateEntree] = useState('2026-11-01');
+  const [dateEntree, setDateEntree] = useState(defaultDateEntree);
   const [dateSortie, setDateSortie] = useState('');
   const [loyerConvenu, setLoyerConvenu] = useState<number>(
     selectedLogement ? selectedLogement.loyerMensuel : 60000
@@ -61,6 +63,20 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
     caution?: string;
     avance?: string;
   }>({});
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setLocataireId(defaultLocataireId ?? locataires[0]?.id ?? 1);
+    setLogementId(
+      defaultLogementId ??
+        logementsDisponibles[0]?.id ??
+        logements[0]?.id ??
+        1
+    );
+    setDateEntree(defaultDateEntree);
+    setDateSortie('');
+    setMotifsOverrides({});
+  }, [isOpen, defaultLocataireId, defaultLogementId, defaultDateEntree]);
 
   useEffect(() => {
     if (selectedLogement) {

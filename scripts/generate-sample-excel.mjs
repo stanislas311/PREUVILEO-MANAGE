@@ -4,11 +4,11 @@ import * as path from 'path';
 
 const data = [
   {
-    Proprietaire: 'Propriétaire démo',
+    Proprietaire: 'Konan Brice',
     Telephone_Proprietaire: '+225 07 48 00 00 00',
     Propriete: 'Résidence Les Palmiers',
     Logement: 'Porte PAL-01',
-    Locataire: 'Locataire 01',
+    Locataire: 'Aminata Yao',
     Telephone_Locataire: '+225 07 11 00 00 01',
     Loyer_Mensuel: 60000,
     Caution: 120000,
@@ -17,11 +17,11 @@ const data = [
   },
   {
     // Anomalie 1 : Case à zéro ambiguë (loyer 0 sur locataire actif)
-    Proprietaire: 'Propriétaire démo',
+    Proprietaire: 'Konan Brice',
     Telephone_Proprietaire: '+225 07 48 00 00 00',
     Propriete: 'Résidence Les Palmiers',
     Logement: 'Porte PAL-02',
-    Locataire: 'Locataire 02',
+    Locataire: 'Kassi Yedoh',
     Telephone_Locataire: '+225 07 11 00 00 02',
     Loyer_Mensuel: 60000,
     Caution: 120000,
@@ -30,11 +30,11 @@ const data = [
   },
   {
     // Anomalie 2 : Paiement double ou en avance à répartir (100 000 pour loyer 50 000)
-    Proprietaire: 'Propriétaire démo',
+    Proprietaire: 'Konan Brice',
     Telephone_Proprietaire: '+225 07 48 00 00 00',
     Propriete: 'Résidence Les Palmiers',
     Logement: 'Porte PAL-03',
-    Locataire: 'Locataire 03',
+    Locataire: 'Aya Kouassi',
     Telephone_Locataire: '+225 07 11 00 00 03',
     Loyer_Mensuel: 50000,
     Caution: 100000,
@@ -43,11 +43,11 @@ const data = [
   },
   {
     // Anomalie 3 : Caution en texte libre ("2 mois remis en main propre")
-    Proprietaire: 'Propriétaire démo',
+    Proprietaire: 'Konan Brice',
     Telephone_Proprietaire: '+225 07 48 00 00 00',
     Propriete: 'Résidence Les Palmiers',
     Logement: 'Porte PAL-04',
-    Locataire: 'Locataire 04',
+    Locataire: 'N’Dri Brice',
     Telephone_Locataire: '+225 07 11 00 00 04',
     Loyer_Mensuel: 70000,
     Caution: '2 mois remis en main propre',
@@ -56,11 +56,11 @@ const data = [
   },
   {
     // Anomalie 4 : Même téléphone sous deux locataires de démonstration
-    Proprietaire: 'Propriétaire démo',
+    Proprietaire: 'Konan Brice',
     Telephone_Proprietaire: '+225 07 48 00 00 00',
     Propriete: 'Résidence Les Palmiers',
     Logement: 'Porte PAL-05',
-    Locataire: 'Locataire 05',
+    Locataire: 'Mariam Dago',
     Telephone_Locataire: '+225 07 99 88 77 66',
     Loyer_Mensuel: 55000,
     Caution: 110000,
@@ -68,12 +68,12 @@ const data = [
     Statut: 'SOLDE',
   },
   {
-    // Anomalie 4 suite : Même téléphone sous Locataire 06
-    Proprietaire: 'Propriétaire démo',
+    // Anomalie 4 suite : téléphone identique sur deux personnes fictives
+    Proprietaire: 'Konan Brice',
     Telephone_Proprietaire: '+225 07 48 00 00 00',
     Propriete: 'Résidence Les Palmiers',
     Logement: 'Porte PAL-06',
-    Locataire: 'Locataire 06',
+    Locataire: 'Koffi Affoué',
     Telephone_Locataire: '+225 07 99 88 77 66',
     Loyer_Mensuel: 55000,
     Caution: 110000,

@@ -186,6 +186,56 @@
     visibility: visible !important;
   }
 
+  .report-print-active,
+  .report-print-active * {
+    visibility: visible !important;
+  }
+
+  .report-print-active {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    display: block !important;
+    width: 180mm !important;
+    max-width: 180mm !important;
+    padding: 0 !important;
+    color: #172033 !important;
+    background: #fff !important;
+    font-family: Inter, Arial, sans-serif !important;
+    font-size: 9pt !important;
+  }
+
+  .report-print-active h1 {
+    margin: 0 0 6mm !important;
+    color: #07599f !important;
+    font-size: 17pt !important;
+    font-weight: 700 !important;
+  }
+
+  .report-print-active table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  .report-print-active th,
+  .report-print-active td {
+    border: 0.2mm solid #cbd5e1 !important;
+    padding: 2mm !important;
+    text-align: left !important;
+    vertical-align: top !important;
+  }
+
+  .report-print-active th {
+    background: #eff6ff !important;
+    font-weight: 700 !important;
+  }
+
+  .report-print-summary {
+    display: grid !important;
+    gap: 2mm !important;
+    margin-bottom: 5mm !important;
+    font-weight: 600 !important;
+  }
+
   #quittance-print-stack {
     position: absolute !important;
     top: 0 !important;

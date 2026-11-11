@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/hooks/useTheme';
@@ -7,21 +7,24 @@ import { SessionLockScreen } from '@/pages/auth/SessionLockScreen';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { DesktopShell } from '@/components/layout/DesktopShell';
 import { PageTransition } from '@/components/ui/PageTransition';
-import { DashboardPage } from '@/pages/dashboard/DashboardPage';
-import { OwnerListPage } from '@/pages/owners/OwnerListPage';
-import { PropertyDetailPage } from '@/pages/owners/PropertyDetailPage';
-import { TenantListPage } from '@/pages/tenants/TenantListPage';
-import { TenantDetailPage } from '@/pages/tenants/TenantDetailPage';
-import { SettingsPage } from '@/pages/settings/SettingsPage';
-import { AdministrationPage } from '@/pages/admin/AdministrationPage';
-import { RentsPage } from '@/pages/rents/RentsPage';
-import { DisbursementsPage } from '@/pages/disbursements/DisbursementsPage';
-import { WorksPage } from '@/pages/works/WorksPage';
-import { ArrearsPage } from '@/pages/arrears/ArrearsPage';
-import { VacanciesPage } from '@/pages/vacancies/VacanciesPage';
-import { ReportsPage } from '@/pages/reports/ReportsPage';
-import { DesignSystemPage } from '@/pages/design-system/DesignSystemPage';
+import { verifierDroit } from '@/utils/permissions';
+import type { Utilisateur } from '@/types';
 import { Toaster } from 'sonner';
+
+const DashboardPage = lazy(() => import('@/pages/dashboard/DashboardPage').then((module) => ({ default: module.DashboardPage })));
+const OwnerListPage = lazy(() => import('@/pages/owners/OwnerListPage').then((module) => ({ default: module.OwnerListPage })));
+const PropertyDetailPage = lazy(() => import('@/pages/owners/PropertyDetailPage').then((module) => ({ default: module.PropertyDetailPage })));
+const TenantListPage = lazy(() => import('@/pages/tenants/TenantListPage').then((module) => ({ default: module.TenantListPage })));
+const TenantDetailPage = lazy(() => import('@/pages/tenants/TenantDetailPage').then((module) => ({ default: module.TenantDetailPage })));
+const SettingsPage = lazy(() => import('@/pages/settings/SettingsPage').then((module) => ({ default: module.SettingsPage })));
+const AdministrationPage = lazy(() => import('@/pages/admin/AdministrationPage').then((module) => ({ default: module.AdministrationPage })));
+const RentsPage = lazy(() => import('@/pages/rents/RentsPage').then((module) => ({ default: module.RentsPage })));
+const DisbursementsPage = lazy(() => import('@/pages/disbursements/DisbursementsPage').then((module) => ({ default: module.DisbursementsPage })));
+const WorksPage = lazy(() => import('@/pages/works/WorksPage').then((module) => ({ default: module.WorksPage })));
+const ArrearsPage = lazy(() => import('@/pages/arrears/ArrearsPage').then((module) => ({ default: module.ArrearsPage })));
+const VacanciesPage = lazy(() => import('@/pages/vacancies/VacanciesPage').then((module) => ({ default: module.VacanciesPage })));
+const ReportsPage = lazy(() => import('@/pages/reports/ReportsPage').then((module) => ({ default: module.ReportsPage })));
+const DesignSystemPage = lazy(() => import('@/pages/design-system/DesignSystemPage').then((module) => ({ default: module.DesignSystemPage })));
 
 const screenTitles: Record<string, string> = {
   dashboard: 'Tableau de bord',
@@ -40,7 +43,34 @@ const screenTitles: Record<string, string> = {
   design_system: 'Design System',
 };
 
-function ActivePage({ screen }: { screen: string }) {
+const SCREEN_PERMISSIONS: Record<string, string> = {
+  dashboard: 'RAPPORTS',
+  owners: 'PROPRIETAIRES',
+  property_detail: 'PROPRIETAIRES',
+  tenants: 'LOCATAIRES',
+  tenant_detail: 'LOCATAIRES',
+  rents: 'PAIEMENTS',
+  disbursements: 'VERSEMENTS',
+  works: 'TRAVAUX',
+  arrears: 'IMPAYES',
+  vacancies: 'VACANTS',
+  administration: 'ADMINISTRATION',
+  settings: 'ADMINISTRATION',
+  reports: 'RAPPORTS',
+};
+
+function ActivePage({ screen, user }: { screen: string; user: Utilisateur | null }) {
+  const permission = SCREEN_PERMISSIONS[screen];
+  if (permission && !verifierDroit(user, permission, 'LECTURE')) {
+    return (
+      <div role="alert" className="mx-auto mt-10 max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center dark:border-amber-900 dark:bg-amber-950/30">
+        <h2 className="text-[16px] font-semibold">Accès non autorisé</h2>
+        <p className="mt-2 text-[13px] text-slate-600 dark:text-slate-300">
+          Votre rôle ne permet pas d’ouvrir cette fonction.
+        </p>
+      </div>
+    );
+  }
   switch (screen) {
     case 'dashboard':
       return <DashboardPage />;
@@ -75,6 +105,38 @@ function ActivePage({ screen }: { screen: string }) {
   }
 }
 
+class PageErrorBoundary extends React.Component<
+  React.PropsWithChildren,
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error) {
+    console.error('Erreur de rendu de page :', error);
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <div role="alert" className="mx-auto mt-10 max-w-xl rounded-2xl border border-red-200 bg-red-50 p-6 text-center dark:border-red-900 dark:bg-red-950/30">
+          <h2 className="text-[16px] font-semibold">Impossible d’afficher cette page</h2>
+          <p className="mt-2 text-[13px] text-slate-600 dark:text-slate-300">
+            Une erreur locale a interrompu le rendu. Rechargez la page après avoir vérifié vos données.
+          </p>
+          <button type="button" className="mt-4 rounded-lg bg-slate-900 px-3 py-2 text-[12px] text-white" onClick={() => window.location.reload()}>
+            Recharger la page
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export const App: React.FC = () => {
   const { state } = useAppStore();
   useTheme();
@@ -97,7 +159,9 @@ export const App: React.FC = () => {
       <AnimatePresence mode="wait">
         {isDesignSystemUrl ? (
           <PageTransition key="design-system" screenKey="design-system" className="h-full">
-            <DesignSystemPage />
+            <Suspense fallback={<PageLoading />}>
+              <DesignSystemPage />
+            </Suspense>
           </PageTransition>
         ) : !state.currentUser ? (
           <PageTransition key="login" screenKey="login" className="h-full min-h-0">
@@ -119,7 +183,11 @@ export const App: React.FC = () => {
             <AppLayout title={screenTitles[screen]}>
               <AnimatePresence mode="wait">
                 <PageTransition screenKey={screen}>
-                  <ActivePage screen={screen} />
+                  <Suspense fallback={<PageLoading />}>
+                    <PageErrorBoundary key={screen}>
+                      <ActivePage screen={screen} user={state.currentUser} />
+                    </PageErrorBoundary>
+                  </Suspense>
                 </PageTransition>
               </AnimatePresence>
             </AppLayout>
@@ -129,3 +197,11 @@ export const App: React.FC = () => {
     </DesktopShell>
   );
 };
+
+function PageLoading() {
+  return (
+    <div role="status" className="flex min-h-[220px] items-center justify-center text-[13px] text-slate-500">
+      Chargement de la page…
+    </div>
+  );
+}

@@ -1,241 +1,167 @@
 import { describe, it, expect } from 'vitest';
-import { estEnRetard, joursDeRetard } from '@/utils/dateUtils';
 import { analyserFichierExcel } from '@/services/excelImportService';
-import type { DossierImpaye, EtapeImpayeHistorique } from '@/types';
+import {
+  avancerDossier,
+  cloturerDossiersRegles,
+  montantEligiblePourDossier,
+  ouvrirDossier,
+} from '@/services/arrearsService';
+import { annulerLotImport } from '@/services/importBatchService';
+import type { DossierImpaye, EtapeImpayeHistorique, ImportBatch } from '@/types';
 import * as XLSX from 'xlsx';
 
-describe('Lot 4 — Procédures d’impayés et Import Excel', () => {
+describe('Lot 4 — impayés et reprise Excel', () => {
   const dateRef = '2026-10-28';
-  const toleranceConfig = 30; // 30 jours de tolérance configurés
 
-  it('1. Détection des retards et ouverture de dossier après tolérance dépassée', () => {
-    // Échéance passée : date limite 10/09/2026, date du jour 28/10/2026 -> 48 jours de retard
-    const echeanceEnRetard = {
-      id: 101,
+  it('refuse avant la tolérance et ouvre le dossier avec le montant réellement exigible après dépassement', () => {
+    const echeances = [
+      { id: 101, bailId: 1, mois: 9, annee: 2026, statut: 'IMPAYEE' as const, dateLimite: '2026-09-10', montant: 60000, montantPaye: 0, resteDu: 60000 },
+      { id: 102, bailId: 1, mois: 10, annee: 2026, statut: 'PARTIELLE' as const, dateLimite: '2026-10-10', montant: 60000, montantPaye: 35000, resteDu: 25000 },
+    ];
+    expect(montantEligiblePourDossier(echeances, 1, dateRef, 30)).toBe(60000);
+    expect(montantEligiblePourDossier([echeances[1]], 1, '2026-10-15', 30)).toBe(0);
+
+    const opened = ouvrirDossier([], {
       bailId: 1,
-      statut: 'IMPAYEE' as const,
-      dateLimite: '2026-09-10',
-      montant: 60000,
-      montantPaye: 0,
-      resteDu: 60000,
-    };
-
-    expect(estEnRetard(echeanceEnRetard, dateRef)).toBe(true);
-    const jours = joursDeRetard(echeanceEnRetard, dateRef);
-    expect(jours).toBe(48);
-    expect(jours > toleranceConfig).toBe(true);
-
-    // Simulation de l'ouverture du dossier
-    const dossier = {
-      id: 1,
-      bailId: echeanceEnRetard.bailId,
-      locataireId: 1,
-      dateOuverture: dateRef,
-      montantDu: echeanceEnRetard.resteDu,
-      etapeActuelle: 'RELANCE' as const,
-      fraisProcedure: 0,
-      clos: false,
-    };
-
-    expect(dossier.etapeActuelle).toBe('RELANCE');
-    expect(dossier.clos).toBe(false);
-    expect(dossier.montantDu).toBe(60000);
+      locataireId: 10,
+      montantDu: montantEligiblePourDossier(echeances, 1, dateRef, 30),
+      date: dateRef,
+      responsableId: 1,
+      dossierId: 1,
+      etapeId: 1,
+    });
+    expect(opened.ok).toBe(true);
+    if (!opened.ok) return;
+    expect(opened.dossier.montantDu).toBe(60000);
+    expect(opened.dossier.etapeActuelle).toBe('RELANCE');
+    expect(opened.premiereEtape.date).toBe(dateRef);
   });
 
-  it('2. Progression d’étape dans la procédure légale et imputation des frais', () => {
-    let dossier: DossierImpaye = {
+  it('enregistre les passages d’étape, dates, pièces et frais cumulés', () => {
+    let dossiers: DossierImpaye[] = [{
       id: 2,
       bailId: 2,
-      locataireId: 2,
+      locataireId: 20,
       dateOuverture: dateRef,
       montantDu: 120000,
-      etapeActuelle: 'RELANCE' as const,
+      etapeActuelle: 'RELANCE',
       fraisProcedure: 0,
       clos: false,
-    };
-
-    const historique: EtapeImpayeHistorique[] = [
-      {
-        id: 1,
-        dossierId: dossier.id,
-        etape: 'RELANCE' as const,
-        date: dateRef,
-        responsableId: 1,
-      },
-    ];
-
-    // Passage à Sommation de payer
-    dossier = {
-      ...dossier,
-      etapeActuelle: 'SOMMATION',
-      fraisProcedure: dossier.fraisProcedure + 15000, // 15 000 FCFA frais huissier
-    };
-    historique.push({
-      id: 2,
-      dossierId: dossier.id,
+    }];
+    let historique: EtapeImpayeHistorique[] = [{
+      id: 1,
+      dossierId: 2,
+      etape: 'RELANCE',
+      date: dateRef,
+      responsableId: 1,
+    }];
+    const sommation = avancerDossier(dossiers, historique, {
+      dossierId: 2,
       etape: 'SOMMATION',
       date: dateRef,
       responsableId: 1,
+      document: 'sommation.pdf',
+      frais: 15000,
+      etapeId: 2,
     });
+    expect(sommation.ok).toBe(true);
+    if (!sommation.ok) return;
+    dossiers = sommation.dossiers;
+    historique = sommation.historique;
 
-    expect(dossier.etapeActuelle).toBe('SOMMATION');
-    expect(dossier.fraisProcedure).toBe(15000);
-
-    // Passage à Mise en demeure
-    dossier = {
-      ...dossier,
-      etapeActuelle: 'MISE_EN_DEMEURE',
-      fraisProcedure: dossier.fraisProcedure + 10000,
-    };
-
-    expect(dossier.etapeActuelle).toBe('MISE_EN_DEMEURE');
-    expect(dossier.fraisProcedure).toBe(25000);
-    expect(historique.length).toBe(2);
+    const miseEnDemeure = avancerDossier(dossiers, historique, {
+      dossierId: 2,
+      etape: 'MISE_EN_DEMEURE',
+      date: dateRef,
+      responsableId: 1,
+      frais: 10000,
+      etapeId: 3,
+    });
+    expect(miseEnDemeure.ok).toBe(true);
+    if (!miseEnDemeure.ok) return;
+    expect(miseEnDemeure.dossiers[0].etapeActuelle).toBe('MISE_EN_DEMEURE');
+    expect(miseEnDemeure.dossiers[0].fraisProcedure).toBe(25000);
+    expect(miseEnDemeure.historique.map((entry) => entry.etape)).toEqual([
+      'RELANCE', 'SOMMATION', 'MISE_EN_DEMEURE',
+    ]);
+    expect(miseEnDemeure.historique[1].document).toBe('sommation.pdf');
   });
 
-  it('3. Règlement avant l’issue : dossier clos et dette soldée', () => {
-    let dossier = {
+  it('clôture le dossier quand le paiement solde la dette avant toute issue', () => {
+    const dossiers: DossierImpaye[] = [{
       id: 3,
       bailId: 3,
-      locataireId: 3,
+      locataireId: 30,
       dateOuverture: dateRef,
       montantDu: 80000,
-      etapeActuelle: 'MISE_EN_DEMEURE' as const,
+      etapeActuelle: 'MISE_EN_DEMEURE',
       fraisProcedure: 20000,
-      issue: undefined as string | undefined,
       clos: false,
-    };
-
-    // Le locataire règle la totalité de sa dette
-    const montantPaye = 80000;
-    const detteRestante = dossier.montantDu - montantPaye;
-
-    if (detteRestante === 0) {
-      dossier = {
-        ...dossier,
-        clos: true,
-        issue: 'REGLEMENT',
-      };
-    }
-
-    expect(detteRestante).toBe(0);
-    expect(dossier.clos).toBe(true);
-    expect(dossier.issue).toBe('REGLEMENT');
+    }];
+    const closed = cloturerDossiersRegles(
+      dossiers,
+      [{ id: 301, bailId: 3, mois: 10, annee: 2026, statut: 'SOLDEE', dateLimite: '2026-10-10', montant: 80000, montantPaye: 80000, resteDu: 0 }],
+      [{ id: 3, locataireId: 30, logementId: 1, dateEntree: '2026-01-01', loyerConvenu: 80000, moisCaution: 2, montantCaution: 160000, moisAvance: 2, montantAvance: 160000, fraisEntree: 80000, statut: 'ACTIF', dateCreation: '2026-01-01' }],
+      30,
+      dateRef
+    );
+    expect(closed[0].clos).toBe(true);
+    expect(closed[0].issue).toBe('REGLEMENT');
+    expect(closed[0].dateIssue).toBe(dateRef);
   });
 
-  it('4. Analyse Excel avec anomalies puis annulation en bloc (Rollback)', () => {
-    // Création d'un classeur fictif en mémoire avec les 5 anomalies
+  it('analyse les anomalies Excel puis annule réellement tous les enregistrements du lot', () => {
     const rows = [
-      {
-        Proprietaire: 'Propriétaire démo',
-        Telephone_Proprietaire: '+225 07 48 00 00 00',
-        Propriete: 'Résidence Les Palmiers',
-        Logement: 'Porte PAL-01',
-        Locataire: 'Locataire 01',
-        Telephone_Locataire: '+225 07 11 00 00 01',
-        Loyer_Mensuel: 60000,
-        Caution: 120000,
-        Loyer_Paye: 60000,
-        Statut: 'SOLDE',
-      },
-      {
-        // 1. Zéro ambigu
-        Proprietaire: 'Propriétaire démo',
-        Logement: 'Porte PAL-02',
-        Locataire: 'Locataire 02',
-        Telephone_Locataire: '+225 07 11 00 00 02',
-        Loyer_Mensuel: 60000,
-        Caution: 120000,
-        Loyer_Paye: 0,
-        Statut: 'OCCUPE',
-      },
-      {
-        // 2. Paiement avance
-        Proprietaire: 'Propriétaire démo',
-        Logement: 'Porte PAL-03',
-        Locataire: 'Locataire 03',
-        Telephone_Locataire: '+225 07 11 00 00 03',
-        Loyer_Mensuel: 50000,
-        Caution: 100000,
-        Loyer_Paye: 100000,
-        Statut: 'AVANCE',
-      },
-      {
-        // 3. Caution texte libre
-        Proprietaire: 'Propriétaire démo',
-        Logement: 'Porte PAL-04',
-        Locataire: 'Locataire 04',
-        Telephone_Locataire: '+225 07 11 00 00 04',
-        Loyer_Mensuel: 70000,
-        Caution: '2 mois remis en chèque',
-        Loyer_Paye: 70000,
-        Statut: 'SOLDE',
-      },
-      {
-        // 4. Même téléphone sous deux noms
-        Proprietaire: 'Propriétaire démo',
-        Logement: 'Porte PAL-05',
-        Locataire: 'Locataire 05',
-        Telephone_Locataire: '+225 07 99 88 77 66',
-        Loyer_Mensuel: 55000,
-        Caution: 110000,
-        Loyer_Paye: 55000,
-        Statut: 'SOLDE',
-      },
-      {
-        Proprietaire: 'Propriétaire démo',
-        Logement: 'Porte PAL-06',
-        Locataire: 'Locataire 06',
-        Telephone_Locataire: '+225 07 99 88 77 66',
-        Loyer_Mensuel: 55000,
-        Caution: 110000,
-        Loyer_Paye: 55000,
-        Statut: 'SOLDE',
-      },
-      {
-        // 5. Total incohérent
-        Proprietaire: 'TOTAL_RECAP',
-        Logement: 'TOTAL',
-        Locataire: 'TOTAL',
-        Loyer_Mensuel: 999000,
-        Caution: 0,
-        Loyer_Paye: 999000,
-        Statut: 'TOTAL',
-      },
+      { Proprietaire: 'Konan Brice', Telephone_Proprietaire: '+225 07 48 00 00 00', Propriete: 'Résidence des Palmiers', Logement: 'PAL-01', Locataire: 'Aminata Yao', Telephone_Locataire: '+225 07 11 00 00 01', Loyer_Mensuel: 60000, Caution: 120000, Loyer_Paye: 60000, Statut: 'SOLDE' },
+      { Proprietaire: 'Konan Brice', Logement: 'PAL-02', Locataire: 'Kassi Yedoh', Telephone_Locataire: '+225 07 11 00 00 02', Loyer_Mensuel: 60000, Caution: 120000, Loyer_Paye: 0, Statut: 'OCCUPE' },
+      { Proprietaire: 'Konan Brice', Logement: 'PAL-03', Locataire: 'Aya Kouassi', Telephone_Locataire: '+225 07 11 00 00 03', Loyer_Mensuel: 50000, Caution: 100000, Loyer_Paye: 100000, Statut: 'AVANCE' },
+      { Proprietaire: 'Konan Brice', Logement: 'PAL-04', Locataire: 'Yao N’Dri', Telephone_Locataire: '+225 07 11 00 00 04', Loyer_Mensuel: 70000, Caution: '2 mois remis en chèque', Loyer_Paye: 70000, Statut: 'SOLDE' },
+      { Proprietaire: 'Konan Brice', Logement: 'PAL-05', Locataire: 'Brice Koffi', Telephone_Locataire: '+225 07 99 88 77 66', Loyer_Mensuel: 55000, Caution: 110000, Loyer_Paye: 55000, Statut: 'SOLDE' },
+      { Proprietaire: 'Konan Brice', Logement: 'PAL-06', Locataire: 'Mariam Dago', Telephone_Locataire: '+225 07 99 88 77 66', Loyer_Mensuel: 55000, Caution: 110000, Loyer_Paye: 55000, Statut: 'SOLDE' },
+      { Proprietaire: 'TOTAL_RECAP', Logement: 'TOTAL', Locataire: 'TOTAL', Loyer_Mensuel: 999000, Caution: 0, Loyer_Paye: 999000, Statut: 'TOTAL' },
     ];
-
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet(rows);
-    XLSX.utils.book_append_sheet(wb, ws, 'Feuille1');
-    const buffer = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
-
-    // Analyse sans écriture
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), 'Feuille1');
+    const buffer = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' });
     const analyse = analyserFichierExcel(buffer, 'test-anomalies.xlsx');
-    expect(analyse.totalLignes).toBe(6); // 6 logements réels hors ligne de total
-    expect(analyse.anomalies.length).toBeGreaterThanOrEqual(4);
+    expect(analyse.totalLignes).toBe(6);
+    expect(analyse.anomalies.map((anomaly) => anomaly.type)).toEqual(
+      expect.arrayContaining(['ZERO_AMBIGU', 'PAIEMENT_AVANCE', 'CAUTION_TEXTE', 'TELEPHONE_DOUBLON', 'TOTAL_INCOHERENT'])
+    );
 
-    // Vérification des types d'anomalies détectées
-    const types = analyse.anomalies.map((a) => a.type);
-    expect(types).toContain('ZERO_AMBIGU');
-    expect(types).toContain('PAIEMENT_AVANCE');
-    expect(types).toContain('CAUTION_TEXTE');
-    expect(types).toContain('TELEPHONE_DOUBLON');
-    expect(types).toContain('TOTAL_INCOHERENT');
-
-    // Simulation de l'écriture avec lot
-    const batchId = 'BATCH-TEST-001';
-    let baseLocataires = [{ id: 1, nom: 'Existant' }];
-    const nouveauxLocataires = [
-      { id: 2, nom: 'Locataire 01', batchId },
-      { id: 3, nom: 'Locataire 02', batchId },
-    ];
-
-    baseLocataires = [...baseLocataires, ...nouveauxLocataires];
-    expect(baseLocataires.length).toBe(3);
-
-    // Annulation en bloc (Rollback)
-    baseLocataires = baseLocataires.filter((l: any) => l.batchId !== batchId);
-    expect(baseLocataires.length).toBe(1);
-    expect(baseLocataires[0].nom).toBe('Existant');
+    const batch: ImportBatch = {
+      id: 'BATCH-TEST-001',
+      date: dateRef,
+      fichierNom: 'test-anomalies.xlsx',
+      lignesImportees: 2,
+      anomaliesTraitees: 5,
+      utilisateurId: 1,
+      statut: 'VALIDE',
+      createdLocataireIds: [2, 3],
+      createdLogementIds: [2, 3],
+      createdBailIds: [2, 3],
+    };
+    const result = annulerLotImport(
+      batch,
+      [
+        { id: 1, code: 'LOC-0001', nom: 'Kouassi', prenom: 'Aminata', telephone: '0700000000', typeIdentite: 'CNI', numeroIdentite: 'C0001', dateCreation: dateRef },
+        { id: 2, code: 'LOC-0002', nom: 'Yedoh', prenom: 'Kassi', telephone: '0700000002', typeIdentite: 'CNI', numeroIdentite: 'C0002', dateCreation: dateRef },
+        { id: 3, code: 'LOC-0003', nom: 'Dago', prenom: 'Mariam', telephone: '0700000003', typeIdentite: 'CNI', numeroIdentite: 'C0003', dateCreation: dateRef },
+      ],
+      [
+        { id: 1, code: 'PAL-01', proprieteId: 1, designation: 'PAL-01', type: 'Studio', loyerMensuel: 50000, statut: 'OCCUPE' },
+        { id: 2, code: 'PAL-02', proprieteId: 1, designation: 'PAL-02', type: 'Studio', loyerMensuel: 50000, statut: 'OCCUPE' },
+        { id: 3, code: 'PAL-03', proprieteId: 1, designation: 'PAL-03', type: 'Studio', loyerMensuel: 50000, statut: 'OCCUPE' },
+      ],
+      [
+        { id: 1, locataireId: 1, logementId: 1, dateEntree: dateRef, loyerConvenu: 50000, moisCaution: 2, montantCaution: 100000, moisAvance: 2, montantAvance: 100000, fraisEntree: 50000, statut: 'ACTIF', dateCreation: dateRef },
+        { id: 2, locataireId: 2, logementId: 2, dateEntree: dateRef, loyerConvenu: 50000, moisCaution: 2, montantCaution: 100000, moisAvance: 2, montantAvance: 100000, fraisEntree: 50000, statut: 'ACTIF', dateCreation: dateRef },
+        { id: 3, locataireId: 3, logementId: 3, dateEntree: dateRef, loyerConvenu: 50000, moisCaution: 2, montantCaution: 100000, moisAvance: 2, montantAvance: 100000, fraisEntree: 50000, statut: 'ACTIF', dateCreation: dateRef },
+      ]
+    );
+    expect(result.locataires.map((item) => item.id)).toEqual([1]);
+    expect(result.logements.map((item) => item.id)).toEqual([1]);
+    expect(result.baux.map((item) => item.id)).toEqual([1]);
+    expect(result.batch.statut).toBe('ANNULE_ROLLBACK');
   });
 });

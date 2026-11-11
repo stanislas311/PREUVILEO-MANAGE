@@ -16,12 +16,12 @@ describe('Règle Métier US-045 & RG-30 : Retard dynamique calculé', () => {
 
   it('Une échéance IMPAYEE passée après le 10 est EN RETARD avec calcul des jours', () => {
     // Cas d'un locataire démo : échéance au 10/10/2026, date du jour au 28/10/2026
-    const echeanceYaoSerge: Pick<Echeance, 'statut' | 'dateLimite'> = {
+    const echeanceFictive: Pick<Echeance, 'statut' | 'dateLimite'> = {
       statut: 'IMPAYEE',
       dateLimite: '2026-10-10',
     };
-    expect(estEnRetard(echeanceYaoSerge, dateReferenceAujourdhui)).toBe(true);
-    expect(joursDeRetard(echeanceYaoSerge, dateReferenceAujourdhui)).toBe(18);
+    expect(estEnRetard(echeanceFictive, dateReferenceAujourdhui)).toBe(true);
+    expect(joursDeRetard(echeanceFictive, dateReferenceAujourdhui)).toBe(18);
   });
 
   it('Une échéance PARTIELLE après le 10 est ÉGALEMENT EN RETARD (solde restant)', () => {

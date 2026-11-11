@@ -29,6 +29,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { montantEligiblePourDossier } from '@/services/arrearsService';
 
 export const ArrearsPage: React.FC = () => {
   const { state, ouvrirDossierImpaye } = useAppStore();
@@ -77,6 +78,16 @@ export const ArrearsPage: React.FC = () => {
       })
       .sort((a, b) => b.jours - a.jours);
   }, [state.echeances, state.baux, state.locataires, state.logements, state.proprietes, dateRef]);
+  const bauxEligiblesPourDossier = state.baux.filter(
+    (bail) =>
+      bail.statut === 'ACTIF' &&
+      montantEligiblePourDossier(
+        state.echeances,
+        bail.id,
+        dateRef,
+        state.config.toleranceRetardJours
+      ) > 0
+  );
 
   // 2. Répartition par ancienneté (Barres empilées / anneau monochrome)
   const distributionParAnciennete = useMemo(() => {
@@ -479,7 +490,11 @@ export const ArrearsPage: React.FC = () => {
               <Button variant="outline" onClick={() => setShowOpenModal(false)}>
                 Annuler
               </Button>
-              <Button variant="accent" onClick={handleOpenDossier}>
+              <Button
+                variant="accent"
+                onClick={handleOpenDossier}
+                disabled={!selectedBailToOpen || !bauxEligiblesPourDossier.some((bail) => bail.id === Number(selectedBailToOpen))}
+              >
                 Ouvrir le dossier
               </Button>
             </>
@@ -490,8 +505,7 @@ export const ArrearsPage: React.FC = () => {
               label="Sélectionner le bail / locataire concerné"
               value={selectedBailToOpen}
               onChange={(e) => setSelectedBailToOpen(Number(e.target.value))}
-              options={state.baux
-                .filter((b) => b.statut === 'ACTIF')
+              options={bauxEligiblesPourDossier
                 .map((b) => {
                   const loc = state.locataires.find((l) => l.id === b.locataireId);
                   const log = state.logements.find((l) => l.id === b.logementId);
@@ -501,10 +515,15 @@ export const ArrearsPage: React.FC = () => {
 
                   return {
                     value: b.id,
-                    label: `${loc?.prenom || ''} ${loc?.nom || ''} · ${log?.designation || ''} (${formatFCFA(unpaidSum || b.loyerConvenu)} en retard)`,
+                    label: `${loc?.prenom || ''} ${loc?.nom || ''} · ${log?.designation || ''} (${formatFCFA(unpaidSum || b.loyerConvenu)} après tolérance)`,
                   };
                 })}
             />
+            {!bauxEligiblesPourDossier.length && (
+              <p className="text-[12px] text-slate-500">
+                Aucun bail actif ne dépasse la tolérance de {state.config.toleranceRetardJours} jours.
+              </p>
+            )}
 
             <Input
               label="Motif / Note d'ouverture"

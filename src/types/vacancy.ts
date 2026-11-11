@@ -1,4 +1,4 @@
-export type StatutVisite = 'PLANIFIEE' | 'EFFECTUEE' | 'ANNULEE';
+export type StatutVisite = 'PLANIFIEE' | 'EFFECTUEE' | 'ANNULEE' | 'ACCEPTEE';
 
 export interface Candidat {
   id: number;
@@ -6,12 +6,23 @@ export interface Candidat {
   prenom: string;
   telephone: string;
   logementViseId: number;
-  dateVisite?: string; // AAAA-MM-JJ
-  heureVisite?: string; // HH:mm
-  canalContact?: 'TELEPHONE' | 'WHATSAPP';
+  dateVisite: string;
+  heureVisite: string;
+  canalContact: 'APPEL' | 'WHATSAPP';
+  agentId: number;
   statutVisite: StatutVisite;
   transformeEnLocataire: boolean;
   locataireId?: number;
   enregistreParId: number;
   dateEnregistrement: string;
+  encaissementVisiteId?: number;
+}
+
+export interface EncaissementVisite {
+  id: number;
+  candidatId: number;
+  montant: number;
+  dateEncaissement: string;
+  mode: 'ESPECES' | 'MOBILE_MONEY';
+  utilisateurId: number;
 }

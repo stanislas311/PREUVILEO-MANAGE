@@ -12,6 +12,7 @@ import {
   Utilisateur,
   Role,
   Caution,
+  Candidat,
 } from '@/types';
 
 /* ==========================================================================
@@ -32,6 +33,10 @@ export const SEED_ROLES: Role[] = [
       { fonction: 'TRAVAUX', niveau: 'MODIFICATION' },
       { fonction: 'IMPAYES', niveau: 'MODIFICATION' },
       { fonction: 'ADMINISTRATION', niveau: 'MODIFICATION' },
+      { fonction: 'RAPPORTS', niveau: 'MODIFICATION' },
+      { fonction: 'JOURNAL', niveau: 'MODIFICATION' },
+      { fonction: 'SAUVEGARDES', niveau: 'MODIFICATION' },
+      { fonction: 'VACANTS', niveau: 'MODIFICATION' },
     ],
   },
   {
@@ -47,6 +52,10 @@ export const SEED_ROLES: Role[] = [
       { fonction: 'TRAVAUX', niveau: 'MODIFICATION' },
       { fonction: 'IMPAYES', niveau: 'MODIFICATION' },
       { fonction: 'ADMINISTRATION', niveau: 'AUCUN' },
+      { fonction: 'RAPPORTS', niveau: 'LECTURE' },
+      { fonction: 'JOURNAL', niveau: 'AUCUN' },
+      { fonction: 'SAUVEGARDES', niveau: 'AUCUN' },
+      { fonction: 'VACANTS', niveau: 'MODIFICATION' },
     ],
   },
   {
@@ -54,14 +63,10 @@ export const SEED_ROLES: Role[] = [
     nom: 'Agent',
     protege: false,
     droits: [
-      { fonction: 'PROPRIETAIRES', niveau: 'LECTURE' },
-      { fonction: 'LOGEMENTS', niveau: 'LECTURE' },
-      { fonction: 'LOCATAIRES', niveau: 'LECTURE' },
-      { fonction: 'PAIEMENTS', niveau: 'AUCUN' },
-      { fonction: 'VERSEMENTS', niveau: 'AUCUN' },
-      { fonction: 'TRAVAUX', niveau: 'AUCUN' },
-      { fonction: 'IMPAYES', niveau: 'LECTURE' },
-      { fonction: 'ADMINISTRATION', niveau: 'AUCUN' },
+      { fonction: 'VACANTS', niveau: 'MODIFICATION' },
+      { fonction: 'RAPPORTS', niveau: 'AUCUN' },
+      { fonction: 'JOURNAL', niveau: 'AUCUN' },
+      { fonction: 'SAUVEGARDES', niveau: 'AUCUN' },
     ],
   },
 ];
@@ -95,6 +100,50 @@ export const SEED_USERS: Utilisateur[] = [
     bloque: false,
     derniereConnexion: '2026-10-28T09:15:00Z',
     proprietesAutorisees: [1, 2, 3, 4, 5], // 5 propriétés autorisées comme dans Administration.png
+  },
+  {
+    id: 3,
+    nom: 'Kouassi',
+    prenom: 'Aya',
+    identifiant: 'agent.bonoua',
+    motDePasse: 'bonoua2026',
+    role: SEED_ROLES[2],
+    actif: true,
+    echecsConnexion: 0,
+    bloque: false,
+  },
+];
+
+export const SEED_CANDIDATS: Candidat[] = [
+  {
+    id: 1,
+    nom: 'Dago',
+    prenom: 'Mariam',
+    telephone: '07 11 22 33 44',
+    logementViseId: 5,
+    dateVisite: '2026-11-09',
+    heureVisite: '10:00',
+    canalContact: 'WHATSAPP',
+    agentId: 3,
+    statutVisite: 'PLANIFIEE',
+    transformeEnLocataire: false,
+    enregistreParId: 3,
+    dateEnregistrement: '2026-10-28',
+  },
+  {
+    id: 2,
+    nom: 'Yedoh',
+    prenom: 'Kassi',
+    telephone: '05 22 33 44 55',
+    logementViseId: 11,
+    dateVisite: '2026-11-06',
+    heureVisite: '14:30',
+    canalContact: 'APPEL',
+    agentId: 3,
+    statutVisite: 'EFFECTUEE',
+    transformeEnLocataire: false,
+    enregistreParId: 3,
+    dateEnregistrement: '2026-10-27',
   },
 ];
 

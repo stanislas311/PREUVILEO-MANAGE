@@ -264,7 +264,7 @@ export const LoginPage: React.FC = () => {
                       [
                         ['directrice', 'Clarisse N’Guessan', 'Directrice'],
                         ['gestionnaire', 'Armand Yapi', 'Gestionnaire'],
-                        ['agent', "Agent d'accueil", 'Accueil'],
+                        ['agent', 'Aya Kouassi', 'Agent'],
                       ] as const
                     ).map(([key, name, role]) => (
                       <button

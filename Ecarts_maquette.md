@@ -71,17 +71,17 @@ Ce document recense tous les formulaires, fenêtres modales, dialogues d'alerte 
 
 #### Synthèse Lot 3 — points A1 à A9
 
-| Point | Correction / résultat |
-|---|---|
-| **A1** | Frais d’agence calculés selon le mandat et son taux applicable. |
-| **A2** | Taux conservé sur le versement pour préserver l’historique après modification du mandat. |
-| **A3** | Frais d’entrée répartissables entre deux ou trois parties, avec validation du total. |
-| **A4** | Calcul du net propriétaire : loyers encaissés moins frais d’agence et travaux imputables. |
-| **A5** | Relevé propriétaire imprimable en A4 avec détail de la période et zone de signature. |
-| **A6** | Enregistrement du versement, de sa date et de son mode, avec état « à verser / versé ». |
-| **A7** | Clôture mensuelle et traçabilité des corrections ultérieures. |
-| **A8** | Liste et rappel des versements à effectuer à l’approche du 15. |
-| **A9** | Enregistrement des travaux et justificatifs, puis imputation au versement ou à la caution. |
+| Point | État | Fichier(s) / preuve | Test associé |
+|---|---|---|---|
+| **A1** | Fait | `src/services/disbursementService.ts` | `src/tests/disbursementService.test.ts` — cohérence par propriétaire |
+| **A2** | Fait | `src/services/disbursementService.ts`, `src/types/disbursement.ts` | `src/tests/disbursementService.test.ts` — taux appliqué conservé |
+| **A3** | Fait | `src/components/modals/LeaseCreateModal.tsx`, `src/utils/financialCalculations.ts` | `src/tests/financialCalculations.test.ts` — répartitions à 2/3 parties |
+| **A4** | Fait | `src/services/disbursementService.ts` | `src/tests/disbursementService.test.ts` — calcul du net et travaux |
+| **A5** | Fait | `src/pages/disbursements/DisbursementsPage.tsx`, `src/styles/printA4.css` | Capture [Versements 1×](./captures/versements@1x.png) ; pas de test automatisé d’impression |
+| **A6** | Fait | `src/store/useAppStore.ts` — date, mode et statut du versement | Pas de test ciblé du changement de statut |
+| **A7** | Partiel | `src/store/useAppStore.ts` — clôture et trace de correction ; les montants figés ne sont pas recalculés | Pas de test ciblé de clôture/correction |
+| **A8** | Fait | `src/pages/disbursements/DisbursementsPage.tsx` | Capture [Versements 1×](./captures/versements@1x.png) ; pas de test ciblé du rappel calendaire |
+| **A9** | Partiel | `src/pages/works/WorksPage.tsx`, `src/store/useAppStore.ts` — justificatifs sous forme de références locales | Pas de test ciblé des travaux et de leur pièce justificative |
 
 Captures : [Versements](./captures/versements@1x.png) · [Travaux](./captures/travaux@1x.png).
 
@@ -93,8 +93,8 @@ Captures : [Versements](./captures/versements@1x.png) · [Travaux](./captures/tr
 |---|---|---|
 | **US-045–046 · Retards et liste des impayés** | **Fait** | Calcul dynamique à partir de la date de référence, liste par locataire/logement, montant restant et ancienneté. |
 | **US-047 · Relance amiable** | **Partiel** | Message personnalisé copiable manuellement ; aucun envoi automatique ni journal de relance effectuée. |
-| **US-048 · Ouverture d’un dossier** | **Partiel** | Dossier lié au bail et à son historique ; le bouton permet encore une ouverture manuelle avant que le délai de tolérance ne soit imposé comme garde-fou. |
-| **US-049 · Étapes de procédure** | **Partiel** | Étapes, responsable, date, frais et référence de document sont historisés ; la pièce jointe est une référence de fichier, pas un téléversement. Sommation et huissier sont réservés à la directrice. |
+| **US-048 · Ouverture d’un dossier** | **Fait** | Garde-fou calculé avec la tolérance paramétrée ; aucun dossier n’est créé si aucune échéance ne la dépasse. Couvert par `src/tests/lot4ArrearsAndExcel.test.ts`. |
+| **US-049 · Étapes de procédure** | **Partiel** | Étapes, responsable, date, frais et référence de document sont historisés et testés ; la pièce jointe reste une référence de fichier, pas un téléversement. Sommation et huissier sont réservés à la directrice. |
 | **US-050 · Courriers de procédure** | **Fait (modèles)** | Sommation et mise en demeure préremplies, imprimables en A4 ; modèles signalés comme devant être validés par la direction ou un professionnel compétent. |
 | **US-051 · Frais de procédure** | **Partiel** | Frais enregistrés dans le dossier ; leur intégration automatique au relevé propriétaire reste à confirmer. |
 | **US-052 · Clôture et issue** | **Fait** | Règlement, expulsion sans recouvrement ou poursuite, avec date et commentaire de clôture. |
@@ -103,6 +103,42 @@ Captures : [Versements](./captures/versements@1x.png) · [Travaux](./captures/tr
 
 Captures : [Impayés](./captures/impayes@1x.png) · [Import Excel](./captures/import-excel@1x.png).
 
+### Lots 5 et 6 — rapports, sauvegardes et candidats
+
+- L’état journalier calcule la ventilation, le total du jour et le cumul mensuel ; le test `src/tests/reportService.test.ts` vérifie les paiements annulés et les frais de visite. La page affiche un état vide sans encaissement. Sauvegarde/restauration et filtres du journal sont dans `src/pages/reports/ReportsPage.tsx`.
+- Les exports XLSX sont générés localement avec colonnes nommées ; les montants restent numériques. PDF/fiche A4 passe par l’impression du navigateur. Les jeux de données sont limités par droits fonctionnels et périmètre de propriété.
+- Vacants, candidats, accord, frais de visite et conversion en bail sont dans `src/pages/vacancies/VacanciesPage.tsx` et `src/services/vacancyService.ts`. L’Agent ne voit que la navigation « Vacants » ; les opérations du store contrôlent aussi le droit et le périmètre.
+- Captures Playwright aux échelles 1× et 2× : [Rapports 1×](./captures/rapports@1x.png), [Rapports 2×](./captures/rapports@2x.png), [Vacants 1×](./captures/vacants@1x.png), [Vacants 2×](./captures/vacants@2x.png), [suivi des visites](./captures/vacants-suivi-des-visites@1x.png), et captures dédiées des états vides, chargement et erreur (`rapports-vide`, `rapports-chargement`, `rapports-erreur`, `vacants-sans-logement-libre`, `vacants-chargement`, `vacants-erreur`, chacune en 1× et 2× sous `captures/`).
+- Le script `scripts/capture-lots5-6.mjs` vérifie la police réellement chargée (`Inter Variable`, `document.fonts.check('16px Inter')`), compare le total de caisse aux lignes affichées et ouvre l’export XLSX pour confirmer qu’un montant est de type numérique. Une restauration réelle a aussi été testée : après modification d’un logement, l’état sauvegardé est rétabli et apparaît sur la page Vacants sans rechargement.
+- PDF A4 produit par Playwright : [fiche de caisse du 28/10/2026](./captures/fiche-caisse-2026-10-28.pdf). Les exports PDF des listes restent imprimés par le navigateur.
+
+### Inventaire des tests exécutés
+
+Dernière exécution : **43 tests réussis, 0 échec, 11 fichiers**. Les trois nouveaux tests Lot 5/6 portent le total de 40 à 43.
+
+| Fichier | Tests |
+|---|---:|
+| `src/tests/financialCalculations.test.ts` | 6 |
+| `src/tests/disbursementService.test.ts` | 4 |
+| `src/tests/dashboardCoherence.test.ts` | 4 |
+| `src/tests/leaseService.test.ts` | 4 |
+| `src/tests/paymentService.test.ts` | 7 |
+| `src/tests/reactivityStore.test.ts` | 2 |
+| `src/tests/lot4ArrearsAndExcel.test.ts` | 4 |
+| `src/tests/echeanceRetard.test.ts` | 5 |
+| `src/tests/numberToWords.test.ts` | 4 |
+| `src/tests/reportService.test.ts` | 1 |
+| `src/tests/vacancyService.test.ts` | 2 |
+| **Total** | **43** |
+
+Les limites précises restantes (tests absents, ancien format de sauvegarde, références de justificatifs locales) sont signalées dans [Tableau_couverture.md](./Tableau_couverture.md).
+
+### Confidentialité et bundle
+
+- Le fichier source sous `Cadrage/12bdc381-600e-4990-a69f-098e9a3d5d79` est ignoré par Git ; `git check-ignore` l’a confirmé. Les scripts temporaires `fix-store.mjs` et `patch-store.mjs` ne sont pas suivis et ont été supprimés localement.
+- Le classeur d’exemple `public/sample-import-ramia.xlsx` a été régénéré avec des noms fictifs. Recherche ciblée : aucun des libellés/personnes signalés précédemment (`Locataire 01`, `Propriétaire démo`, `Mme Guei`, `YaoSerge`, `Agent d'accueil`) ne reste dans les sources, scripts ou documents vérifiés.
+- `npm run build` ne signale plus de chunk supérieur à 500 kB ; les pages sont chargées via `React.lazy`. Le bundle Excel reste séparé.
+
 ### 1.7 Modèle de quittance — comparaison au carnet
 
 La photo source au nom masqué est conservée dans [`docs/modeles/quittance-carnet-masque.png`](./docs/modeles/quittance-carnet-masque.png). Le rendu écran et la sortie imprimable sont comparés côte à côte dans [`docs/modeles/comparaison-quittance.png`](./docs/modeles/comparaison-quittance.png) ; le PDF A4 est [`docs/modeles/quittance-a4.pdf`](./docs/modeles/quittance-a4.pdf).
@@ -110,6 +146,17 @@ La photo source au nom masqué est conservée dans [`docs/modeles/quittance-carn
 Les écarts demandés sont corrigés : « Reçu de : », deux lignes pointillées pour le montant en lettres et le motif, activités sur deux lignes rouges, titre renforcé, montants Avance/Reste réservés aux paiements partiels (et aux valeurs d’avance d’entrée), annulation confirmée avec motif obligatoire, motif modifiable avant émission puis verrouillé, fenêtre à marges arrondies limitée à 90 % de l’écran avec défilement interne. Les données de démonstration utilisent des identités fictives ; les libellés génériques restent uniquement dans l’exemple d’import Excel.
 
 Écarts résiduels observés : le carnet montre « Reçu de M. », remplacé ici par « Reçu de : » conformément à la correction demandée ; le numéro affiché (0004522) est celui du jeu de démonstration et le numéro de départ reste réglable dans les paramètres (la photo montre 0000071). Le nom masqué est remplacé par un nom fictif. La typographie imprimée est numérique et la signature reste à faire à la main ; l’application ne reproduit ni l’écriture manuscrite ni la perspective/texture de la photo.
+
+| Correction | État | Fichier / test associé |
+|---|---|---|
+| « Reçu de : » sans civilité | Fait | `src/components/rents/QuittancePreview.tsx` ; capture comparative ci-dessus |
+| Deux lignes de pointillés pour montant et motif | Fait | `src/components/rents/QuittancePreview.tsx`, styles quittance ; capture comparative ci-dessus |
+| Ligne d’activités rouge divisée en deux | Fait | `src/components/rents/QuittancePreview.tsx` ; capture comparative ci-dessus |
+| Titre bleu renforcé, graisse 700 et agrandi | Fait | `src/components/rents/QuittancePreview.tsx` ; capture comparative ci-dessus |
+| Avance/Reste chiffrés sur paiement partiel, « / » sinon | Fait | `src/services/paymentService.ts`, `src/components/rents/QuittancePreview.tsx`, `src/tests/paymentService.test.ts` |
+| Annulation nommée, confirmée, motif obligatoire | Fait | `src/pages/rents/RentsPage.tsx`, `src/tests/paymentService.test.ts` |
+| Motif éditable avant émission puis verrouillé | Fait | `src/pages/rents/RentsPage.tsx`, `src/components/rents/QuittancePreview.tsx` ; pas de test UI dédié |
+| Fenêtre à marges, coins arrondis, hauteur 90 %, scroll interne | Fait | `src/components/rents/QuittancePreview.tsx` ; captures [1280×720](./captures/quittance-preview-1280x720.png) et [1920×1080](./captures/quittance-preview-1920x1080.png) |
 
 ---
 
