@@ -155,73 +155,73 @@ Ce document référence l'intégralité des 66 user stories du Backlog produit (
 
 ## Statut réel des 66 stories
 
-`Fait` signifie que le comportement principal est présent ; `Partiel` signale une limite fonctionnelle ou une preuve de test absente. La colonne « Preuve » indique le code ou le test le plus directement associé.
+`Fait` indique un parcours principal implémenté et une preuve associée; `Partiel` indique une limite fonctionnelle ou une preuve manquante; `Simulé` indique un comportement local / fictif sans service de production. « Aucun test ciblé » est explicite lorsqu'il n'existe pas de test Vitest identifié.
 
-| ID | Statut | Preuve principale |
-|---|---|---|
-| US-001 | Fait | `src/pages/owners/OwnerListPage.tsx` |
-| US-002 | Fait | `src/types/owner.ts`, `src/pages/settings/SettingsPage.tsx` |
-| US-003 | Fait | `src/pages/owners/OwnerListPage.tsx` |
-| US-004 | Fait | `src/pages/owners/PropertyDetailPage.tsx` |
-| US-005 | Fait | `src/components/modals/TenantModalForm.tsx` |
-| US-006 | Partiel | `src/services/leaseService.ts` — création/clôture présentes, renouvellement autonome non vérifié |
-| US-007 | Partiel | `src/pages/tenants/TenantDetailPage.tsx` — états des lieux/photo non complets |
-| US-008 | Partiel | Révision du loyer rétroactive/future non couverte par un test ciblé |
-| US-009 | Fait | Filtres de listes et barre de recherche |
-| US-010 | Fait | `src/data/seedData.ts`, `src/pages/auth/LoginPage.tsx` |
-| US-011 | Fait | Authentification et tests Vitest |
-| US-012 | Fait | `src/pages/admin/AdministrationPage.tsx` |
-| US-013 | Partiel | `src/pages/admin/AdministrationPage.tsx` — matrice présente, exhaustivité des droits non testée |
-| US-014 | Partiel | `src/utils/permissions.ts` — périmètre implémenté, couverture partielle |
-| US-015 | Partiel | Récupération locale simulée, pas de canal de récupération externe |
-| US-016 | Fait | `src/store/useAppStore.ts` — opérations tracées |
-| US-017 | Fait | `src/pages/settings/SettingsPage.tsx` |
-| US-018 | Fait | `src/services/leaseService.ts`, `src/tests/leaseService.test.ts` |
-| US-019 | Fait | `src/pages/rents/PaymentDrawer.tsx`, `src/tests/paymentService.test.ts` |
-| US-020 | Fait | `src/utils/financialCalculations.ts`, `src/tests/financialCalculations.test.ts` |
-| US-021 | Fait | `src/tests/paymentService.test.ts` |
-| US-022 | Fait | `src/pages/tenants/TenantDetailPage.tsx` |
-| US-023 | Fait | `src/tests/paymentService.test.ts` |
-| US-024 | Fait | `src/pages/rents/RentsPage.tsx` |
-| US-025 | Fait | `src/components/receipts/QuittancePreview.tsx` |
-| US-026 | Fait | `src/utils/numberToWords.ts`, `src/tests/numberToWords.test.ts` |
-| US-027 | Fait | `src/services/quittanceNumberService.ts`, `src/tests/paymentService.test.ts` |
-| US-028 | Fait | Impression navigateur et styles A4 |
-| US-029 | Fait | Annulation logique avec motif et numéro conservé |
-| US-030 | Fait | `src/services/leaseService.ts`, `src/tests/leaseService.test.ts` |
-| US-031 | Fait | `src/pages/tenants/TenantDetailPage.tsx` |
-| US-032 | Fait | `src/tests/leaseService.test.ts` |
-| US-033 | Fait | `src/utils/financialCalculations.ts`, `src/tests/financialCalculations.test.ts` |
-| US-034 | Fait | `src/services/disbursementService.ts`, `src/tests/disbursementService.test.ts` |
-| US-035 | Fait | `src/types/disbursement.ts`, `src/tests/disbursementService.test.ts` |
-| US-036 | Fait | `src/components/modals/LeaseCreateModal.tsx`, `src/tests/financialCalculations.test.ts` |
-| US-037 | Fait | `src/tests/disbursementService.test.ts` |
-| US-038 | Fait | `src/pages/disbursements/DisbursementsPage.tsx` |
-| US-039 | Partiel | Enregistrement présent ; pas de test ciblé du changement de statut |
-| US-040 | Partiel | Clôture et journal présents ; correction ultérieure ne recalcule pas les chiffres figés |
-| US-041 | Fait | `src/pages/disbursements/DisbursementsPage.tsx` |
-| US-042 | Fait | `src/pages/works/WorksPage.tsx` |
-| US-043 | Partiel | Références de fichiers locales simulées, pièces non téléversées |
-| US-044 | Fait | `src/services/disbursementService.ts`, `src/tests/disbursementService.test.ts` |
-| US-045 | Fait | `src/utils/dateUtils.ts`, `src/tests/echeanceRetard.test.ts` |
-| US-046 | Fait | `src/pages/arrears/ArrearsPage.tsx` |
-| US-047 | Partiel | Texte copiable, pas d'envoi ni de journal des relances |
-| US-048 | Fait | `src/services/arrearsService.ts`, `src/tests/lot4ArrearsAndExcel.test.ts` |
-| US-049 | Partiel | Étapes historisées et testées ; pièces jointes conservées comme références locales |
-| US-050 | Fait | Courriers imprimables dans `src/pages/arrears/ArrearsPage.tsx` |
-| US-051 | Partiel | Frais enregistrés, intégration automatique au relevé propriétaire non réalisée |
-| US-052 | Fait | `src/services/arrearsService.ts`, `src/tests/lot4ArrearsAndExcel.test.ts` |
-| US-053 | Partiel | Paramètres disponibles ; pénalité non appliquée au calcul de dette |
-| US-054 | Fait | `src/services/importBatchService.ts`, `src/tests/lot4ArrearsAndExcel.test.ts` |
-| US-055 | Fait | `src/pages/dashboard/DashboardPage.tsx`, `src/tests/dashboardCoherence.test.ts` |
-| US-056 | Fait | `src/pages/reports/ReportsPage.tsx` — listes et relevés filtrés par droits |
-| US-057 | Fait | `src/services/reportService.ts`, `src/tests/reportService.test.ts` |
-| US-058 | Partiel | Sauvegarde/restauration locale et journal présentes ; compatibilité des anciens formats non assurée |
-| US-059 | Partiel | Disponibilité modifiable ; date de libération fixée à la date de référence, non éditable |
-| US-060 | Fait | `src/pages/vacancies/VacanciesPage.tsx`, `src/services/vacancyService.ts` |
-| US-061 | Fait | Suivi des statuts et frais dans `src/pages/vacancies/VacanciesPage.tsx` |
-| US-062 | Fait | Création du locataire et bail prérempli après accord et encaissement |
-| US-063 | Fait | Durée de vacance calculée dans `src/pages/vacancies/VacanciesPage.tsx` |
-| US-064 | Fait | Tests Vitest de calculs monétaires entiers |
-| US-065 | Fait | Paiements et quittances annulés logiquement, sans suppression financière |
-| US-066 | Partiel | Build hors ligne et polices locales ; installation autonome en moins de 30 min non mesurée |
+| ID | Statut | Preuve de code | Test associé |
+|---|---|---|---|
+| US-001 | Fait | `src/pages/owners/OwnerListPage.tsx` | Aucun test ciblé |
+| US-002 | Fait | `src/types/owner.ts`, `src/pages/settings/SettingsPage.tsx` | Aucun test ciblé |
+| US-003 | Fait | `src/pages/owners/OwnerListPage.tsx` | Aucun test ciblé |
+| US-004 | Fait | `src/pages/owners/PropertyDetailPage.tsx` | Aucun test ciblé |
+| US-005 | Fait | `src/components/modals/TenantModalForm.tsx` | Aucun test ciblé |
+| US-006 | Partiel | `src/services/leaseService.ts` — création/clôture présentes, renouvellement autonome non vérifié | `src/tests/leaseService.test.ts` — création/échéances, pas renouvellement complet |
+| US-007 | Partiel | `src/pages/tenants/TenantDetailPage.tsx` — états des lieux/photos non complets | Aucun test ciblé |
+| US-008 | Partiel | Révision du loyer rétroactive/future non vérifiée | Aucun test ciblé |
+| US-009 | Fait | Filtres de listes et barre de recherche | Aucun test ciblé |
+| US-010 | Simulé | `src/data/seedData.ts`, `src/pages/auth/LoginPage.tsx` — comptes locaux de démonstration | Aucun test ciblé |
+| US-011 | Partiel | Authentification locale, sans serveur d'identité | Aucun test ciblé |
+| US-012 | Fait | `src/pages/admin/AdministrationPage.tsx` | Aucun test ciblé |
+| US-013 | Partiel | `src/pages/admin/AdministrationPage.tsx` — matrice présente, exhaustivité non testée | Aucun test ciblé |
+| US-014 | Partiel | `src/utils/permissions.ts` — périmètre implémenté, couverture partielle | `scripts/capture-lots5-6.mjs` — navigation Agent seulement |
+| US-015 | Simulé | Récupération locale par question secrète; pas de canal externe | Aucun test ciblé |
+| US-016 | Fait | `src/store/useAppStore.ts` — opérations tracées | `src/tests/reactivityStore.test.ts` — journal de paiement indirect |
+| US-017 | Fait | `src/pages/settings/SettingsPage.tsx` | Aucun test ciblé |
+| US-018 | Fait | `src/services/leaseService.ts` | `src/tests/leaseService.test.ts` |
+| US-019 | Fait | `src/pages/rents/PaymentDrawer.tsx` | `src/tests/paymentService.test.ts` |
+| US-020 | Fait | `src/utils/financialCalculations.ts` | `src/tests/financialCalculations.test.ts`, `src/tests/paymentService.test.ts` |
+| US-021 | Fait | `src/pages/rents/PaymentDrawer.tsx` | `src/tests/paymentService.test.ts` |
+| US-022 | Fait | `src/pages/tenants/TenantDetailPage.tsx` | `src/tests/leaseService.test.ts` |
+| US-023 | Fait | `src/pages/rents/RentsPage.tsx` | `src/tests/paymentService.test.ts` |
+| US-024 | Fait | `src/pages/rents/RentsPage.tsx` | Aucun test UI ciblé |
+| US-025 | Fait | `src/components/rents/QuittancePreview.tsx` | `src/tests/paymentService.test.ts` |
+| US-026 | Fait | `src/utils/numberToWords.ts` | `src/tests/numberToWords.test.ts` |
+| US-027 | Fait | `src/services/quittanceNumberService.ts` | `src/tests/paymentService.test.ts` |
+| US-028 | Fait | Impression navigateur et styles A4 | Aucun test d'impression automatisé |
+| US-029 | Fait | Annulation logique avec motif et numéro conservé | `src/tests/paymentService.test.ts` |
+| US-030 | Fait | `src/services/leaseService.ts` | `src/tests/leaseService.test.ts` |
+| US-031 | Fait | `src/pages/tenants/TenantDetailPage.tsx` | Aucun test UI ciblé |
+| US-032 | Fait | `src/services/leaseService.ts` | `src/tests/leaseService.test.ts` |
+| US-033 | Fait | `src/utils/financialCalculations.ts` | `src/tests/financialCalculations.test.ts` |
+| US-034 | Fait | `src/services/disbursementService.ts` | `src/tests/disbursementService.test.ts` |
+| US-035 | Fait | `src/types/disbursement.ts` | `src/tests/disbursementService.test.ts` |
+| US-036 | Fait | `src/components/modals/LeaseCreateModal.tsx` | `src/tests/financialCalculations.test.ts` |
+| US-037 | Fait | `src/services/disbursementService.ts` | `src/tests/disbursementService.test.ts` |
+| US-038 | Fait | `src/pages/disbursements/DisbursementsPage.tsx` | `src/tests/disbursementService.test.ts` |
+| US-039 | Fait | `src/store/useAppStore.ts` — validation directeur uniquement | `src/tests/disbursementService.test.ts` — gestionnaire refusé / directrice autorisée |
+| US-040 | Fait | `src/store/useAppStore.ts`, `src/pages/disbursements/DisbursementsPage.tsx` — correction contrôlée et auditée | `src/tests/disbursementService.test.ts` |
+| US-041 | Fait | `src/pages/disbursements/DisbursementsPage.tsx` | `src/tests/disbursementService.test.ts` — échéance J+15 |
+| US-042 | Fait | `src/pages/works/WorksPage.tsx` | `src/tests/disbursementService.test.ts` — affectation |
+| US-043 | Simulé | Justificatifs rattachés par référence de fichier locale, pas téléversés | `src/tests/disbursementService.test.ts` |
+| US-044 | Fait | `src/services/disbursementService.ts` | `src/tests/disbursementService.test.ts` |
+| US-045 | Fait | `src/utils/dateUtils.ts` | `src/tests/echeanceRetard.test.ts` |
+| US-046 | Fait | `src/pages/arrears/ArrearsPage.tsx` | `src/tests/echeanceRetard.test.ts` |
+| US-047 | Partiel | Message de relance copiable, sans envoi ni journal d'envoi | Aucun test ciblé d'envoi |
+| US-048 | Fait | `src/services/arrearsService.ts` | `src/tests/lot4ArrearsAndExcel.test.ts` |
+| US-049 | Simulé | Étapes historisées; documents sous forme de références locales | `src/tests/lot4ArrearsAndExcel.test.ts` |
+| US-050 | Partiel | Courriers imprimables; textes juridiques à valider | Aucun test ciblé |
+| US-051 | Partiel | Frais enregistrés, pas intégrés automatiquement au relevé propriétaire | Aucun test ciblé |
+| US-052 | Fait | `src/services/arrearsService.ts` | `src/tests/lot4ArrearsAndExcel.test.ts` |
+| US-053 | Partiel | Paramètres disponibles; pénalité non appliquée à la dette | Aucun test ciblé |
+| US-054 | Fait | `src/services/importBatchService.ts` | `src/tests/lot4ArrearsAndExcel.test.ts` |
+| US-055 | Fait | `src/pages/dashboard/DashboardPage.tsx` | `src/tests/dashboardCoherence.test.ts` |
+| US-056 | Fait | `src/pages/reports/ReportsPage.tsx` — exports filtrés selon droits | `scripts/capture-lots5-6.mjs` — vérification écran et XLSX |
+| US-057 | Fait | `src/services/reportService.ts` | `src/tests/reportService.test.ts` |
+| US-058 | Partiel | Sauvegarde/restauration locale; sauvegardes historiques non migrées | `scripts/capture-lots5-6.mjs` — contrôle navigateur; pas encore de test Vitest d'intégration |
+| US-059 | Partiel | Vacance calculée; date de libération issue de la date de référence, non éditable | `src/tests/vacancyService.test.ts` — frais/transformation, pas durée |
+| US-060 | Fait | `src/pages/vacancies/VacanciesPage.tsx`, `src/services/vacancyService.ts` | `src/tests/vacancyService.test.ts` |
+| US-061 | Fait | `src/pages/vacancies/VacanciesPage.tsx` | `src/tests/vacancyService.test.ts` |
+| US-062 | Fait | `src/pages/vacancies/VacanciesPage.tsx` — locataire puis bail prérempli | `src/tests/vacancyService.test.ts`, `captures/recette/vacant-visite-frais-transformation-bail-ok.png` |
+| US-063 | Partiel | `src/pages/vacancies/VacanciesPage.tsx` — date de libération simulée depuis la date de référence | Aucun test ciblé de durée de vacance |
+| US-064 | Fait | Calculs monétaires entiers | `src/tests/financialCalculations.test.ts`, `src/tests/numberToWords.test.ts` |
+| US-065 | Fait | Annulation logique des paiements et quittances | `src/tests/paymentService.test.ts` |
+| US-066 | Partiel | Build local, polices locales; déploiement autonome / seuil 30 min non mesuré | `npm run build`; aucun test de durée d'installation |

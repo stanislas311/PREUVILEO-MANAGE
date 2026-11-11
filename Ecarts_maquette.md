@@ -78,10 +78,10 @@ Ce document recense tous les formulaires, fenêtres modales, dialogues d'alerte 
 | **A3** | Fait | `src/components/modals/LeaseCreateModal.tsx`, `src/utils/financialCalculations.ts` | `src/tests/financialCalculations.test.ts` — répartitions à 2/3 parties |
 | **A4** | Fait | `src/services/disbursementService.ts` | `src/tests/disbursementService.test.ts` — calcul du net et travaux |
 | **A5** | Fait | `src/pages/disbursements/DisbursementsPage.tsx`, `src/styles/printA4.css` | Capture [Versements 1×](./captures/versements@1x.png) ; pas de test automatisé d’impression |
-| **A6** | Fait | `src/store/useAppStore.ts` — date, mode et statut du versement | Pas de test ciblé du changement de statut |
-| **A7** | Partiel | `src/store/useAppStore.ts` — clôture et trace de correction ; les montants figés ne sont pas recalculés | Pas de test ciblé de clôture/correction |
-| **A8** | Fait | `src/pages/disbursements/DisbursementsPage.tsx` | Capture [Versements 1×](./captures/versements@1x.png) ; pas de test ciblé du rappel calendaire |
-| **A9** | Partiel | `src/pages/works/WorksPage.tsx`, `src/store/useAppStore.ts` — justificatifs sous forme de références locales | Pas de test ciblé des travaux et de leur pièce justificative |
+| **A6** | Fait | `src/store/useAppStore.ts`, `src/services/lot3AccountingService.ts` — rôle Gestionnaire refusé, Administrateur autorisé | `src/tests/disbursementService.test.ts` — cas de refus et d'autorisation |
+| **A7** | Fait | `src/store/useAppStore.ts`, `src/pages/disbursements/DisbursementsPage.tsx` — totaux figés, paiements/annulations/travaux directs bloqués après clôture, correction contrôlée et auditée | `src/tests/disbursementService.test.ts` — totaux, garde de mois clôturé, motif et détail avant/après |
+| **A8** | Fait | `src/services/lot3AccountingService.ts`, `src/pages/disbursements/DisbursementsPage.tsx` — rappel avant le 15, le jour d'échéance et en retard | `src/tests/disbursementService.test.ts` — trois états de rappel |
+| **A9** | Fait (références locales simulées) | `src/pages/works/WorksPage.tsx`, `src/store/useAppStore.ts` — travaux courants déduits du versement, remise en état terminée liée à un bail/caution; justificatifs conservés par référence locale | `src/tests/disbursementService.test.ts` — séparation d'imputation, exigence de justificatifs et lien bail |
 
 Captures : [Versements](./captures/versements@1x.png) · [Travaux](./captures/travaux@1x.png).
 
@@ -108,18 +108,19 @@ Captures : [Impayés](./captures/impayes@1x.png) · [Import Excel](./captures/im
 - L’état journalier calcule la ventilation, le total du jour et le cumul mensuel ; le test `src/tests/reportService.test.ts` vérifie les paiements annulés et les frais de visite. La page affiche un état vide sans encaissement. Sauvegarde/restauration et filtres du journal sont dans `src/pages/reports/ReportsPage.tsx`.
 - Les exports XLSX sont générés localement avec colonnes nommées ; les montants restent numériques. PDF/fiche A4 passe par l’impression du navigateur. Les jeux de données sont limités par droits fonctionnels et périmètre de propriété.
 - Vacants, candidats, accord, frais de visite et conversion en bail sont dans `src/pages/vacancies/VacanciesPage.tsx` et `src/services/vacancyService.ts`. L’Agent ne voit que la navigation « Vacants » ; les opérations du store contrôlent aussi le droit et le périmètre.
-- Captures Playwright aux échelles 1× et 2× : [Rapports 1×](./captures/rapports@1x.png), [Rapports 2×](./captures/rapports@2x.png), [Vacants 1×](./captures/vacants@1x.png), [Vacants 2×](./captures/vacants@2x.png), [suivi des visites](./captures/vacants-suivi-des-visites@1x.png), et captures dédiées des états vides, chargement et erreur (`rapports-vide`, `rapports-chargement`, `rapports-erreur`, `vacants-sans-logement-libre`, `vacants-chargement`, `vacants-erreur`, chacune en 1× et 2× sous `captures/`).
+- Captures Playwright aux échelles 1× et 2× : états clair/sombre de [Rapports](./captures/rapports-clair@1x.png), [Sauvegardes](./captures/sauvegardes-clair@1x.png), [Vacants](./captures/vacants-clair@1x.png) et [Candidats](./captures/candidats-clair@1x.png), avec leurs variantes `-sombre` et `@2x`; le suivi des visites et les états vides, chargement et erreur sont aussi capturés.
 - Le script `scripts/capture-lots5-6.mjs` vérifie la police réellement chargée (`Inter Variable`, `document.fonts.check('16px Inter')`), compare le total de caisse aux lignes affichées et ouvre l’export XLSX pour confirmer qu’un montant est de type numérique. Une restauration réelle a aussi été testée : après modification d’un logement, l’état sauvegardé est rétabli et apparaît sur la page Vacants sans rechargement.
+- `scripts/recette-playwright.mjs` : 11 parcours automatisés réussis, avec capture à la réussite et arrêt à la première erreur. Le scénario de restauration compare l’état complet hors journal d’audit et vérifie l’absence de navigation.
 - PDF A4 produit par Playwright : [fiche de caisse du 28/10/2026](./captures/fiche-caisse-2026-10-28.pdf). Les exports PDF des listes restent imprimés par le navigateur.
 
 ### Inventaire des tests exécutés
 
-Dernière exécution : **43 tests réussis, 0 échec, 11 fichiers**. Les trois nouveaux tests Lot 5/6 portent le total de 40 à 43.
+Validation finale : **47 tests réussis, 0 échec, 11 fichiers** (`npm test`); le build TypeScript/Vite réussit également (`npm run build`).
 
 | Fichier | Tests |
 |---|---:|
 | `src/tests/financialCalculations.test.ts` | 6 |
-| `src/tests/disbursementService.test.ts` | 4 |
+| `src/tests/disbursementService.test.ts` | 8 |
 | `src/tests/dashboardCoherence.test.ts` | 4 |
 | `src/tests/leaseService.test.ts` | 4 |
 | `src/tests/paymentService.test.ts` | 7 |
@@ -129,15 +130,15 @@ Dernière exécution : **43 tests réussis, 0 échec, 11 fichiers**. Les trois n
 | `src/tests/numberToWords.test.ts` | 4 |
 | `src/tests/reportService.test.ts` | 1 |
 | `src/tests/vacancyService.test.ts` | 2 |
-| **Total** | **43** |
+| **Total** | **47** |
 
-Les limites précises restantes (tests absents, ancien format de sauvegarde, références de justificatifs locales) sont signalées dans [Tableau_couverture.md](./Tableau_couverture.md).
+Les limites précises restantes (tests absents, ancien format de sauvegarde, références de justificatifs locales) sont signalées dans [Tableau_couverture.md](./Tableau_couverture.md) et [docs/Recette.md](./docs/Recette.md).
 
 ### Confidentialité et bundle
 
 - Le fichier source sous `Cadrage/12bdc381-600e-4990-a69f-098e9a3d5d79` est ignoré par Git ; `git check-ignore` l’a confirmé. Les scripts temporaires `fix-store.mjs` et `patch-store.mjs` ne sont pas suivis et ont été supprimés localement.
-- Le classeur d’exemple `public/sample-import-ramia.xlsx` a été régénéré avec des noms fictifs. Recherche ciblée : aucun des libellés/personnes signalés précédemment (`Locataire 01`, `Propriétaire démo`, `Mme Guei`, `YaoSerge`, `Agent d'accueil`) ne reste dans les sources, scripts ou documents vérifiés.
-- `npm run build` ne signale plus de chunk supérieur à 500 kB ; les pages sont chargées via `React.lazy`. Le bundle Excel reste séparé.
+- Le classeur d’exemple `public/sample-import-ramia.xlsx` et les données de démonstration utilisent des identités fictives; la mention nominative relevée précédemment dans `Plan_architecture.md` a été supprimée.
+- `npm run build` ne signale plus de chunk supérieur à 500 kB ; les pages sont chargées via `React.lazy`. Tailles de sortie observées : `index-D7NSDNhn.js` 476.40 kB, `xlsx-BjKGfcPU.js` 425.74 kB, `CategoricalChart-*.js` 329.62 kB, `ReportsPage-*.js` 17.27 kB, `VacanciesPage-*.js` 14.09 kB. Le bundle Excel reste séparé.
 
 ### 1.7 Modèle de quittance — comparaison au carnet
 

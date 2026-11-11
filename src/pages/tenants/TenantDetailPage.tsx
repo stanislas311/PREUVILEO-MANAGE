@@ -24,6 +24,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { EtatDesLieux, Quittance } from '@/types';
+import { travauxImputesSurCaution } from '@/services/lot3AccountingService';
 
 export const TenantDetailPage: React.FC = () => {
   const { state, setActiveScreen, updateLocataire, restituerCaution, addBail } = useAppStore();
@@ -70,13 +71,15 @@ export const TenantDetailPage: React.FC = () => {
   const [showRentRevision, setShowRentRevision] = useState(false);
   const [showInspection, setShowInspection] = useState(false);
   const [showCreateLease, setShowCreateLease] = useState(false);
-  const [travauxSortie, setTravauxSortie] = useState('0');
   const [restitutionMsg, setRestitutionMsg] = useState<string | null>(null);
   const [restitutionPreview, setRestitutionPreview] = useState<Quittance | null>(null);
 
   const caution = bail
     ? state.cautions.find((c) => c.bailId === bail.id)
     : undefined;
+  const travauxSortie = caution
+    ? travauxImputesSurCaution(state.travaux, caution.bailId)
+    : 0;
   const avancesBail = bail
     ? state.avances.filter((a) => a.bailId === bail.id)
     : [];
@@ -304,21 +307,18 @@ export const TenantDetailPage: React.FC = () => {
                       Restitution = caution − travaux de remise en état
                     </p>
                     <label className="block text-[11px] text-slate-500">
-                      Travaux de remise en état (FCFA)
+                      Travaux de remise en état terminés et rattachés au bail
                     </label>
-                    <input
-                      type="number"
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-right text-[13px] tabular-nums dark:border-slate-600 dark:bg-slate-900"
-                      value={travauxSortie}
-                      onChange={(e) => setTravauxSortie(e.target.value)}
-                    />
+                    <div className="h-9 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-right text-[13px] tabular-nums dark:border-slate-600 dark:bg-slate-800">
+                      {formatFCFA(travauxSortie)}
+                    </div>
                     <div className="flex justify-between text-[12px]">
                       <span className="text-slate-500">À restituer</span>
                       <strong className="tabular-nums text-emerald-700">
                         {formatFCFA(
                           Math.max(
                             0,
-                            (caution.montantVerse || 0) - Math.round(Number(travauxSortie) || 0)
+                            (caution.montantVerse || 0) - travauxSortie
                           )
                         )}
                       </strong>
@@ -327,10 +327,7 @@ export const TenantDetailPage: React.FC = () => {
                       type="button"
                       className="w-full rounded-lg bg-[#0071D7] px-3 py-2 text-[12px] font-medium text-white hover:bg-[#0062C0]"
                       onClick={() => {
-                        const res = restituerCaution(
-                          caution.id,
-                          Math.round(Number(travauxSortie) || 0)
-                        );
+                        const res = restituerCaution(caution.id);
                         if (!res.success) {
                           setRestitutionMsg(res.message || 'Échec');
                           return;

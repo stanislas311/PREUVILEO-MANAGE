@@ -23,6 +23,7 @@ import { CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, FileText, Lock 
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import type { ModePaiement } from '@/types';
+import { getVersementReminder } from '@/services/lot3AccountingService';
 
 export const DisbursementsPage: React.FC = () => {
   const {
@@ -43,6 +44,9 @@ export const DisbursementsPage: React.FC = () => {
   const [dateVersement, setDateVersement] = useState(dateRef);
   const [relevePropId, setRelevePropId] = useState<number | null>(null);
   const [correctMotif, setCorrectMotif] = useState('');
+  const [correctAttendu, setCorrectAttendu] = useState('');
+  const [correctEncaisse, setCorrectEncaisse] = useState('');
+  const [correctReste, setCorrectReste] = useState('');
 
   useEffect(() => {
     genererVersementsMois(mois, annee);
@@ -54,6 +58,13 @@ export const DisbursementsPage: React.FC = () => {
   const aVerser = versements.filter((v) => v.statut === 'A_VERSER');
   const isDirectrice = state.currentUser?.role.nom === 'Administrateur';
   const cloture = state.moisClotures.find((c) => c.mois === mois && c.annee === annee);
+  const reminder = aVerser.length
+    ? getVersementReminder(
+        aVerser[0].statut,
+        aVerser[0].datePrevisionnelle,
+        dateRef
+      )
+    : null;
 
   // Totaux réels du mois issus exclusivement du store
   const totalLoyersMois = versements.reduce((s, v) => s + v.loyersEncaisses, 0);
@@ -174,14 +185,15 @@ export const DisbursementsPage: React.FC = () => {
           <CalendarClock className="mt-0.5 shrink-0 text-[#FC5A0F]" size={18} />
           <div>
             <div className="text-[14px] font-semibold text-[#FC5A0F]">
-              À verser avant le 15
+              {reminder?.label ?? 'À verser avant le 15'}
             </div>
             <p className="mt-0.5 text-[13px] text-orange-800 dark:text-orange-200">
               {aVerser.length} versement(s) · total{' '}
               <span className="tabular-nums font-semibold">
                 {formatFCFA(aVerser.reduce((s, v) => s + v.montantAVerser, 0))}
               </span>
-              . RAMIA GROUP : 0 % de frais, aucun versement.
+              . Échéance : {aVerser[0].datePrevisionnelle.split('-').reverse().join('/')}.
+              {' '}RAMIA GROUP : 0 % de frais, aucun versement.
             </p>
           </div>
         </div>
@@ -352,7 +364,7 @@ export const DisbursementsPage: React.FC = () => {
         </CardContent>
       </Card>
 
-      {cloture && (
+      {cloture && isDirectrice && (
         <Card>
           <CardContent className="flex flex-wrap items-end gap-3 p-4">
             <div className="flex-1 text-[13px] text-slate-600">
@@ -366,15 +378,46 @@ export const DisbursementsPage: React.FC = () => {
               value={correctMotif}
               onChange={(e) => setCorrectMotif(e.target.value)}
             />
+            <Input
+              type="number"
+              aria-label="Total attendu corrigé"
+              placeholder="Attendu"
+              className="max-w-[120px]"
+              value={correctAttendu || String(cloture.totauxFiges.attendu)}
+              onChange={(e) => setCorrectAttendu(e.target.value)}
+            />
+            <Input
+              type="number"
+              aria-label="Total encaissé corrigé"
+              placeholder="Encaissé"
+              className="max-w-[120px]"
+              value={correctEncaisse || String(cloture.totauxFiges.encaisse)}
+              onChange={(e) => setCorrectEncaisse(e.target.value)}
+            />
+            <Input
+              type="number"
+              aria-label="Reste corrigé"
+              placeholder="Reste"
+              className="max-w-[120px]"
+              value={correctReste || String(cloture.totauxFiges.reste)}
+              onChange={(e) => setCorrectReste(e.target.value)}
+            />
             <Button
               variant="outline"
               size="sm"
               onClick={() => {
-                const r = corrigerMoisCloture(mois, annee, correctMotif);
+                const r = corrigerMoisCloture(mois, annee, correctMotif, {
+                  attendu: Number(correctAttendu || cloture.totauxFiges.attendu),
+                  encaisse: Number(correctEncaisse || cloture.totauxFiges.encaisse),
+                  reste: Number(correctReste || cloture.totauxFiges.reste),
+                });
                 if (!r.success) toast.error(r.message);
                 else {
                   toast.success('Correction tracée au journal');
                   setCorrectMotif('');
+                  setCorrectAttendu('');
+                  setCorrectEncaisse('');
+                  setCorrectReste('');
                 }
               }}
             >

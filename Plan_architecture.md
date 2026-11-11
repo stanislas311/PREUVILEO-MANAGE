@@ -119,7 +119,7 @@ PREUVILEO-MANAGE/
 │   │   ├── seedTenants.ts            # Locataires variés (à jour, partiels, impayés)
 │   │   ├── seedLeases.ts             # Baux avec cautions et avances
 │   │   ├── seedPayments.ts           # Historique des paiements avec quittances numérotées
-│   │   └── seedUsers.ts              # Comptes initiaux (Mme Guei Admin, Gestionnaire, Agent)
+│   │   └── seedUsers.ts              # Comptes initiaux fictifs (Administrateur, Gestionnaire, Agent)
 │   │
 │   ├── styles/                       # Styles globaux et d'impression
 │   │   ├── globals.css               # Variables CSS, reset, typographie

@@ -59,6 +59,15 @@ import {
   computeOwnerStatement,
   statementToVersement,
 } from '@/services/disbursementService';
+import {
+  calculateFrozenMonthTotals,
+  correctFrozenMonthTotals,
+  isMonthClosed,
+  travauxImputesSurCaution,
+  validerVersementAutorise,
+  validateWorkAllocation,
+  type FrozenMonthTotals,
+} from '@/services/lot3AccountingService';
 import { calculerRestitutionCaution } from '@/utils/financialCalculations';
 import type { LeaseCreatePayload } from '@/services/leaseService';
 import { estProprieteAutorisee, verifierDroit } from '@/utils/permissions';
@@ -494,6 +503,9 @@ export function useAppStore() {
     payload: LeaseCreatePayload | Omit<Bail, 'id' | 'statut' | 'dateCreation'>
   ) => {
     const bailData = 'bail' in payload ? payload.bail : payload;
+    if (isMonthClosed(globalState.moisClotures, bailData.dateEntree)) {
+      throw new Error('La date d’entrée appartient à un mois clôturé.');
+    }
     const fraisSplit = 'bail' in payload ? payload.fraisEntreeSplit : undefined;
     const modeVersementEntree =
       'bail' in payload ? payload.modeVersementEntree : undefined;
@@ -652,6 +664,12 @@ export function useAppStore() {
   const enregistrerPaiement = (
     input: Omit<PaymentInput, 'utilisateurSaisieId'> & { utilisateurSaisieId?: number }
   ): { success: boolean; message?: string; quittanceId?: number; numero?: string } => {
+    if (isMonthClosed(globalState.moisClotures, input.datePaiement)) {
+      return {
+        success: false,
+        message: 'Ce mois est clôturé. Utilisez la correction contrôlée avec un motif.',
+      };
+    }
     const result = commitPaymentAtomic(toPaymentSnapshot(), {
       ...input,
       utilisateurSaisieId:
@@ -688,6 +706,13 @@ export function useAppStore() {
     paiementId: number,
     motif: string
   ): { success: boolean; message?: string } => {
+    const paiement = globalState.paiements.find((item) => item.id === paiementId);
+    if (paiement && isMonthClosed(globalState.moisClotures, paiement.datePaiement)) {
+      return {
+        success: false,
+        message: 'Ce mois est clôturé. Utilisez la correction contrôlée avec un motif.',
+      };
+    }
     const result = cancelPaymentAtomic(
       toPaymentSnapshot(),
       paiementId,
@@ -723,14 +748,13 @@ export function useAppStore() {
   };
 
   const restituerCaution = (
-    cautionId: number,
-    montantTravaux: number
+    cautionId: number
   ): { success: boolean; message?: string; montantRestitue?: number } => {
     const caution = globalState.cautions.find((c) => c.id === cautionId);
     if (!caution || caution.statut !== 'ACTIVE') {
       return { success: false, message: 'Caution introuvable ou déjà restituée.' };
     }
-    const travaux = Math.max(0, Math.round(montantTravaux));
+    const travaux = travauxImputesSurCaution(globalState.travaux, caution.bailId);
     const montantRestitue = calculerRestitutionCaution(caution.montantVerse, travaux);
     globalState.cautions = globalState.cautions.map((c) =>
       c.id === cautionId
@@ -800,25 +824,15 @@ export function useAppStore() {
     versementId: number,
     data: { dateVersement: string; mode: ModePaiement | 'VIREMENT' | 'CHEQUE'; reference?: string }
   ): { success: boolean; message?: string } => {
-    if (globalState.currentUser?.role.nom !== 'Administrateur') {
-      return { success: false, message: 'Réservé à la directrice.' };
-    }
-    const v = globalState.versements.find((x) => x.id === versementId);
-    if (!v || v.statut === 'VERSE') {
-      return { success: false, message: 'Versement introuvable ou déjà versé.' };
-    }
-    globalState.versements = globalState.versements.map((x) =>
-      x.id === versementId
-        ? {
-            ...x,
-            statut: 'VERSE' as const,
-            dateVersement: data.dateVersement,
-            mode: data.mode,
-            reference: data.reference,
-            valideParId: globalState.currentUser?.id,
-          }
-        : x
+    const result = validerVersementAutorise(
+      globalState.versements,
+      versementId,
+      data,
+      globalState.currentUser?.role.nom,
+      globalState.currentUser?.id
     );
+    if (!result.ok) return { success: false, message: result.error };
+    globalState.versements = result.versements;
     logAction('Versement validé', 'Versement', versementId, `${data.mode} · ${data.dateVersement}`);
     notify();
     return { success: true };
@@ -827,6 +841,14 @@ export function useAppStore() {
   const addTravaux = (
     data: Omit<Travaux, 'id'>
   ): { success: boolean; message?: string; travaux?: Travaux } => {
+    const validation = validateWorkAllocation(data, globalState.baux);
+    if (!validation.ok) return { success: false, message: validation.error };
+    if (isMonthClosed(globalState.moisClotures, data.date)) {
+      return {
+        success: false,
+        message: 'Ce mois est clôturé. Utilisez la correction contrôlée avec un motif.',
+      };
+    }
     if (!data.accordProprietaire) {
       return {
         success: false,
@@ -849,12 +871,7 @@ export function useAppStore() {
     if (globalState.moisClotures.some((c) => c.mois === mois && c.annee === annee)) {
       return { success: false, message: 'Mois déjà clôturé.' };
     }
-    const echs = globalState.echeances.filter((e) => e.mois === mois && e.annee === annee);
-    const totauxFiges = {
-      attendu: echs.reduce((s, e) => s + e.montant, 0),
-      encaisse: echs.reduce((s, e) => s + e.montantPaye, 0),
-      reste: echs.reduce((s, e) => s + e.resteDu, 0),
-    };
+    const totauxFiges = calculateFrozenMonthTotals(globalState.echeances, mois, annee);
     globalState.moisClotures = [
       ...globalState.moisClotures,
       {
@@ -879,13 +896,23 @@ export function useAppStore() {
   const corrigerMoisCloture = (
     mois: number,
     annee: number,
-    motif: string
+    motif: string,
+    totaux: FrozenMonthTotals
   ): { success: boolean; message?: string } => {
-    if (!motif.trim()) return { success: false, message: 'Motif obligatoire.' };
-    if (!globalState.moisClotures.some((c) => c.mois === mois && c.annee === annee)) {
-      return { success: false, message: 'Mois non clôturé.' };
-    }
-    logAction('Correction mois clôturé', 'Mois', 0, `${mois}/${annee} · ${motif.trim()}`);
+    const index = globalState.moisClotures.findIndex(
+      (closure) => closure.mois === mois && closure.annee === annee
+    );
+    const result = correctFrozenMonthTotals(
+      globalState.moisClotures[index],
+      totaux,
+      motif,
+      globalState.currentUser?.role.nom
+    );
+    if (!result.ok) return { success: false, message: result.error };
+    globalState.moisClotures = globalState.moisClotures.map((closure, currentIndex) =>
+      currentIndex === index ? result.closure : closure
+    );
+    logAction('Correction mois clôturé', 'Mois', 0, result.auditDetails);
     notify();
     return { success: true };
   };

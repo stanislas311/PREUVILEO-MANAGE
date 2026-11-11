@@ -74,6 +74,7 @@ try {
     }
     const reportFont = await saveCapture(directorPage, 'rapports', scale);
     if (!reportFont.interLoaded) throw new Error('La police Inter ne s’est pas chargée sur Rapports.');
+    await saveCapture(directorPage, 'rapports-clair', scale);
 
     const [excelDownload] = await Promise.all([
       directorPage.waitForEvent('download'),
@@ -108,6 +109,8 @@ try {
     await directorPage.locator('main').evaluate((main) => main.scrollTo(0, main.scrollHeight));
     await directorPage.waitForTimeout(200);
     await saveCapture(directorPage, 'rapports-journal-et-sauvegardes', scale);
+    await directorPage.getByRole('heading', { name: 'Sauvegarde et restauration locales' }).scrollIntoViewIfNeeded();
+    await saveCapture(directorPage, 'sauvegardes-clair', scale);
 
     await reportDate.fill('2026-10-29');
     await directorPage.getByRole('heading', { name: 'Aucun encaissement' }).waitFor();
@@ -147,8 +150,10 @@ try {
     }
     const vacanciesFont = await saveCapture(agentPage, 'vacants', scale);
     if (!vacanciesFont.interLoaded) throw new Error('La police Inter ne s’est pas chargée sur Vacants.');
+    await saveCapture(agentPage, 'vacants-clair', scale);
     await agentPage.getByRole('heading', { name: 'Demandes et suivi des visites' }).scrollIntoViewIfNeeded();
     await saveCapture(agentPage, 'vacants-suivi-des-visites', scale);
+    await saveCapture(agentPage, 'candidats-clair', scale);
 
     const markOccupiedButtons = agentPage.getByRole('button', { name: 'Marquer occupé' });
     while (await markOccupiedButtons.count()) await markOccupiedButtons.first().click();
@@ -177,12 +182,45 @@ try {
     await vacancyErrorContext.close();
   }
 
+  for (const scale of [1, 2]) {
+    const reportContext = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      deviceScaleFactor: scale,
+      colorScheme: 'dark',
+    });
+    const reportPage = await reportContext.newPage();
+    await loginAs(reportPage, 'direction.demo', 'direction2026');
+    await reportPage.getByRole('button', { name: 'Rapports' }).click();
+    await reportPage.getByRole('heading', { name: 'Rapports & sauvegardes' }).waitFor();
+    await saveCapture(reportPage, 'rapports-sombre', scale);
+    await reportPage.getByRole('heading', { name: 'Sauvegarde et restauration locales' }).scrollIntoViewIfNeeded();
+    await saveCapture(reportPage, 'sauvegardes-sombre', scale);
+    await reportContext.close();
+
+    const vacancyContext = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      deviceScaleFactor: scale,
+      colorScheme: 'dark',
+    });
+    const vacancyPage = await vacancyContext.newPage();
+    await loginAs(vacancyPage, 'agent.bonoua', 'bonoua2026');
+    await vacancyPage.getByRole('heading', { name: 'Vacants & candidats' }).waitFor();
+    await saveCapture(vacancyPage, 'vacants-sombre', scale);
+    await vacancyPage.getByRole('heading', { name: 'Demandes et suivi des visites' }).scrollIntoViewIfNeeded();
+    await saveCapture(vacancyPage, 'candidats-sombre', scale);
+    await vacancyContext.close();
+  }
+
   const restoreContext = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     deviceScaleFactor: 1,
   });
   const restorePage = await restoreContext.newPage();
   await loginAs(restorePage, 'direction.demo', 'direction2026');
+  let pageNavigationsAfterLogin = 0;
+  restorePage.on('framenavigated', (frame) => {
+    if (frame === restorePage.mainFrame()) pageNavigationsAfterLogin += 1;
+  });
   await restorePage.getByRole('button', { name: 'Rapports' }).click();
   await restorePage.getByRole('heading', { name: 'Rapports & sauvegardes' }).waitFor();
   const [backupDownload] = await Promise.all([
@@ -203,11 +241,8 @@ try {
   await restorePage.getByRole('button', { name: 'Vacants' }).click();
   await restorePage.getByRole('heading', { name: 'Vacants & candidats' }).waitFor();
   await restorePage.getByText(/6 logements vacants/).waitFor();
-  const navigationType = await restorePage.evaluate(
-    () => performance.getEntriesByType('navigation')[0]?.type
-  );
-  if (navigationType !== 'navigate') {
-    throw new Error(`La restauration a rechargé la page (${navigationType}).`);
+  if (pageNavigationsAfterLogin !== 0) {
+    throw new Error(`La restauration a provoqué ${pageNavigationsAfterLogin} navigation(s) de page.`);
   }
   console.log('Restauration vérifiée : les logements sont revenus à l’état sauvegardé sans rechargement.');
   await restoreContext.close();
