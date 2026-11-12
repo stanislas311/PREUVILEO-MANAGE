@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { formatFCFA } from '@/utils/currency';
 import { formatDateFR, estEnRetard } from '@/utils/dateUtils';
 import { computeOwnerStatement } from '@/services/disbursementService';
+import { useConfirmation } from '@/components/ui/confirmContext';
 import {
   calculerRecapitulatifJournalier,
   creerClasseurExcel,
@@ -53,6 +54,7 @@ export const ReportsPage: React.FC = () => {
     creerSauvegarde,
     restaurerSauvegarde,
   } = useAppStore();
+  const requestConfirmation = useConfirmation();
   const restoreInput = useRef<HTMLInputElement>(null);
   const [selectedDate, setSelectedDate] = useState(state.config.dateReferenceSimulation);
   const [journalUser, setJournalUser] = useState('TOUS');
@@ -366,10 +368,13 @@ export const ReportsPage: React.FC = () => {
     if (!file) return;
     try {
       const contents = await file.text();
-      const confirmation = window.confirm(
-        'CONFIRMATION SOLENNELLE — Cette opération remplacera immédiatement toutes les données et tous les paramètres actuels. Elle ne peut pas être annulée. Une trace sera inscrite au journal. Voulez-vous réellement restaurer cette sauvegarde ?'
-      );
-      if (!confirmation) return;
+      const confirmed = await requestConfirmation({
+        title: 'Confirmation solennelle',
+        message: 'Cette opération remplacera immédiatement toutes les données et tous les paramètres actuels. Elle ne peut pas être annulée. Une trace sera inscrite au journal. Voulez-vous réellement restaurer cette sauvegarde ?',
+        cancelLabel: 'Conserver les données actuelles',
+        confirmLabel: 'Restaurer la sauvegarde',
+      });
+      if (!confirmed) return;
       const result = restaurerSauvegarde(contents);
       if (!result.success) {
         toast.error(result.message ?? 'La restauration a échoué.');

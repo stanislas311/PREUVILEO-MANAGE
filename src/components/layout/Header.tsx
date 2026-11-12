@@ -41,7 +41,7 @@ export const Header: React.FC<HeaderProps> = ({ title, onOpenMenu }) => {
   };
 
   return (
-    <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 sm:px-5 dark:border-slate-800 dark:bg-slate-900">
+    <header className="z-[var(--z-header)] flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 sm:px-5 dark:border-slate-800 dark:bg-slate-900">
       <div className="flex min-w-0 items-center gap-2">
         <motion.button
           type="button"

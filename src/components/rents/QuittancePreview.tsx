@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
 import type { ConfigurationApp, Locataire, Logement, Proprietaire, Quittance } from '@/types';
 import { formatFCFA } from '@/utils/currency';
 import { formatDateFR } from '@/utils/dateUtils';
@@ -7,6 +6,7 @@ import { formatNumeroQuittance } from '@/services/quittanceNumberService';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Printer, Copy, XCircle, X } from 'lucide-react';
+import { Modal } from '@/components/ui/Modal';
 import ramiaLogo from '@/assets/logo/ramia-logo.png';
 
 type AgencyIdentity = Pick<
@@ -32,7 +32,7 @@ interface QuittancePreviewProps {
   hideNumber?: boolean;
   onDuplicata?: () => void;
   onAnnuler?: () => void;
-  onClose?: () => void;
+  onClose: () => void;
 }
 
 export const QuittancePreview: React.FC<QuittancePreviewProps> = ({
@@ -55,10 +55,16 @@ export const QuittancePreview: React.FC<QuittancePreviewProps> = ({
   const date = formatDateFR(q.dateEmission);
   const copies = deuxExemplaires ? ['ORIGINAL', 'COPIE AGENCE'] : ['ORIGINAL'];
 
-  return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-[2px] sm:p-5">
-      <div className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800 print:hidden">
+  return (
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={`${documentTitle} ${hideNumber ? '' : `N° ${formatNumeroQuittance(q.numero)}`}`}
+      maxWidth="max-w-6xl"
+      showCloseButton={false}
+      bodyClassName="bg-slate-200/80 p-4 sm:p-8 dark:bg-slate-950/80 print:overflow-visible print:bg-white print:p-0"
+      header={
+        <div data-modal-header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800 print:hidden">
           <div className="flex items-center gap-2">
             <span className="text-[14px] font-semibold text-slate-900 dark:text-white">
               {documentTitle} {hideNumber ? '' : `N° ${formatNumeroQuittance(q.numero)}`}
@@ -95,17 +101,15 @@ export const QuittancePreview: React.FC<QuittancePreviewProps> = ({
             <Button variant="outline" size="sm" iconLeft={<Printer size={14} />} onClick={handlePrint}>
               Imprimer A4
             </Button>
-            {onClose && (
-              <div className="ml-1 border-l border-slate-200 pl-2 dark:border-slate-700">
-                <Button variant="ghost" size="icon" onClick={onClose} aria-label="Fermer">
-                  <X size={18} />
-                </Button>
-              </div>
-            )}
+            <div className="ml-1 border-l border-slate-200 pl-2 dark:border-slate-700">
+              <Button variant="ghost" size="icon" onClick={onClose} aria-label="Fermer">
+                <X size={18} />
+              </Button>
+            </div>
           </div>
         </div>
-
-        <div className="min-h-0 flex-1 overflow-auto bg-slate-200/80 p-4 sm:p-8 dark:bg-slate-950/80 print:overflow-visible print:bg-white print:p-0">
+      }
+    >
           <div id="quittance-print-stack" className="mx-auto flex w-full max-w-[190mm] flex-col gap-6 print:gap-0">
             {copies.map((copyLabel) => (
               <article
@@ -193,9 +197,6 @@ export const QuittancePreview: React.FC<QuittancePreviewProps> = ({
           <p className="mx-auto mt-3 max-w-[190mm] text-[11px] text-slate-600 print:hidden">
             Le motif est verrouillé après émission. Pour le corriger, annulez cette quittance avec un motif obligatoire, puis enregistrez un nouveau paiement.
           </p>
-        </div>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 };

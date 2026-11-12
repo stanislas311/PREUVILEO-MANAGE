@@ -8,6 +8,7 @@ import {
   nativeToggleMaximize,
   webToggleFullscreen,
 } from '@/lib/windowControls';
+import { useConfirmation } from '@/components/ui/confirmContext';
 
 interface WindowsTitleBarProps {
   /** Appelé en mode web quand l'utilisateur clique sur Réduire */
@@ -21,6 +22,7 @@ export const WindowsTitleBar: React.FC<WindowsTitleBarProps> = ({
   onClose,
 }) => {
   const { state } = useAppStore();
+  const requestConfirmation = useConfirmation();
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -56,23 +58,25 @@ export const WindowsTitleBar: React.FC<WindowsTitleBarProps> = ({
     }
   }, []);
 
-  const handleClose = useCallback(() => {
-    const confirmed = window.confirm(
-      'Fermer PREUVILEO-MANAGE ?\n\nLa session sera terminée.'
-    );
+  const handleClose = useCallback(async () => {
+    const confirmed = await requestConfirmation({
+      title: 'Fermer PREUVILEO-MANAGE',
+      message: 'La session sera terminée.',
+      confirmLabel: 'Fermer l’application',
+    });
     if (!confirmed) return;
 
     if (nativeClose()) return;
 
     onClose?.();
-  }, [onClose]);
+  }, [onClose, requestConfirmation]);
 
   if (!state.config.showWindowsTitleBar) {
     return null;
   }
 
   return (
-    <div className="z-50 flex h-8 shrink-0 select-none items-center justify-between border-b border-white/5 bg-[#001D40] px-3 text-[12px] text-slate-400">
+    <div className="z-[var(--z-header)] flex h-8 shrink-0 select-none items-center justify-between border-b border-white/5 bg-[#001D40] px-3 text-[12px] text-slate-400">
       <div className="flex items-center gap-2 font-medium">
         <span className="text-white">PREUVILEO-MANAGE</span>
         <span>/</span>

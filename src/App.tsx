@@ -7,6 +7,7 @@ import { SessionLockScreen } from '@/pages/auth/SessionLockScreen';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { DesktopShell } from '@/components/layout/DesktopShell';
 import { PageTransition } from '@/components/ui/PageTransition';
+import { ConfirmationProvider } from '@/components/ui/ConfirmationProvider';
 import { verifierDroit } from '@/utils/permissions';
 import type { Utilisateur } from '@/types';
 import { Toaster } from 'sonner';
@@ -154,47 +155,54 @@ export const App: React.FC = () => {
   else if (state.isLocked) authKey = 'lock';
 
   return (
-    <DesktopShell>
-      <Toaster position="top-right" richColors closeButton />
-      <AnimatePresence mode="wait">
-        {isDesignSystemUrl ? (
-          <PageTransition key="design-system" screenKey="design-system" className="h-full">
-            <Suspense fallback={<PageLoading />}>
-              <DesignSystemPage />
-            </Suspense>
-          </PageTransition>
-        ) : !state.currentUser ? (
-          <PageTransition key="login" screenKey="login" className="h-full min-h-0">
-            <LoginPage />
-          </PageTransition>
-        ) : state.isLocked ? (
-          <PageTransition key="lock" screenKey="lock" className="h-full min-h-0">
-            <SessionLockScreen />
-          </PageTransition>
-        ) : (
-          <motion.div
-            key={authKey}
-            className="h-full min-h-0"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.22 }}
-          >
-            <AppLayout title={screenTitles[screen]}>
-              <AnimatePresence mode="wait">
-                <PageTransition screenKey={screen}>
-                  <Suspense fallback={<PageLoading />}>
-                    <PageErrorBoundary key={screen}>
-                      <ActivePage screen={screen} user={state.currentUser} />
-                    </PageErrorBoundary>
-                  </Suspense>
-                </PageTransition>
-              </AnimatePresence>
-            </AppLayout>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </DesktopShell>
+    <ConfirmationProvider>
+      <DesktopShell>
+        <Toaster
+          position="top-right"
+          richColors
+          closeButton
+          style={{ zIndex: 'var(--z-notification)' }}
+        />
+        <AnimatePresence mode="wait">
+          {isDesignSystemUrl ? (
+            <PageTransition key="design-system" screenKey="design-system" className="h-full">
+              <Suspense fallback={<PageLoading />}>
+                <DesignSystemPage />
+              </Suspense>
+            </PageTransition>
+          ) : !state.currentUser ? (
+            <PageTransition key="login" screenKey="login" className="h-full min-h-0">
+              <LoginPage />
+            </PageTransition>
+          ) : state.isLocked ? (
+            <PageTransition key="lock" screenKey="lock" className="h-full min-h-0">
+              <SessionLockScreen />
+            </PageTransition>
+          ) : (
+            <motion.div
+              key={authKey}
+              className="h-full min-h-0"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.22 }}
+            >
+              <AppLayout title={screenTitles[screen]}>
+                <AnimatePresence mode="wait">
+                  <PageTransition screenKey={screen}>
+                    <Suspense fallback={<PageLoading />}>
+                      <PageErrorBoundary key={screen}>
+                        <ActivePage screen={screen} user={state.currentUser} />
+                      </PageErrorBoundary>
+                    </Suspense>
+                  </PageTransition>
+                </AnimatePresence>
+              </AppLayout>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </DesktopShell>
+    </ConfirmationProvider>
   );
 };
 

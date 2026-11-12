@@ -91,7 +91,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
   return (
     <aside
       className={cn(
-        'z-50 flex h-full w-[232px] shrink-0 flex-col border-r border-slate-200/80 bg-white select-none',
+        'z-[var(--z-header)] flex h-full w-[232px] shrink-0 flex-col border-r border-slate-200/80 bg-white select-none',
         'dark:border-slate-800 dark:bg-slate-900',
         'fixed inset-y-0 left-0 transition-transform duration-200 lg:static lg:translate-x-0',
         mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'

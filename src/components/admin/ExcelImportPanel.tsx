@@ -17,9 +17,11 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useConfirmation } from '@/components/ui/confirmContext';
 
 export const ExcelImportPanel: React.FC = () => {
   const { state, appliquerImportExcel, annulerImportExcel } = useAppStore();
+  const requestConfirmation = useConfirmation();
 
   const isDirectrice = state.currentUser?.role.nom === 'Administrateur';
 
@@ -108,11 +110,13 @@ export const ExcelImportPanel: React.FC = () => {
     setAnalyseResult(null);
   };
 
-  const handleRollback = (batchId: string) => {
-    const confirm = window.confirm(
-      `Confirmez-vous l'annulation en bloc (Rollback) du lot d'import ${batchId} ?\n\nTous les locataires, logements et baux générés lors de cet import seront supprimés et l'opération sera tracée au journal d'audit.`
-    );
-    if (!confirm) return;
+  const handleRollback = async (batchId: string) => {
+    const confirmed = await requestConfirmation({
+      title: 'Annuler le lot importé',
+      message: `Confirmez-vous l'annulation en bloc du lot d'import ${batchId} ?\n\nTous les locataires, logements et baux générés lors de cet import seront supprimés et l'opération sera tracée au journal d'audit.`,
+      confirmLabel: 'Annuler le lot',
+    });
+    if (!confirmed) return;
 
     const res = annulerImportExcel(batchId);
     if (!res.success) {

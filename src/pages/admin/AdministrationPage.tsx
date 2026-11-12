@@ -7,6 +7,7 @@ import { UserModalForm } from '@/components/modals/UserModalForm';
 import { PropertyAssignmentModal } from '@/components/modals/PropertyAssignmentModal';
 import { ExcelImportPanel } from '@/components/admin/ExcelImportPanel';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 import {
   UserPlus,
 } from 'lucide-react';
@@ -24,7 +25,7 @@ export const AdministrationPage: React.FC = () => {
 
   const handleToggleActive = (user: Utilisateur) => {
     if (user.role.protege) {
-      alert("Le compte de la directrice est protégé et ne peut pas être désactivé.");
+      toast.error("Le compte de la directrice est protégé et ne peut pas être désactivé.");
       return;
     }
     updateUser(user.id, { actif: !user.actif });
@@ -32,7 +33,7 @@ export const AdministrationPage: React.FC = () => {
 
   const handleUnlockUser = (user: Utilisateur) => {
     updateUser(user.id, { bloque: false, echecsConnexion: 0 });
-    alert(`Le compte de ${user.prenom} ${user.nom} a été débloqué.`);
+    toast.success(`Le compte de ${user.prenom} ${user.nom} a été débloqué.`);
   };
 
   const tabs: { id: AdminTab; label: string }[] = [

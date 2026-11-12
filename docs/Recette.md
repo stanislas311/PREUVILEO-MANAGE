@@ -44,3 +44,21 @@ Le script Playwright a exécuté les 11 parcours sur le jeu de démonstration (1
 - L'acceptation de production reste conditionnée à la réussite de tous les tests des exigences indispensables, à la validation par la direction et au procès-verbal de recette.
 - Les données et comptes de démonstration sont fictifs; ne pas les utiliser comme données de production.
 - La persistance locale ne permet ni synchronisation ni unicité transactionnelle inter-postes.
+
+## Fenêtres et tiroirs
+
+### Cause racine et règle de placement
+
+Les fenêtres étaient rendues dans l'arbre de la page, sous `PageTransition`. Cette transition anime le déplacement vertical (transform CSS) et le flou (filter CSS) ; un tel ancêtre peut devenir le bloc contenant d'un élément `position: fixed`. Le défilement interne de `AppLayout` rendait alors possible un décalage et un rognage des fenêtres. La coque `DesktopShell` et `AppLayout` conservent leurs conteneurs de défilement, mais ne sont plus ancêtres des fenêtres ouvertes.
+
+La règle unique est désormais : les fenêtres passent par le `Portal` Radix vers `document.body`, puis sont centrées dans la fenêtre visible avec une marge de 16 px et `max-height: calc(100dvh - 32px)` ; leur en-tête et pied restent fixes et le corps seul défile. Les tiroirs passent par le même Portal Radix, sont ancrés à droite sur `100dvh`, avec en-tête et pied fixes. Radix gère le piège de focus et le verrouillage du défilement arrière ; à la fermeture, le focus revient au contrôle d'ouverture. La hiérarchie des couches est centralisée dans `src/styles/globals.css`.
+
+Les formulaires et aperçus utilisent le composant commun `Modal` ; le formulaire de paiement utilise le `Sheet` commun. Les confirmations de fermeture avec modifications, restauration, clôture, réinitialisation, fermeture de l'application et annulation de lot passent aussi par un dialogue basé sur le `Modal` partagé. Les notifications ponctuelles utilisent les toasts plutôt que les alertes bloquantes du navigateur. Le panneau d'import Excel est une section intégrée à la page Administration, pas une fenêtre ni un tiroir, et est donc contrôlé séparément.
+
+### Preuves automatisées
+
+Lancer l'application sur `http://127.0.0.1:3000`, puis `node scripts/test-dialog-layout.mjs`. Le test ouvre Nouveau locataire, Création de bail, Enregistrer un paiement (tiroir), aperçu de quittance, relevé et panneau d'analyse Excel. Il vérifie la géométrie des fenêtres/tiroir, le centrage des fenêtres courtes, les limites du pied, la visibilité et l'interaction possible des boutons, le cycle du focus avec Tab/Shift+Tab, le verrouillage puis le rétablissement du défilement sans saut de position et le retour du focus au contrôle d'ouverture. Il vérifie également la fermeture par Échap et, pour une fenêtre et un tiroir, par clic sur l'overlay. Pour le formulaire locataire, il vérifie qu'un changement non enregistré demande confirmation et que le refus garde le formulaire ouvert.
+
+Résultat vérifié : 48 cas principaux (6 surfaces × 4 tailles × 2 thèmes), dont 40 vérifications géométriques de fenêtres/tiroir et 8 vérifications d'ouverture/capture du panneau d'import. S'y ajoutent les 8 contrôles géométriques de confirmation de formulaire modifié et 16 fermetures par clic sur l'overlay (fenêtre et tiroir, toutes tailles et thèmes). Les dimensions demandées sont simulées comme un viewport de mise en page réduit à 80 % et un `deviceScaleFactor` de 1,25 afin de reproduire la zone CSS effective à un zoom navigateur de 125 % ; ce n'est pas un réglage natif du zoom Chrome. Les captures sont dans `captures/dialog-layout/` ; `summary.json` distingue le viewport demandé du viewport de mise en page.
+
+Ce contrôle couvre des fenêtres représentatives du composant partagé et ne remplace pas l'ouverture individuelle de chaque formulaire métier ni une recette sur postes réels. L'import Excel ne passe pas par un Modal/Sheet.

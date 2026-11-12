@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/Input';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { cn } from '@/lib/utils';
 import { formatNumeroQuittance } from '@/services/quittanceNumberService';
+import { useConfirmation } from '@/components/ui/confirmContext';
+import { toast } from 'sonner';
 import {
   Settings,
   Database,
@@ -29,6 +31,7 @@ const THEME_OPTIONS: { id: AppThemeMode; label: string; icon: React.ReactNode }[
 
 export const SettingsPage: React.FC = () => {
   const { state, lockSession, resetToDemoData, updateConfig } = useAppStore();
+  const requestConfirmation = useConfirmation();
   const { theme: activeTheme, systemDark } = useTheme();
 
   const [tauxGestion, setTauxGestion] = useState(state.config.tauxGestionDefaut);
@@ -98,15 +101,17 @@ export const SettingsPage: React.FC = () => {
     a.download = `preuvileo_backup_${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    alert('Sauvegarde locale exportée avec succès sous forme de fichier JSON.');
+    toast.success('Sauvegarde locale exportée avec succès sous forme de fichier JSON.');
   };
 
-  const handleCloturerMois = () => {
-    const confirm = window.confirm(
-      "Clôturer le mois en cours ?\n\nLes montants seront figés pour la comptabilité ; une correction ultérieure restera possible et tracée au journal d'audit."
-    );
-    if (confirm) {
-      alert("Le mois a été validé et clôturé. Les chiffres sont archivés dans l'historique.");
+  const handleCloturerMois = async () => {
+    const confirmed = await requestConfirmation({
+      title: 'Clôturer le mois en cours ?',
+      message: "Les montants seront figés pour la comptabilité ; une correction ultérieure restera possible et tracée au journal d'audit.",
+      confirmLabel: 'Clôturer le mois',
+    });
+    if (confirmed) {
+      toast.success("Le mois a été validé et clôturé. Les chiffres sont archivés dans l'historique.");
     }
   };
 
@@ -411,7 +416,7 @@ export const SettingsPage: React.FC = () => {
                 variant="outline"
                 className="flex-1"
                 onClick={() =>
-                  alert('Fonctionnalité de restauration : sélectionnez un fichier JSON de sauvegarde.')
+                  toast.info('Pour restaurer une sauvegarde, utilisez le bouton Restaurer dans la page Rapports.')
                 }
               >
                 Restaurer
@@ -422,11 +427,13 @@ export const SettingsPage: React.FC = () => {
                 variant="outline"
                 className="w-full text-red-600 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/30"
                 iconLeft={<RotateCcw size={15} />}
-                onClick={() => {
-                  const ok = window.confirm(
-                    "Réinitialiser toutes les données aux valeurs de démonstration ? Vos modifications locales seront remplacées."
-                  );
-                  if (ok) resetToDemoData();
+                onClick={async () => {
+                  const confirmed = await requestConfirmation({
+                    title: 'Réinitialiser les données de démonstration ?',
+                    message: 'Vos modifications locales seront remplacées.',
+                    confirmLabel: 'Réinitialiser les données',
+                  });
+                  if (confirmed) resetToDemoData();
                 }}
               >
                 Réinitialiser les données démo

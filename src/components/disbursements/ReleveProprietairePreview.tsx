@@ -7,6 +7,7 @@ import { formatMoisAnnee } from '@/utils/dateUtils';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Printer, X, ShieldCheck } from 'lucide-react';
+import { Modal } from '@/components/ui/Modal';
 import ramiaLogo from '@/assets/logo/ramia-logo.png';
 
 interface ReleveProprietairePreviewProps {
@@ -67,10 +68,15 @@ export const ReleveProprietairePreview: React.FC<ReleveProprietairePreviewProps>
   const dateEmissionFormatee = `15/${String(mois === 12 ? 1 : mois + 1).padStart(2, '0')}/${mois === 12 ? annee + 1 : annee}`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 sm:p-4 md:p-6 backdrop-blur-[2px]">
-      <div className="flex w-full max-w-4xl max-h-[88vh] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-        {/* En-tête fixe modal */}
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900 print:hidden">
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={`Relevé de gestion propriétaire · ${formatMoisAnnee(mois, annee)}`}
+      maxWidth="max-w-4xl"
+      showCloseButton={false}
+      bodyClassName="bg-slate-100/80 p-4 sm:p-6 md:p-8 dark:bg-slate-950/80 print:overflow-visible print:bg-white print:p-0"
+      header={
+        <div data-modal-header className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900 print:hidden">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0071D7]/10 text-[#0071D7]">
               <ShieldCheck size={20} />
@@ -108,9 +114,24 @@ export const ReleveProprietairePreview: React.FC<ReleveProprietairePreviewProps>
             </Button>
           </div>
         </div>
-
-        {/* Corps défilant : fond gris avec feuille blanche A4 au centre */}
-        <div className="flex-1 overflow-y-auto bg-slate-100/80 p-4 sm:p-6 md:p-8 flex justify-center dark:bg-slate-950/80">
+      }
+      footer={
+        <div className="flex items-center justify-end gap-3 print:hidden">
+          <Button variant="outline" size="sm" onClick={onClose}>
+            Fermer
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            iconLeft={<Printer size={15} />}
+            onClick={handlePrint}
+          >
+            Imprimer A4
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex justify-center">
           <div
             id="releve-print"
             className="print-sheet relative w-full max-w-[210mm] min-h-[297mm] bg-white p-8 sm:p-10 md:p-12 shadow-md border border-slate-200/80 rounded-sm text-slate-900 flex flex-col justify-between dark:bg-slate-900 dark:text-slate-100 dark:border-slate-800"
@@ -349,23 +370,7 @@ export const ReleveProprietairePreview: React.FC<ReleveProprietairePreviewProps>
               </div>
             </div>
           </div>
-        </div>
-
-        {/* Pied fixe modal avec boutons toujours visibles */}
-        <div className="flex shrink-0 items-center justify-end gap-3 border-t border-slate-200 bg-white px-6 py-3.5 dark:border-slate-800 dark:bg-slate-900 print:hidden">
-          <Button variant="outline" size="sm" onClick={onClose}>
-            Fermer
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            iconLeft={<Printer size={15} />}
-            onClick={handlePrint}
-          >
-            Imprimer A4
-          </Button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 };

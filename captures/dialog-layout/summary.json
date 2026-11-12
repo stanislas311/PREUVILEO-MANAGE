@@ -1,0 +1,1858 @@
+[
+  {
+    "target": "nouveau-locataire",
+    "requestedViewport": {
+      "width": 1920,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1536,
+      "height": 720
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 478,
+        "top": 93.953125,
+        "right": 1058,
+        "bottom": 626.046875,
+        "width": 580,
+        "height": 532.09375
+      },
+      "viewport": {
+        "width": 1536,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 566.046875,
+        "bottom": 625.046875,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 396,
+        "clientHeight": 396
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\nouveau-locataire-1920x900-clair-125.png"
+  },
+  {
+    "target": "creation-bail",
+    "requestedViewport": {
+      "width": 1920,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1536,
+      "height": 720
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 428,
+        "top": 16,
+        "right": 1108,
+        "bottom": 704,
+        "width": 680,
+        "height": 688
+      },
+      "viewport": {
+        "width": 1536,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 644,
+        "bottom": 703,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 703,
+        "clientHeight": 552
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\creation-bail-1920x900-clair-125.png"
+  },
+  {
+    "target": "enregistrer-paiement",
+    "requestedViewport": {
+      "width": 1920,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1536,
+      "height": 720
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 927,
+        "top": 0,
+        "right": 1536,
+        "bottom": 720,
+        "width": 609,
+        "height": 720
+      },
+      "viewport": {
+        "width": 1536,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": true,
+      "contentFits": true,
+      "footer": {
+        "top": 650.125,
+        "bottom": 698.25,
+        "height": 48.125
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 525,
+        "clientHeight": 525
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\enregistrer-paiement-1920x900-clair-125.png"
+  },
+  {
+    "target": "quittance",
+    "requestedViewport": {
+      "width": 1920,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1536,
+      "height": 720
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 246,
+        "top": 100.84375,
+        "right": 1290,
+        "bottom": 619.140625,
+        "width": 1044,
+        "height": 518.296875
+      },
+      "viewport": {
+        "width": 1536,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": null,
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 461,
+        "clientHeight": 461
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\quittance-1920x900-clair-125.png"
+  },
+  {
+    "target": "releve",
+    "requestedViewport": {
+      "width": 1920,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1536,
+      "height": 720
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 362,
+        "top": 16,
+        "right": 1174,
+        "bottom": 704,
+        "width": 812,
+        "height": 688
+      },
+      "viewport": {
+        "width": 1536,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 647.625,
+        "bottom": 703,
+        "height": 55.375
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 1181,
+        "clientHeight": 559
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\releve-1920x900-clair-125.png"
+  },
+  {
+    "target": "import-excel",
+    "requestedViewport": {
+      "width": 1920,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1536,
+      "height": 720
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": true,
+    "metrics": null,
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\import-excel-1920x900-clair-125.png"
+  },
+  {
+    "target": "nouveau-locataire",
+    "requestedViewport": {
+      "width": 1920,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1536,
+      "height": 720
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 478,
+        "top": 93.953125,
+        "right": 1058,
+        "bottom": 626.046875,
+        "width": 580,
+        "height": 532.09375
+      },
+      "viewport": {
+        "width": 1536,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 566.046875,
+        "bottom": 625.046875,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 396,
+        "clientHeight": 396
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\nouveau-locataire-1920x900-sombre-125.png"
+  },
+  {
+    "target": "creation-bail",
+    "requestedViewport": {
+      "width": 1920,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1536,
+      "height": 720
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 428,
+        "top": 16,
+        "right": 1108,
+        "bottom": 704,
+        "width": 680,
+        "height": 688
+      },
+      "viewport": {
+        "width": 1536,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 644,
+        "bottom": 703,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 703,
+        "clientHeight": 552
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\creation-bail-1920x900-sombre-125.png"
+  },
+  {
+    "target": "enregistrer-paiement",
+    "requestedViewport": {
+      "width": 1920,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1536,
+      "height": 720
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 927,
+        "top": 0,
+        "right": 1536,
+        "bottom": 720,
+        "width": 609,
+        "height": 720
+      },
+      "viewport": {
+        "width": 1536,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": true,
+      "contentFits": true,
+      "footer": {
+        "top": 650.125,
+        "bottom": 698.25,
+        "height": 48.125
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 525,
+        "clientHeight": 525
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\enregistrer-paiement-1920x900-sombre-125.png"
+  },
+  {
+    "target": "quittance",
+    "requestedViewport": {
+      "width": 1920,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1536,
+      "height": 720
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 246,
+        "top": 100.84375,
+        "right": 1290,
+        "bottom": 619.140625,
+        "width": 1044,
+        "height": 518.296875
+      },
+      "viewport": {
+        "width": 1536,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": null,
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 461,
+        "clientHeight": 461
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\quittance-1920x900-sombre-125.png"
+  },
+  {
+    "target": "releve",
+    "requestedViewport": {
+      "width": 1920,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1536,
+      "height": 720
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 362,
+        "top": 16,
+        "right": 1174,
+        "bottom": 704,
+        "width": 812,
+        "height": 688
+      },
+      "viewport": {
+        "width": 1536,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 647.625,
+        "bottom": 703,
+        "height": 55.375
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 1181,
+        "clientHeight": 559
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\releve-1920x900-sombre-125.png"
+  },
+  {
+    "target": "import-excel",
+    "requestedViewport": {
+      "width": 1920,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1536,
+      "height": 720
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": true,
+    "metrics": null,
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\import-excel-1920x900-sombre-125.png"
+  },
+  {
+    "target": "nouveau-locataire",
+    "requestedViewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1152,
+      "height": 720
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 286,
+        "top": 93.953125,
+        "right": 866,
+        "bottom": 626.046875,
+        "width": 580,
+        "height": 532.09375
+      },
+      "viewport": {
+        "width": 1152,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 566.046875,
+        "bottom": 625.046875,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 396,
+        "clientHeight": 396
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\nouveau-locataire-1440x900-clair-125.png"
+  },
+  {
+    "target": "creation-bail",
+    "requestedViewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1152,
+      "height": 720
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 236,
+        "top": 16,
+        "right": 916,
+        "bottom": 704,
+        "width": 680,
+        "height": 688
+      },
+      "viewport": {
+        "width": 1152,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 644,
+        "bottom": 703,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 703,
+        "clientHeight": 552
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\creation-bail-1440x900-clair-125.png"
+  },
+  {
+    "target": "enregistrer-paiement",
+    "requestedViewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1152,
+      "height": 720
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 543,
+        "top": 0,
+        "right": 1152,
+        "bottom": 720,
+        "width": 609,
+        "height": 720
+      },
+      "viewport": {
+        "width": 1152,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": true,
+      "contentFits": true,
+      "footer": {
+        "top": 650.125,
+        "bottom": 698.25,
+        "height": 48.125
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 525,
+        "clientHeight": 525
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\enregistrer-paiement-1440x900-clair-125.png"
+  },
+  {
+    "target": "quittance",
+    "requestedViewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1152,
+      "height": 720
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 54,
+        "top": 100.84375,
+        "right": 1098,
+        "bottom": 619.140625,
+        "width": 1044,
+        "height": 518.296875
+      },
+      "viewport": {
+        "width": 1152,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": null,
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 461,
+        "clientHeight": 461
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\quittance-1440x900-clair-125.png"
+  },
+  {
+    "target": "releve",
+    "requestedViewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1152,
+      "height": 720
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 170,
+        "top": 16,
+        "right": 982,
+        "bottom": 704,
+        "width": 812,
+        "height": 688
+      },
+      "viewport": {
+        "width": 1152,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 647.625,
+        "bottom": 703,
+        "height": 55.375
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 1181,
+        "clientHeight": 559
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\releve-1440x900-clair-125.png"
+  },
+  {
+    "target": "import-excel",
+    "requestedViewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1152,
+      "height": 720
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": true,
+    "metrics": null,
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\import-excel-1440x900-clair-125.png"
+  },
+  {
+    "target": "nouveau-locataire",
+    "requestedViewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1152,
+      "height": 720
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 286,
+        "top": 93.953125,
+        "right": 866,
+        "bottom": 626.046875,
+        "width": 580,
+        "height": 532.09375
+      },
+      "viewport": {
+        "width": 1152,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 566.046875,
+        "bottom": 625.046875,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 396,
+        "clientHeight": 396
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\nouveau-locataire-1440x900-sombre-125.png"
+  },
+  {
+    "target": "creation-bail",
+    "requestedViewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1152,
+      "height": 720
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 236,
+        "top": 16,
+        "right": 916,
+        "bottom": 704,
+        "width": 680,
+        "height": 688
+      },
+      "viewport": {
+        "width": 1152,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 644,
+        "bottom": 703,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 703,
+        "clientHeight": 552
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\creation-bail-1440x900-sombre-125.png"
+  },
+  {
+    "target": "enregistrer-paiement",
+    "requestedViewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1152,
+      "height": 720
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 543,
+        "top": 0,
+        "right": 1152,
+        "bottom": 720,
+        "width": 609,
+        "height": 720
+      },
+      "viewport": {
+        "width": 1152,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": true,
+      "contentFits": true,
+      "footer": {
+        "top": 650.125,
+        "bottom": 698.25,
+        "height": 48.125
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 525,
+        "clientHeight": 525
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\enregistrer-paiement-1440x900-sombre-125.png"
+  },
+  {
+    "target": "quittance",
+    "requestedViewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1152,
+      "height": 720
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 54,
+        "top": 100.84375,
+        "right": 1098,
+        "bottom": 619.140625,
+        "width": 1044,
+        "height": 518.296875
+      },
+      "viewport": {
+        "width": 1152,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": null,
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 461,
+        "clientHeight": 461
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\quittance-1440x900-sombre-125.png"
+  },
+  {
+    "target": "releve",
+    "requestedViewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1152,
+      "height": 720
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 170,
+        "top": 16,
+        "right": 982,
+        "bottom": 704,
+        "width": 812,
+        "height": 688
+      },
+      "viewport": {
+        "width": 1152,
+        "height": 720
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 647.625,
+        "bottom": 703,
+        "height": 55.375
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 1181,
+        "clientHeight": 559
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\releve-1440x900-sombre-125.png"
+  },
+  {
+    "target": "import-excel",
+    "requestedViewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "layoutViewport": {
+      "width": 1152,
+      "height": 720
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": true,
+    "metrics": null,
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\import-excel-1440x900-sombre-125.png"
+  },
+  {
+    "target": "nouveau-locataire",
+    "requestedViewport": {
+      "width": 1366,
+      "height": 650
+    },
+    "layoutViewport": {
+      "width": 1093,
+      "height": 520
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 256.5,
+        "top": 16,
+        "right": 836.5,
+        "bottom": 504,
+        "width": 580,
+        "height": 488
+      },
+      "viewport": {
+        "width": 1093,
+        "height": 520
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 444,
+        "bottom": 503,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 396,
+        "clientHeight": 352
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\nouveau-locataire-1366x650-clair-125.png"
+  },
+  {
+    "target": "creation-bail",
+    "requestedViewport": {
+      "width": 1366,
+      "height": 650
+    },
+    "layoutViewport": {
+      "width": 1093,
+      "height": 520
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 206.5,
+        "top": 16,
+        "right": 886.5,
+        "bottom": 504,
+        "width": 680,
+        "height": 488
+      },
+      "viewport": {
+        "width": 1093,
+        "height": 520
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 444,
+        "bottom": 503,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 703,
+        "clientHeight": 352
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\creation-bail-1366x650-clair-125.png"
+  },
+  {
+    "target": "enregistrer-paiement",
+    "requestedViewport": {
+      "width": 1366,
+      "height": 650
+    },
+    "layoutViewport": {
+      "width": 1093,
+      "height": 520
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 484,
+        "top": 0,
+        "right": 1093,
+        "bottom": 520,
+        "width": 609,
+        "height": 520
+      },
+      "viewport": {
+        "width": 1093,
+        "height": 520
+      },
+      "zoom": 1,
+      "isSheet": true,
+      "contentFits": true,
+      "footer": {
+        "top": 450.125,
+        "bottom": 498.25,
+        "height": 48.125
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 434,
+        "clientHeight": 325
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\enregistrer-paiement-1366x650-clair-125.png"
+  },
+  {
+    "target": "quittance",
+    "requestedViewport": {
+      "width": 1366,
+      "height": 650
+    },
+    "layoutViewport": {
+      "width": 1093,
+      "height": 520
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 24.5,
+        "top": 16,
+        "right": 1068.5,
+        "bottom": 504,
+        "width": 1044,
+        "height": 488
+      },
+      "viewport": {
+        "width": 1093,
+        "height": 520
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": null,
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 461,
+        "clientHeight": 431
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\quittance-1366x650-clair-125.png"
+  },
+  {
+    "target": "releve",
+    "requestedViewport": {
+      "width": 1366,
+      "height": 650
+    },
+    "layoutViewport": {
+      "width": 1093,
+      "height": 520
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 140.5,
+        "top": 16,
+        "right": 952.5,
+        "bottom": 504,
+        "width": 812,
+        "height": 488
+      },
+      "viewport": {
+        "width": 1093,
+        "height": 520
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 447.625,
+        "bottom": 503,
+        "height": 55.375
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 1181,
+        "clientHeight": 359
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\releve-1366x650-clair-125.png"
+  },
+  {
+    "target": "import-excel",
+    "requestedViewport": {
+      "width": 1366,
+      "height": 650
+    },
+    "layoutViewport": {
+      "width": 1093,
+      "height": 520
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": true,
+    "metrics": null,
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\import-excel-1366x650-clair-125.png"
+  },
+  {
+    "target": "nouveau-locataire",
+    "requestedViewport": {
+      "width": 1366,
+      "height": 650
+    },
+    "layoutViewport": {
+      "width": 1093,
+      "height": 520
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 256.5,
+        "top": 16,
+        "right": 836.5,
+        "bottom": 504,
+        "width": 580,
+        "height": 488
+      },
+      "viewport": {
+        "width": 1093,
+        "height": 520
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 444,
+        "bottom": 503,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 396,
+        "clientHeight": 352
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\nouveau-locataire-1366x650-sombre-125.png"
+  },
+  {
+    "target": "creation-bail",
+    "requestedViewport": {
+      "width": 1366,
+      "height": 650
+    },
+    "layoutViewport": {
+      "width": 1093,
+      "height": 520
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 206.5,
+        "top": 16,
+        "right": 886.5,
+        "bottom": 504,
+        "width": 680,
+        "height": 488
+      },
+      "viewport": {
+        "width": 1093,
+        "height": 520
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 444,
+        "bottom": 503,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 703,
+        "clientHeight": 352
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\creation-bail-1366x650-sombre-125.png"
+  },
+  {
+    "target": "enregistrer-paiement",
+    "requestedViewport": {
+      "width": 1366,
+      "height": 650
+    },
+    "layoutViewport": {
+      "width": 1093,
+      "height": 520
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 484,
+        "top": 0,
+        "right": 1093,
+        "bottom": 520,
+        "width": 609,
+        "height": 520
+      },
+      "viewport": {
+        "width": 1093,
+        "height": 520
+      },
+      "zoom": 1,
+      "isSheet": true,
+      "contentFits": true,
+      "footer": {
+        "top": 450.125,
+        "bottom": 498.25,
+        "height": 48.125
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 434,
+        "clientHeight": 325
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\enregistrer-paiement-1366x650-sombre-125.png"
+  },
+  {
+    "target": "quittance",
+    "requestedViewport": {
+      "width": 1366,
+      "height": 650
+    },
+    "layoutViewport": {
+      "width": 1093,
+      "height": 520
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 24.5,
+        "top": 16,
+        "right": 1068.5,
+        "bottom": 504,
+        "width": 1044,
+        "height": 488
+      },
+      "viewport": {
+        "width": 1093,
+        "height": 520
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": null,
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 461,
+        "clientHeight": 431
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\quittance-1366x650-sombre-125.png"
+  },
+  {
+    "target": "releve",
+    "requestedViewport": {
+      "width": 1366,
+      "height": 650
+    },
+    "layoutViewport": {
+      "width": 1093,
+      "height": 520
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 140.5,
+        "top": 16,
+        "right": 952.5,
+        "bottom": 504,
+        "width": 812,
+        "height": 488
+      },
+      "viewport": {
+        "width": 1093,
+        "height": 520
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 447.625,
+        "bottom": 503,
+        "height": 55.375
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 1181,
+        "clientHeight": 359
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\releve-1366x650-sombre-125.png"
+  },
+  {
+    "target": "import-excel",
+    "requestedViewport": {
+      "width": 1366,
+      "height": 650
+    },
+    "layoutViewport": {
+      "width": 1093,
+      "height": 520
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": true,
+    "metrics": null,
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\import-excel-1366x650-sombre-125.png"
+  },
+  {
+    "target": "nouveau-locataire",
+    "requestedViewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "layoutViewport": {
+      "width": 1024,
+      "height": 576
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 222,
+        "top": 21.953125,
+        "right": 802,
+        "bottom": 554.046875,
+        "width": 580,
+        "height": 532.09375
+      },
+      "viewport": {
+        "width": 1024,
+        "height": 576
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 494.046875,
+        "bottom": 553.046875,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 396,
+        "clientHeight": 396
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\nouveau-locataire-1280x720-clair-125.png"
+  },
+  {
+    "target": "creation-bail",
+    "requestedViewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "layoutViewport": {
+      "width": 1024,
+      "height": 576
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 172,
+        "top": 16,
+        "right": 852,
+        "bottom": 560,
+        "width": 680,
+        "height": 544
+      },
+      "viewport": {
+        "width": 1024,
+        "height": 576
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 500,
+        "bottom": 559,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 703,
+        "clientHeight": 408
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\creation-bail-1280x720-clair-125.png"
+  },
+  {
+    "target": "enregistrer-paiement",
+    "requestedViewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "layoutViewport": {
+      "width": 1024,
+      "height": 576
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 415,
+        "top": 0,
+        "right": 1024,
+        "bottom": 576,
+        "width": 609,
+        "height": 576
+      },
+      "viewport": {
+        "width": 1024,
+        "height": 576
+      },
+      "zoom": 1,
+      "isSheet": true,
+      "contentFits": true,
+      "footer": {
+        "top": 506.125,
+        "bottom": 554.25,
+        "height": 48.125
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 434,
+        "clientHeight": 381
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\enregistrer-paiement-1280x720-clair-125.png"
+  },
+  {
+    "target": "quittance",
+    "requestedViewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "layoutViewport": {
+      "width": 1024,
+      "height": 576
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 14.5,
+        "top": 28.84375,
+        "right": 1009.5,
+        "bottom": 547.140625,
+        "width": 995,
+        "height": 518.296875
+      },
+      "viewport": {
+        "width": 1024,
+        "height": 576
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": null,
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 461,
+        "clientHeight": 461
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\quittance-1280x720-clair-125.png"
+  },
+  {
+    "target": "releve",
+    "requestedViewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "layoutViewport": {
+      "width": 1024,
+      "height": 576
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 106,
+        "top": 16,
+        "right": 918,
+        "bottom": 560,
+        "width": 812,
+        "height": 544
+      },
+      "viewport": {
+        "width": 1024,
+        "height": 576
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 503.625,
+        "bottom": 559,
+        "height": 55.375
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 1181,
+        "clientHeight": 415
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\releve-1280x720-clair-125.png"
+  },
+  {
+    "target": "import-excel",
+    "requestedViewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "layoutViewport": {
+      "width": 1024,
+      "height": 576
+    },
+    "theme": "clair",
+    "browserZoom": 1.25,
+    "isPanel": true,
+    "metrics": null,
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\import-excel-1280x720-clair-125.png"
+  },
+  {
+    "target": "nouveau-locataire",
+    "requestedViewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "layoutViewport": {
+      "width": 1024,
+      "height": 576
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 222,
+        "top": 21.953125,
+        "right": 802,
+        "bottom": 554.046875,
+        "width": 580,
+        "height": 532.09375
+      },
+      "viewport": {
+        "width": 1024,
+        "height": 576
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 494.046875,
+        "bottom": 553.046875,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 396,
+        "clientHeight": 396
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\nouveau-locataire-1280x720-sombre-125.png"
+  },
+  {
+    "target": "creation-bail",
+    "requestedViewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "layoutViewport": {
+      "width": 1024,
+      "height": 576
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 172,
+        "top": 16,
+        "right": 852,
+        "bottom": 560,
+        "width": 680,
+        "height": 544
+      },
+      "viewport": {
+        "width": 1024,
+        "height": 576
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 500,
+        "bottom": 559,
+        "height": 59
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 703,
+        "clientHeight": 408
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\creation-bail-1280x720-sombre-125.png"
+  },
+  {
+    "target": "enregistrer-paiement",
+    "requestedViewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "layoutViewport": {
+      "width": 1024,
+      "height": 576
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 415,
+        "top": 0,
+        "right": 1024,
+        "bottom": 576,
+        "width": 609,
+        "height": 576
+      },
+      "viewport": {
+        "width": 1024,
+        "height": 576
+      },
+      "zoom": 1,
+      "isSheet": true,
+      "contentFits": true,
+      "footer": {
+        "top": 506.125,
+        "bottom": 554.25,
+        "height": 48.125
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 434,
+        "clientHeight": 381
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\enregistrer-paiement-1280x720-sombre-125.png"
+  },
+  {
+    "target": "quittance",
+    "requestedViewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "layoutViewport": {
+      "width": 1024,
+      "height": 576
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 14.5,
+        "top": 28.84375,
+        "right": 1009.5,
+        "bottom": 547.140625,
+        "width": 995,
+        "height": 518.296875
+      },
+      "viewport": {
+        "width": 1024,
+        "height": 576
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": null,
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 461,
+        "clientHeight": 461
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\quittance-1280x720-sombre-125.png"
+  },
+  {
+    "target": "releve",
+    "requestedViewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "layoutViewport": {
+      "width": 1024,
+      "height": 576
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": false,
+    "metrics": {
+      "rect": {
+        "left": 106,
+        "top": 16,
+        "right": 918,
+        "bottom": 560,
+        "width": 812,
+        "height": 544
+      },
+      "viewport": {
+        "width": 1024,
+        "height": 576
+      },
+      "zoom": 1,
+      "isSheet": false,
+      "contentFits": true,
+      "footer": {
+        "top": 503.625,
+        "bottom": 559,
+        "height": 55.375
+      },
+      "focusTrapped": true,
+      "focusTrapCycles": true,
+      "bodyScrollLocked": true,
+      "body": {
+        "scrollHeight": 1181,
+        "clientHeight": 415
+      }
+    },
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\releve-1280x720-sombre-125.png"
+  },
+  {
+    "target": "import-excel",
+    "requestedViewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "layoutViewport": {
+      "width": 1024,
+      "height": 576
+    },
+    "theme": "sombre",
+    "browserZoom": 1.25,
+    "isPanel": true,
+    "metrics": null,
+    "file": "C:\\Users\\DELL\\Downloads\\PREUVILIO\\PREUVILEO-MANAGE\\captures\\dialog-layout\\import-excel-1280x720-sombre-125.png"
+  }
+]

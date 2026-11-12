@@ -8,6 +8,7 @@ import { validerRepartitionFraisEntree } from '@/utils/financialCalculations';
 import { formatMoisAnnee } from '@/utils/dateUtils';
 import { Locataire, Logement, Propriete } from '@/types';
 import type { LeaseCreatePayload } from '@/services/leaseService';
+import { toast } from 'sonner';
 
 export type { LeaseCreatePayload };
 
@@ -144,7 +145,7 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!validationFrais.valide) {
-      alert(validationFrais.message);
+      toast.error(validationFrais.message);
       return;
     }
 

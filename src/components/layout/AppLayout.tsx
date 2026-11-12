@@ -18,7 +18,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ title, children }) => {
           <button
             type="button"
             aria-label="Fermer le menu"
-            className="absolute inset-0 z-40 bg-slate-900/30 lg:hidden"
+            className="absolute inset-0 z-[var(--z-overlay)] bg-slate-900/30 lg:hidden"
             onClick={() => setMobileNavOpen(false)}
           />
         )}

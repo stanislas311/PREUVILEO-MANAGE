@@ -332,8 +332,8 @@ await runScenario('import-excel-anomalies-annulation-lot', 'directrice', async (
   await page.getByText(/Phase 1 : Rapport d'analyse/).waitFor();
   await page.getByRole('button', { name: /Valider et importer/ }).click();
   await page.getByText(/Importation réussie/).waitFor();
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Annuler ce lot' }).last().click();
+  await page.getByRole('button', { name: 'Annuler le lot' }).click();
   const stateAfterRollback = await readState(page);
   const batch = stateAfterRollback.importBatches.at(-1);
   if (batch?.statut !== 'ANNULE_ROLLBACK') {
@@ -374,8 +374,8 @@ await runScenario('sauvegarde-restauration-sans-rechargement', 'directrice', asy
   await go(page, 'Vacants');
   await page.getByRole('button', { name: 'Marquer occupé' }).first().click();
   await go(page, 'Rapports');
-  page.once('dialog', (dialog) => dialog.accept());
   await input.setInputFiles(backupPath);
+  await page.getByRole('button', { name: 'Restaurer la sauvegarde' }).click();
   await page.getByText('Sauvegarde restaurée ; tous les écrans ont été actualisés sans rechargement.').waitFor();
   const restored = await readState(page);
   const withoutJournal = ({ journal, ...value }) => value;
@@ -400,7 +400,9 @@ await runScenario('vacant-visite-frais-transformation-bail', 'agent', async (pag
   await row.getByRole('button', { name: 'Encaisser frais' }).click();
   await page.getByRole('button', { name: 'Confirmer l’encaissement' }).click();
   await row.getByRole('button', { name: 'Transformer en locataire' }).click();
-  await page.getByRole('heading', { name: 'Établir un nouveau contrat de bail' }).waitFor();
+  await page.locator('[data-ui-modal] h2:not(.sr-only)')
+    .filter({ hasText: 'Établir un nouveau contrat de bail' })
+    .waitFor();
   if (!(await page.getByLabel('Locataire titulaire').inputValue())) {
     throw new Error('Le bail ne reprend pas le locataire candidat.');
   }

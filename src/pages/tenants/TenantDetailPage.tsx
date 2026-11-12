@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { EtatDesLieux, Quittance } from '@/types';
 import { travauxImputesSurCaution } from '@/services/lot3AccountingService';
+import { toast } from 'sonner';
 
 export const TenantDetailPage: React.FC = () => {
   const { state, setActiveScreen, updateLocataire, restituerCaution, addBail } = useAppStore();
@@ -99,7 +100,7 @@ export const TenantDetailPage: React.FC = () => {
   const handleApplyRentRevision = (nouveauLoyer: number, dateEffet: string, motif: string) => {
     if (!bail) return;
     bail.loyerConvenu = nouveauLoyer;
-    alert(
+    toast.success(
       `Loyer révisé à ${formatFCFA(nouveauLoyer)} à compter du ${dateEffet} (${motif}). Les échéances antérieures restent inchangées.`
     );
   };

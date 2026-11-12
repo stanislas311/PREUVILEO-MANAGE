@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { User, Lock, Eye, EyeOff, Check } from 'lucide-react';
 import ramiaLogo from '@/assets/logo/ramia-logo.png';
 import { media } from '@/data/media';
+import { toast } from 'sonner';
 
 export const LoginPage: React.FC = () => {
   const { login } = useAppStore();
@@ -224,7 +225,7 @@ export const LoginPage: React.FC = () => {
                   type="button"
                   className="font-medium text-[#0071D7] hover:underline"
                   onClick={() =>
-                    alert("Contactez la directrice pour réinitialiser l'accès.")
+                    toast.info("Contactez la directrice pour réinitialiser l'accès.")
                   }
                 >
                   Mot de passe oublié ?

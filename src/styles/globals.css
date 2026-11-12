@@ -6,6 +6,12 @@
 
 @layer base {
   :root {
+    --z-content: 0;
+    --z-header: 20;
+    --z-overlay: 40;
+    --z-dialog: 50;
+    --z-notification: 60;
+
     /* Fond app type Rentila */
     --background: 210 20% 97%;
     --foreground: 222 25% 16%;
@@ -187,6 +193,23 @@
     background: transparent !important;
     padding: 0 !important;
     backdrop-filter: none !important;
+  }
+
+  [data-modal-overlay] {
+    display: block !important;
+  }
+
+  [data-ui-modal] {
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
   }
 
   [class~="max-h-[88vh]"],
