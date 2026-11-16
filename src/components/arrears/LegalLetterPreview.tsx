@@ -115,13 +115,13 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
                     className="h-12 w-auto object-contain"
                   />
                   <div>
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#0071D7]">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#0071D7] dark:text-[#38A4F8]">
                       Administration & Recouvrement
                     </div>
                     <div className="text-[17px] font-semibold text-slate-900 dark:text-white">
                       RAMIA GROUP SARLU
                     </div>
-                    <div className="text-[12px] text-slate-500">
+                    <div className="text-[12px] text-slate-500 dark:text-slate-400">
                       Gestion Locative & Contentieux · Bonoua, Côte d&apos;Ivoire
                     </div>
                   </div>
@@ -131,7 +131,7 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
                   <div className="text-[12px] font-semibold text-slate-900 dark:text-white">
                     Réf : {refCourrier}
                   </div>
-                  <div className="text-[12px] text-slate-500">
+                  <div className="text-[12px] text-slate-500 dark:text-slate-400">
                     Fait à Bonoua, le {formatDateFR(dateReference)}
                   </div>
                 </div>
@@ -139,7 +139,7 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
 
               {/* Avertissement obligatoire explicite demandé par l'utilisateur */}
               <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/80 p-3 text-[11.5px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-                <AlertCircle size={16} className="mt-0.5 shrink-0 text-amber-600" />
+                <AlertCircle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
                 <div>
                   <strong>Avertissement administratif :</strong> Document type pré-rempli à titre de modèle à faire valider par la directrice de l&apos;agence ou par l&apos;huissier de justice territorialement compétent avant toute signification officielle.
                 </div>
@@ -148,19 +148,19 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
               {/* Bloc Destinataire & Mandant */}
               <div className="grid grid-cols-2 gap-4 text-[13px]">
                 <div className="rounded-lg bg-slate-50/80 p-3.5 border border-slate-200/70 dark:bg-slate-800/40 dark:border-slate-700">
-                  <div className="text-[11px] font-semibold uppercase text-slate-400">
+                  <div className="text-[11px] font-semibold uppercase text-slate-400 dark:text-slate-400">
                     Bailleur représenté
                   </div>
                   <div className="mt-1 font-semibold text-slate-900 dark:text-white">
                     {proprietaire.prenom || ''} {proprietaire.nom}
                   </div>
-                  <div className="text-slate-500 text-[12px]">
+                  <div className="text-slate-500 text-[12px] dark:text-slate-400">
                     Représenté par RAMIA GROUP SARLU
                   </div>
                 </div>
 
                 <div className="rounded-lg bg-slate-50/80 p-3.5 border border-slate-200/70 dark:bg-slate-800/40 dark:border-slate-700">
-                  <div className="text-[11px] font-semibold uppercase text-slate-400">
+                  <div className="text-[11px] font-semibold uppercase text-slate-400 dark:text-slate-400">
                     Destinataire (Locataire)
                   </div>
                   <div className="mt-1 font-semibold text-slate-900 dark:text-white">
@@ -169,7 +169,7 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
                   <div className="text-slate-600 dark:text-slate-300 text-[12px]">
                     Logement : {logement.designation} · {logement.type}
                   </div>
-                  <div className="text-slate-500 text-[12px]">
+                  <div className="text-slate-500 text-[12px] dark:text-slate-400">
                     Tél : {locataire.telephone} {locataire.numeroIdentite ? `· ${locataire.typeIdentite} : ${locataire.numeroIdentite}` : ''}
                   </div>
                 </div>
@@ -180,7 +180,7 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
                 <h3 className="text-[15px] font-bold tracking-wide uppercase text-slate-900 dark:text-white">
                   {titreDocument}
                 </h3>
-                <div className="text-[12px] text-slate-500 mt-0.5">
+                <div className="text-[12px] text-slate-500 mt-0.5 dark:text-slate-400">
                   Bail d&apos;habitation en date du {formatDateFR(bail.dateEntree)}
                 </div>
               </div>
@@ -238,10 +238,10 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
                     </span>
                   </div>
                   <div className="mt-1 text-[12px] italic text-slate-600 dark:text-slate-300">
-                    Soit la somme de : <strong>{numberToFrenchWords(montantTotalDu)}</strong>.
+                    Soit la somme de : <strong className="text-slate-900 dark:text-white">{numberToFrenchWords(montantTotalDu)}</strong>.
                   </div>
                   {fraisProcedure > 0 && (
-                    <div className="mt-2 text-[12px] text-slate-500 border-t border-slate-200 pt-2 dark:border-slate-700">
+                    <div className="mt-2 text-[12px] text-slate-500 border-t border-slate-200 pt-2 dark:border-slate-700 dark:text-slate-400">
                       Frais et débours de procédure avancés par le propriétaire : {formatFCFA(fraisProcedure)}.
                     </div>
                   )}
@@ -258,10 +258,10 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
             </div>
 
             {/* Zone de signature & cachet */}
-            <div className="mt-10 pt-6 border-t border-slate-200 text-[12px] text-slate-500 dark:border-slate-700 flex justify-between items-end">
+            <div className="mt-10 pt-6 border-t border-slate-200 text-[12px] text-slate-500 dark:border-slate-700 dark:text-slate-400 flex justify-between items-end">
               <div>
-                <div>RAMIA GROUP SARLU · Agence de Bonoua</div>
-                <div className="text-[11px] text-slate-400">
+                <div className="text-slate-700 dark:text-slate-300">RAMIA GROUP SARLU · Agence de Bonoua</div>
+                <div className="text-[11px] text-slate-400 dark:text-slate-500">
                   Pour le compte du propriétaire bailleur
                 </div>
               </div>
@@ -270,7 +270,7 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
                   La Directrice / L&apos;Huissier instrumentaire
                 </div>
                 <div className="mt-3 h-16 w-48 border-b border-dashed border-slate-300 dark:border-slate-600 inline-block" />
-                <div className="text-[10px] text-slate-400">Visa, Cachet & Signature</div>
+                <div className="text-[10px] text-slate-400 dark:text-slate-500">Visa, Cachet & Signature</div>
               </div>
             </div>
           </div>

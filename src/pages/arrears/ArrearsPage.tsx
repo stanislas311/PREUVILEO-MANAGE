@@ -9,6 +9,7 @@ import {
   Tooltip as RechartsTooltip,
 } from 'recharts';
 import { useAppStore } from '@/store/useAppStore';
+import { useTheme } from '@/hooks/useTheme';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -33,6 +34,7 @@ import { montantEligiblePourDossier } from '@/services/arrearsService';
 
 export const ArrearsPage: React.FC = () => {
   const { state, ouvrirDossierImpaye } = useAppStore();
+  const { isDark } = useTheme();
   const dateRef = state.config.dateReferenceSimulation;
 
   // Modales
@@ -179,26 +181,26 @@ export const ArrearsPage: React.FC = () => {
       {/* Cartes KPI et Graphique par Ancienneté */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="space-y-4">
-          <Card className="p-4 bg-white border border-slate-200">
-            <div className="text-[12px] font-medium text-slate-500 uppercase tracking-wide">
+          <Card className="p-4 border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="text-[12px] font-medium text-slate-500 uppercase tracking-wide dark:text-slate-400">
               Total arriérés de loyers
             </div>
             <div className="mt-1.5 text-[22px] font-bold tabular-nums text-red-600 dark:text-red-400">
               {formatFCFA(totalArrieres)}
             </div>
-            <div className="text-[12px] text-slate-500 mt-1">
+            <div className="text-[12px] text-slate-500 mt-1 dark:text-slate-400">
               Sur {echeancesEnRetard.length} échéance(s) non soldée(s)
             </div>
           </Card>
 
-          <Card className="p-4 bg-white border border-slate-200">
-            <div className="text-[12px] font-medium text-slate-500 uppercase tracking-wide">
+          <Card className="p-4 border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="text-[12px] font-medium text-slate-500 uppercase tracking-wide dark:text-slate-400">
               Tolérance & Procédure
             </div>
             <div className="mt-1 text-[14px] font-semibold text-slate-900 dark:text-white">
               Tolérance : {state.config.toleranceRetardJours} jours (paramétrable)
             </div>
-            <div className="text-[12px] text-slate-500 mt-1">
+            <div className="text-[12px] text-slate-500 mt-1 dark:text-slate-400">
               Pénalités :{' '}
               {state.config.penaliteRetardActive
                 ? `Actives (${state.config.penaliteTauxPourcent} %)`
@@ -207,24 +209,48 @@ export const ArrearsPage: React.FC = () => {
           </Card>
         </div>
 
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-2 border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
           <CardHeader className="border-b border-slate-100 pb-3 dark:border-slate-800">
-            <CardTitle className="text-[15px] font-semibold">
+            <CardTitle className="text-[15px] font-semibold text-slate-900 dark:text-white">
               Répartition des arriérés par ancienneté
             </CardTitle>
           </CardHeader>
           <CardContent className="h-[200px] p-4">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={distributionParAnciennete}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="tranche" fontSize={11} tickLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#334155' : '#E2E8F0'} vertical={false} />
+                <XAxis
+                  dataKey="tranche"
+                  fontSize={11}
+                  tickLine={false}
+                  stroke={isDark ? '#94A3B8' : '#64748B'}
+                  tick={{ fill: isDark ? '#94A3B8' : '#64748B' }}
+                />
                 <YAxis
                   fontSize={11}
                   tickLine={false}
                   width={52}
+                  stroke={isDark ? '#94A3B8' : '#64748B'}
+                  tick={{ fill: isDark ? '#94A3B8' : '#64748B' }}
                   tickFormatter={(v) => `${Math.round(v / 1000)}k`}
                 />
                 <RechartsTooltip
+                  contentStyle={{
+                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                    borderRadius: '8px',
+                    boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.5)' : '0 4px 12px rgba(15,23,42,0.08)',
+                    color: isDark ? '#F8FAFC' : '#0F172A',
+                    fontSize: '12px',
+                  }}
+                  itemStyle={{
+                    color: isDark ? '#F8FAFC' : '#0F172A',
+                  }}
+                  labelStyle={{
+                    color: isDark ? '#94A3B8' : '#64748B',
+                    fontWeight: 600,
+                    marginBottom: '4px',
+                  }}
                   formatter={(val) => [`${Number(val || 0).toLocaleString('fr-FR')} FCFA`, 'Arriérés']}
                 />
                 <Bar
@@ -241,36 +267,36 @@ export const ArrearsPage: React.FC = () => {
       </div>
 
       {/* Tableau 1 : Liste des échéances en retard dynamique */}
-      <Card>
+      <Card className="border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
         <CardHeader className="border-b border-slate-100 pb-3 dark:border-slate-800 flex flex-row items-center justify-between">
           <div>
-            <CardTitle className="text-[15px] font-semibold">
+            <CardTitle className="text-[15px] font-semibold text-slate-900 dark:text-white">
               Échéances en retard de paiement
             </CardTitle>
-            <p className="text-[12px] text-slate-500 mt-0.5">
+            <p className="text-[12px] text-slate-500 mt-0.5 dark:text-slate-400">
               Calculé dynamiquement au {formatDateFR(dateRef)} (date limite dépassée et non soldée)
             </p>
           </div>
-          <span className="text-[12px] font-medium text-slate-500">
+          <span className="text-[12px] font-medium text-slate-500 dark:text-slate-400">
             {echeancesEnRetard.length} retard(s)
           </span>
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
           {echeancesEnRetard.length === 0 ? (
-            <div className="py-12 text-center text-[13px] text-slate-400">
+            <div className="py-12 text-center text-[13px] text-slate-400 dark:text-slate-500">
               Aucune échéance en retard. Tous les loyers sont à jour au {formatDateFR(dateRef)}.
             </div>
           ) : (
             <table className="w-full min-w-[800px] text-left text-[13px]">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/50 text-[11px] uppercase tracking-wide text-slate-500 dark:border-slate-800">
+                <tr className="border-b border-slate-100 bg-slate-50/50 text-[11px] uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
                   <th className="px-4 py-3 font-medium">Locataire / Logement</th>
                   <th className="px-4 py-3 font-medium">Terme échu</th>
                   <th className="px-4 py-3 text-right font-medium">Montant dû</th>
                   <th className="px-4 py-3 text-right font-medium">Reste impayé</th>
                   <th className="px-4 py-3 font-medium">Retard constaté</th>
                   <th className="px-4 py-3 font-medium">Statut métier</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3 text-right font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -280,22 +306,22 @@ export const ArrearsPage: React.FC = () => {
                   );
 
                   return (
-                    <tr key={ech.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                    <tr key={ech.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
                       <td className="px-4 py-3">
                         <div className="font-medium text-slate-900 dark:text-white">
                           {ech.locataire ? `${ech.locataire.prenom} ${ech.locataire.nom}` : '—'}
                         </div>
-                        <div className="text-[12px] text-slate-500">
+                        <div className="text-[12px] text-slate-500 dark:text-slate-400">
                           {ech.logement?.designation} · {ech.propriete?.nom}
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <div>Mois {ech.mois}/{ech.annee}</div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-slate-900 dark:text-slate-200">Mois {ech.mois}/{ech.annee}</div>
+                        <div className="text-[11px] text-slate-400 dark:text-slate-500">
                           Date limite : {formatDateFR(ech.dateLimite)}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right tabular-nums text-slate-600 dark:text-slate-400">
+                      <td className="px-4 py-3 text-right tabular-nums text-slate-600 dark:text-slate-300">
                         {formatFCFA(ech.montant)}
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums font-semibold text-red-600 dark:text-red-400">
@@ -338,7 +364,7 @@ export const ArrearsPage: React.FC = () => {
                             <Button
                               variant="ghost"
                               size="sm"
-                              iconLeft={<FolderOpen size={13} className="text-[#0071D7]" />}
+                              iconLeft={<FolderOpen size={13} className="text-[#0071D7] dark:text-[#38A4F8]" />}
                               onClick={() => setActiveDossierId(existingDossier.id)}
                             >
                               Dossier #{existingDossier.id}
@@ -347,7 +373,7 @@ export const ArrearsPage: React.FC = () => {
                             <Button
                               variant="outline"
                               size="sm"
-                              iconLeft={<ShieldAlert size={13} className="text-red-600" />}
+                              iconLeft={<ShieldAlert size={13} className="text-red-600 dark:text-red-400" />}
                               onClick={() => {
                                 setSelectedBailToOpen(ech.bailId);
                                 setShowOpenModal(true);
@@ -368,36 +394,36 @@ export const ArrearsPage: React.FC = () => {
       </Card>
 
       {/* Tableau 2 : Dossiers de procédure légale */}
-      <Card>
+      <Card className="border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
         <CardHeader className="border-b border-slate-100 pb-3 dark:border-slate-800 flex flex-row items-center justify-between">
           <div>
-            <CardTitle className="text-[15px] font-semibold">
+            <CardTitle className="text-[15px] font-semibold text-slate-900 dark:text-white">
               Dossiers d&apos;impayés & contentieux
             </CardTitle>
-            <p className="text-[12px] text-slate-500 mt-0.5">
+            <p className="text-[12px] text-slate-500 mt-0.5 dark:text-slate-400">
               Étapes légales : Relance → Sommation → Mise en demeure → Huissier → Issue finale
             </p>
           </div>
-          <span className="text-[12px] font-medium text-slate-500">
+          <span className="text-[12px] font-medium text-slate-500 dark:text-slate-400">
             {state.dossiersImpayes.length} dossier(s) au total
           </span>
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
           {state.dossiersImpayes.length === 0 ? (
-            <div className="py-12 text-center text-[13px] text-slate-400">
+            <div className="py-12 text-center text-[13px] text-slate-400 dark:text-slate-500">
               Aucun dossier d’impayé ouvert pour le moment.
             </div>
           ) : (
             <table className="w-full min-w-[800px] text-left text-[13px]">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/50 text-[11px] uppercase tracking-wide text-slate-500 dark:border-slate-800">
+                <tr className="border-b border-slate-100 bg-slate-50/50 text-[11px] uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
                   <th className="px-4 py-3 font-medium">N° Dossier / Date</th>
                   <th className="px-4 py-3 font-medium">Locataire & Logement</th>
                   <th className="px-4 py-3 text-right font-medium">Arriérés dus</th>
                   <th className="px-4 py-3 text-right font-medium">Frais engagés</th>
                   <th className="px-4 py-3 font-medium">Étape en cours</th>
                   <th className="px-4 py-3 font-medium">État du dossier</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3 text-right font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -407,12 +433,12 @@ export const ArrearsPage: React.FC = () => {
                   const log = bail ? state.logements.find((l) => l.id === bail.logementId) : null;
 
                   return (
-                    <tr key={d.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                    <tr key={d.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
                       <td className="px-4 py-3">
                         <div className="font-semibold text-slate-900 dark:text-white">
                           Dossier #{d.id}
                         </div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-[11px] text-slate-400 dark:text-slate-500">
                           Ouvert le {formatDateFR(d.dateOuverture)}
                         </div>
                       </td>
@@ -420,14 +446,14 @@ export const ArrearsPage: React.FC = () => {
                         <div className="font-medium text-slate-900 dark:text-white">
                           {loc ? `${loc.prenom} ${loc.nom}` : '—'}
                         </div>
-                        <div className="text-[12px] text-slate-500">
+                        <div className="text-[12px] text-slate-500 dark:text-slate-400">
                           {log?.designation}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums font-semibold text-red-600 dark:text-red-400">
                         {formatFCFA(d.montantDu)}
                       </td>
-                      <td className="px-4 py-3 text-right tabular-nums text-slate-600 dark:text-slate-400">
+                      <td className="px-4 py-3 text-right tabular-nums text-slate-600 dark:text-slate-300">
                         {formatFCFA(d.fraisProcedure)}
                       </td>
                       <td className="px-4 py-3">
@@ -520,7 +546,7 @@ export const ArrearsPage: React.FC = () => {
                 })}
             />
             {!bauxEligiblesPourDossier.length && (
-              <p className="text-[12px] text-slate-500">
+              <p className="text-[12px] text-slate-500 dark:text-slate-400">
                 Aucun bail actif ne dépasse la tolérance de {state.config.toleranceRetardJours} jours.
               </p>
             )}
@@ -532,7 +558,7 @@ export const ArrearsPage: React.FC = () => {
               onChange={(e) => setOpenComment(e.target.value)}
             />
 
-            <p className="text-[11.5px] text-slate-500">
+            <p className="text-[11.5px] text-slate-500 dark:text-slate-400">
               📌 L&apos;ouverture crée le dossier au statut initial « RELANCE » et consigne l&apos;opération dans le journal d&apos;audit.
             </p>
           </div>

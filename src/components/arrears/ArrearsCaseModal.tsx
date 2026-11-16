@@ -149,10 +149,10 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
                   isClosedAtThis
                     ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300'
                     : isCurrent
-                    ? 'border-[#0071D7] bg-[#0071D7]/10 text-[#0071D7] font-semibold'
+                    ? 'border-[#0071D7] bg-[#0071D7]/10 text-[#0071D7] font-semibold dark:border-[#38A4F8] dark:bg-[#0071D7]/20 dark:text-[#7DC4FB]'
                     : isPassed
                     ? 'border-slate-200 bg-slate-50 text-slate-700 dark:bg-slate-800/40 dark:border-slate-700 dark:text-slate-300'
-                    : 'border-slate-100 bg-white text-slate-400 dark:bg-slate-900 dark:border-slate-800'
+                    : 'border-slate-100 bg-white text-slate-400 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-500'
                 }`}
               >
                 <div className="mb-1">{icon}</div>
@@ -165,29 +165,29 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
         {/* 2. Récapitulatif financier du dossier */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900">
-            <div className="text-[11px] font-medium text-slate-500 uppercase">
+            <div className="text-[11px] font-medium text-slate-500 uppercase dark:text-slate-400">
               Principal exigible
             </div>
             <div className="mt-1 text-[16px] font-bold tabular-nums text-red-600 dark:text-red-400">
               {formatFCFA(dossier.montantDu)}
             </div>
-            <div className="text-[11px] text-slate-400">Arriérés cumulés</div>
+            <div className="text-[11px] text-slate-400 dark:text-slate-500">Arriérés cumulés</div>
           </div>
 
           <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900">
-            <div className="text-[11px] font-medium text-slate-500 uppercase">
+            <div className="text-[11px] font-medium text-slate-500 uppercase dark:text-slate-400">
               Frais de procédure
             </div>
             <div className="mt-1 text-[16px] font-bold tabular-nums text-slate-800 dark:text-slate-200">
               {formatFCFA(dossier.fraisProcedure)}
             </div>
-            <div className="text-[11px] text-slate-500">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
               À la charge du bailleur
             </div>
           </div>
 
           <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900">
-            <div className="text-[11px] font-medium text-slate-500 uppercase">
+            <div className="text-[11px] font-medium text-slate-500 uppercase dark:text-slate-400">
               Statut du dossier
             </div>
             <div className="mt-1 text-[14px] font-semibold">
@@ -201,7 +201,7 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
                 </Badge>
               )}
             </div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-[11px] text-slate-400 dark:text-slate-500">
               Ouvert le {formatDateFR(dossier.dateOuverture)}
             </div>
           </div>
@@ -215,7 +215,7 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
           <div className="border border-slate-200 rounded-lg overflow-hidden bg-white dark:border-slate-800 dark:bg-slate-900">
             <table className="w-full text-left text-[12.5px] border-collapse">
               <thead>
-                <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 dark:bg-slate-800/60 dark:border-slate-700">
+                <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 dark:bg-slate-800/60 dark:border-slate-700 dark:text-slate-400">
                   <th className="py-2 px-3 font-medium">Date</th>
                   <th className="py-2 px-3 font-medium">Étape</th>
                   <th className="py-2 px-3 font-medium">Document joint</th>
@@ -226,7 +226,7 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
                 {etapesHistorique.map((etape) => {
                   const resp = state.utilisateurs.find((u) => u.id === etape.responsableId);
                   return (
-                    <tr key={etape.id}>
+                    <tr key={etape.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors">
                       <td className="py-2 px-3 tabular-nums text-slate-600 dark:text-slate-400">
                         {formatDateFR(etape.date)}
                       </td>
@@ -235,12 +235,12 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
                       </td>
                       <td className="py-2 px-3 text-slate-600 dark:text-slate-300">
                         {etape.document ? (
-                          <span className="inline-flex items-center gap-1 text-[11.5px] text-[#0071D7]">
+                          <span className="inline-flex items-center gap-1 text-[11.5px] text-[#0071D7] dark:text-[#38A4F8]">
                             <FileDown size={13} />
                             {etape.document}
                           </span>
                         ) : (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-slate-400 dark:text-slate-500">—</span>
                         )}
                       </td>
                       <td className="py-2 px-3 text-slate-700 dark:text-slate-300">
@@ -248,7 +248,7 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
                           {resp ? `${resp.prenom} ${resp.nom}` : 'Agent'}
                         </span>
                         {etape.commentaire && (
-                          <span className="text-slate-500 block text-[11.5px]">
+                          <span className="text-slate-500 block text-[11.5px] dark:text-slate-400">
                             {etape.commentaire}
                           </span>
                         )}
@@ -297,7 +297,7 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
             {/* Passer à l'étape suivante */}
             <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3 dark:border-slate-800 dark:bg-slate-900/50">
               <h5 className="text-[13px] font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                <ArrowRight size={15} className="text-[#0071D7]" />
+                <ArrowRight size={15} className="text-[#0071D7] dark:text-[#38A4F8]" />
                 Enregistrer le passage à l&apos;étape suivante
               </h5>
 

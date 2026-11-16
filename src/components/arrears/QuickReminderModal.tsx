@@ -66,7 +66,7 @@ export const QuickReminderModal: React.FC<QuickReminderModalProps> = ({
       <div className="space-y-4">
         <div className="flex items-center justify-between text-xs text-slate-500 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-lg border border-slate-200 dark:border-slate-700">
           <div>
-            <span className="font-semibold text-slate-900 dark:text-white">{locataireNom}</span> · {locataireTelephone}
+            <span className="font-semibold text-slate-900 dark:text-white">{locataireNom}</span> · <span className="text-slate-600 dark:text-slate-300">{locataireTelephone}</span>
           </div>
           <div className="text-red-600 dark:text-red-400 font-semibold tabular-nums">
             {formatFCFA(montantRestant)} ({joursRetard} j. de retard)
@@ -82,7 +82,7 @@ export const QuickReminderModal: React.FC<QuickReminderModalProps> = ({
           />
         </div>
 
-        <p className="text-[11px] text-slate-400">
+        <p className="text-[11px] text-slate-400 dark:text-slate-500">
           💡 Aucun SMS ni message WhatsApp n&apos;est envoyé de manière autonome par l&apos;application. Copiez le texte ci-dessus et transmettez-le via votre canal de communication habituel.
         </p>
       </div>
