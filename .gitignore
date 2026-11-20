@@ -3,3 +3,8 @@ dist/
 .DS_Store
 *.local
 Cadrage/12bdc381-600e-4990-a69f-098e9a3d5d79
+captures/*
+!captures/ui-audit/
+captures/ui-audit/*
+!captures/ui-audit/contact-*.png
+.vscode/
