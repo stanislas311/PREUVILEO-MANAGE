@@ -1,5 +1,22 @@
 import type { AppState } from '@/store/useAppStore';
-import { estEnRetard, joursDeRetard } from '@/utils/dateUtils';
+import type { StatutEcheance } from '@/types';
+import { estEnRetard, formatMoisAnnee, joursDeRetard } from '@/utils/dateUtils';
+
+export interface StatutEcheanceMetric {
+  statut: StatutEcheance;
+  name: string;
+  value: number;
+  montant: number;
+  pourcentage: number;
+  color: string;
+}
+
+export interface SerieMensuellePoint {
+  mois: string;
+  moisAnnee: string;
+  attendu: number;
+  encaisse: number;
+}
 
 export interface ImpayeTrancheDetail {
   echeanceId: number;
@@ -37,9 +54,9 @@ export interface DashboardMetrics {
   totalResteMois: number;
   tauxRecouvrement: number;
   /** Anneau : répartition des échéances du mois courant */
-  echeancesParStatut: { name: string; value: number; color: string }[];
+  echeancesParStatut: StatutEcheanceMetric[];
   /** Barres 12 mois : attendu vs encaissé */
-  serieMensuelle: { mois: string; attendu: number; encaisse: number }[];
+  serieMensuelle: SerieMensuellePoint[];
   /** Impayés par ancienneté (4 tranches empilées) */
   impayesParAnciennete: TrancheAnciennete[];
   totalImpayesMontant: number;
@@ -104,18 +121,29 @@ export function computeDashboardMetrics(state: AppState): DashboardMetrics {
       ? Math.round((totalEncaisseMois / totalAttenduMois) * 100)
       : 0;
 
-  const countStatut = (statut: string) =>
-    echeancesMois.filter((e) => e.statut === statut).length;
+  const totalEcheancesMois = echeancesMois.length;
+  const buildStatutMetric = (
+    statut: StatutEcheance,
+    name: string,
+    color: string
+  ): StatutEcheanceMetric => {
+    const subset = echeancesMois.filter((e) => e.statut === statut);
+    const value = subset.length;
+    const montant = subset.reduce((s, e) => s + e.montant, 0);
+    const pourcentage =
+      totalEcheancesMois > 0 ? Math.round((value / totalEcheancesMois) * 100) : 0;
+    return { statut, name, value, montant, pourcentage, color };
+  };
 
-  const echeancesParStatut = [
-    { name: 'Soldées', value: countStatut('SOLDEE'), color: '#16A34A' },
-    { name: 'Partielles', value: countStatut('PARTIELLE'), color: '#F59E0B' },
-    { name: 'Impayées', value: countStatut('IMPAYEE'), color: '#DC2626' },
-    { name: 'À échoir', value: countStatut('A_ECHOIR'), color: '#94A3B8' },
-  ].filter((d) => d.value > 0);
+  const echeancesParStatut: StatutEcheanceMetric[] = [
+    buildStatutMetric('SOLDEE', 'Soldées', '#10B981'),
+    buildStatutMetric('PARTIELLE', 'Partielles', '#F59E0B'),
+    buildStatutMetric('IMPAYEE', 'En retard', '#EF4444'),
+    buildStatutMetric('A_ECHOIR', 'À échoir', '#94A3B8'),
+  ];
 
   // 12 mois glissants se terminant au mois de référence
-  const serieMensuelle: DashboardMetrics['serieMensuelle'] = [];
+  const serieMensuelle: SerieMensuellePoint[] = [];
   for (let i = 11; i >= 0; i--) {
     let m = moisRef - i;
     let y = anneeRef;
@@ -126,6 +154,7 @@ export function computeDashboardMetrics(state: AppState): DashboardMetrics {
     const list = state.echeances.filter((e) => e.mois === m && e.annee === y);
     serieMensuelle.push({
       mois: MOIS_COURTS[m - 1],
+      moisAnnee: formatMoisAnnee(m, y),
       attendu: list.reduce((s, e) => s + e.montant, 0),
       encaisse: list.reduce((s, e) => s + e.montantPaye, 0),
     });

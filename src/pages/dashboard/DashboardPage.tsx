@@ -1,23 +1,12 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import {
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip as RechartsTooltip,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Legend,
-} from 'recharts';
 import { useAppStore } from '@/store/useAppStore';
 import { formatFCFA } from '@/utils/currency';
 import { formatMoisAnnee, joursDeRetard } from '@/utils/dateUtils';
 import { computeDashboardMetrics } from '@/utils/dashboardMetrics';
 import { ImpayesAncienneteCard } from '@/components/dashboard/ImpayesAncienneteCard';
+import { RevenusEncaissementsCard } from '@/components/dashboard/RevenusEncaissementsCard';
+import { StatutEcheancesCard } from '@/components/dashboard/StatutEcheancesCard';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -162,18 +151,19 @@ export const DashboardPage: React.FC = () => {
       {/* Jauges */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card>
-          <CardContent className="flex items-center justify-around gap-4 p-5">
+          <CardContent className="flex flex-wrap items-start justify-around gap-6 p-5 sm:flex-nowrap">
             <Gauge
               value={m.tauxOccupation}
-              label="Taux d'occupation"
-              sublabel={`${m.logementsOccupes} occupés / ${m.totalLogements}`}
+              label={`Occupation ${m.tauxOccupation} % · ${m.logementsOccupes} lots occupés sur ${m.totalLogements}`}
               color="#0071D7"
+              className="max-w-[230px] flex-1"
             />
             <Gauge
               value={m.tauxRecouvrement}
-              label="Taux de recouvrement"
+              label={`Recouvrement ${m.tauxRecouvrement} % · ${formatFCFA(m.totalEncaisseMois)} sur ${formatFCFA(m.totalAttenduMois)}`}
               sublabel={moisCourantStr}
               color="#FC5A0F"
+              className="max-w-[230px] flex-1"
             />
           </CardContent>
         </Card>
@@ -215,135 +205,22 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* Revenus + anneau */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-            <div>
-              <CardTitle className="text-[15px] font-semibold">
-                Revenus & encaissements
-              </CardTitle>
-              <p className="mt-0.5 text-[12px] text-slate-500">{moisCourantStr}</p>
-            </div>
-            <Badge variant={m.tauxRecouvrement >= 80 ? 'solde' : 'partiel'}>
-              {m.tauxRecouvrement}%
-            </Badge>
-          </CardHeader>
-          <CardContent className="space-y-4 p-4">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div>
-                <div className="text-[12px] text-slate-500">Attendu</div>
-                <div className="mt-0.5 text-right text-[15px] font-semibold tabular-nums text-slate-900 dark:text-white">
-                  {formatFCFA(m.totalAttenduMois)}
-                </div>
-              </div>
-              <div>
-                <div className="text-[12px] text-slate-500">Encaissé</div>
-                <div className="mt-0.5 text-right text-[15px] font-semibold tabular-nums text-emerald-600">
-                  {formatFCFA(m.totalEncaisseMois)}
-                </div>
-              </div>
-              <div>
-                <div className="text-[12px] text-slate-500">Reste</div>
-                <div
-                  className={`mt-0.5 text-right text-[15px] font-semibold tabular-nums ${
-                    m.totalResteMois > 0 ? 'text-[#FC5A0F]' : 'text-slate-900 dark:text-white'
-                  }`}
-                >
-                  {formatFCFA(m.totalResteMois)}
-                </div>
-              </div>
-              <div>
-                <div className="text-[12px] text-slate-500">À reverser (est.)</div>
-                <div className="mt-0.5 text-right text-[15px] font-semibold tabular-nums text-slate-900 dark:text-white">
-                  {formatFCFA(Math.round(m.totalEncaisseMois * 0.9))}
-                </div>
-              </div>
-            </div>
-            <div className="h-[200px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={m.serieMensuelle}
-                  margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="mois" stroke="#64748B" fontSize={11} tickLine={false} />
-                  <YAxis
-                    stroke="#64748B"
-                    fontSize={11}
-                    tickLine={false}
-                    width={48}
-                    tickFormatter={(v) => `${Math.round(v / 1000)}k`}
-                  />
-                  <RechartsTooltip
-                    formatter={(val) => [
-                      `${Number(val || 0).toLocaleString('fr-FR')} FCFA`,
-                      '',
-                    ]}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Bar
-                    dataKey="attendu"
-                    name="Attendu"
-                    fill="#CBD5E1"
-                    radius={[4, 4, 0, 0]}
-                    isAnimationActive={false}
-                  />
-                  <Bar
-                    dataKey="encaisse"
-                    name="Encaissé"
-                    fill="#0071D7"
-                    radius={[4, 4, 0, 0]}
-                    isAnimationActive={false}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <RevenusEncaissementsCard
+          className="lg:col-span-7"
+          moisCourant={moisCourantStr}
+          totalAttenduMois={m.totalAttenduMois}
+          totalEncaisseMois={m.totalEncaisseMois}
+          totalResteMois={m.totalResteMois}
+          tauxRecouvrement={m.tauxRecouvrement}
+          serieMensuelle={m.serieMensuelle}
+        />
 
-        <Card>
-          <CardHeader className="border-b border-slate-100 pb-3 dark:border-slate-800">
-            <CardTitle className="text-[15px] font-semibold">
-              Statut des échéances
-            </CardTitle>
-            <p className="mt-0.5 text-[12px] text-slate-500">{moisCourantStr}</p>
-          </CardHeader>
-          <CardContent className="p-4">
-            <div className="h-[180px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={m.echeancesParStatut}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={48}
-                    outerRadius={72}
-                    paddingAngle={2}
-                    isAnimationActive={false}
-                  >
-                    {m.echeancesParStatut.map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <RechartsTooltip />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[12px] text-slate-600 dark:text-slate-400">
-              {m.echeancesParStatut.map((s) => (
-                <span key={s.name} className="inline-flex items-center gap-1.5">
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: s.color }}
-                  />
-                  {s.name} ({s.value})
-                </span>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        <StatutEcheancesCard
+          className="lg:col-span-5"
+          moisCourant={moisCourantStr}
+          statuts={m.echeancesParStatut}
+        />
       </div>
 
       {/* Impayés par ancienneté */}

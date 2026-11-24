@@ -184,4 +184,26 @@ describe('Cohérence seed & tableau de bord', () => {
     expect(zeroMetrics.impayesParAnciennete).toHaveLength(4);
     expect(zeroMetrics.impayesParAnciennete.every((t) => t.montant === 0 && t.nombreEcheances === 0)).toBe(true);
   });
+
+  it('aligne le total de l’anneau des échéances sur le nombre d’échéances du mois de la page Loyers', () => {
+    const echeancesMoisLoyers = state.echeances.filter((e) => {
+      if (e.mois !== m.moisRef || e.annee !== m.anneeRef) return false;
+      const bail = state.baux.find((b) => b.id === e.bailId);
+      const logement = bail ? state.logements.find((l) => l.id === bail.logementId) : undefined;
+      const propriete = logement ? state.proprietes.find((p) => p.id === logement.proprieteId) : undefined;
+      return Boolean(logement && propriete);
+    });
+
+    const totalAnneau = m.echeancesParStatut.reduce((s, d) => s + d.value, 0);
+    const totalMontantAnneau = m.echeancesParStatut.reduce((s, d) => s + d.montant, 0);
+
+    expect(m.echeancesParStatut.map((d) => d.name)).toEqual([
+      'Soldées',
+      'Partielles',
+      'En retard',
+      'À échoir',
+    ]);
+    expect(totalAnneau).toBe(echeancesMoisLoyers.length);
+    expect(totalMontantAnneau).toBe(m.totalAttenduMois);
+  });
 });

@@ -1,0 +1,160 @@
+import React from 'react';
+import {
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  Tooltip as RechartsTooltip,
+} from 'recharts';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useTheme } from '@/hooks/useTheme';
+import { formatFCFA } from '@/utils/currency';
+import type { StatutEcheanceMetric } from '@/utils/dashboardMetrics';
+
+export interface StatutEcheancesCardProps {
+  moisCourant: string;
+  statuts: StatutEcheanceMetric[];
+  className?: string;
+}
+
+interface CustomTooltipProps {
+  active?: boolean;
+  payload?: ReadonlyArray<{
+    payload?: StatutEcheanceMetric;
+  }>;
+}
+
+const StatutTooltip: React.FC<CustomTooltipProps> = ({ active, payload }) => {
+  if (!active || !payload || payload.length === 0) return null;
+  const item = payload[0]?.payload;
+  if (!item) return null;
+
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] text-slate-800 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+      <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
+        <span
+          className="h-2.5 w-2.5 shrink-0 rounded-full"
+          style={{ backgroundColor: item.color }}
+        />
+        <span>{item.name}</span>
+      </div>
+      <div className="mt-1 tabular-nums text-slate-600 dark:text-slate-300">
+        {item.value} échéance{item.value > 1 ? 's' : ''} · {formatFCFA(item.montant)} ·{' '}
+        {item.pourcentage} %
+      </div>
+    </div>
+  );
+};
+
+export const StatutEcheancesCard: React.FC<StatutEcheancesCardProps> = ({
+  moisCourant,
+  statuts,
+  className,
+}) => {
+  const { isDark } = useTheme();
+  const totalCount = statuts.reduce((s, item) => s + item.value, 0);
+  const activeSlices = statuts.filter((s) => s.value > 0);
+
+  return (
+    <Card className={className}>
+      <CardHeader className="border-b border-slate-100 pb-3 dark:border-slate-800">
+        <CardTitle className="text-[15px] font-semibold">
+          Statut des échéances
+        </CardTitle>
+        <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">
+          {moisCourant}
+        </p>
+      </CardHeader>
+
+      <CardContent className="flex flex-col items-center gap-4 p-4 sm:flex-row sm:items-center">
+        <div className="relative h-[148px] w-[148px] shrink-0">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={
+                  activeSlices.length > 0
+                    ? activeSlices
+                    : [{ statut: 'A_ECHOIR', name: 'Aucune', value: 1, montant: 0, pourcentage: 0, color: isDark ? '#1E293B' : '#E2E8F0' }]
+                }
+                dataKey="value"
+                nameKey="name"
+                cx="50%"
+                cy="50%"
+                innerRadius={48}
+                outerRadius={68}
+                paddingAngle={activeSlices.length > 1 ? 2 : 0}
+                stroke="none"
+                isAnimationActive={false}
+              >
+                {(activeSlices.length > 0
+                  ? activeSlices
+                  : [{ name: 'Aucune', color: isDark ? '#1E293B' : '#E2E8F0' }]
+                ).map((entry) => (
+                  <Cell key={entry.name} fill={entry.color} />
+                ))}
+              </Pie>
+              {activeSlices.length > 0 && <RechartsTooltip content={<StatutTooltip />} />}
+            </PieChart>
+          </ResponsiveContainer>
+
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span className="text-[18px] font-bold leading-tight tabular-nums text-slate-900 dark:text-white">
+              {totalCount}
+            </span>
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              échéance{totalCount > 1 ? 's' : ''}
+            </span>
+          </div>
+        </div>
+
+        <div className="w-full min-w-0 flex-1 space-y-2.5">
+          {statuts.map((s) => {
+            const isEmpty = s.value === 0;
+            return (
+              <div
+                key={s.statut}
+                className={`flex items-center justify-between gap-2 text-[12px] ${
+                  isEmpty
+                    ? 'text-slate-400 dark:text-slate-500'
+                    : 'text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: s.color }}
+                  />
+                  <span className="truncate font-medium">{s.name}</span>
+                  <span
+                    className={`shrink-0 tabular-nums ${
+                      isEmpty
+                        ? 'text-slate-400 dark:text-slate-500'
+                        : 'font-semibold text-slate-900 dark:text-white'
+                    }`}
+                  >
+                    {s.value}
+                  </span>
+                </div>
+
+                <div className="shrink-0 text-right tabular-nums">
+                  <span
+                    className={
+                      isEmpty
+                        ? 'font-normal'
+                        : 'font-semibold text-slate-900 dark:text-slate-100'
+                    }
+                  >
+                    {formatFCFA(s.montant)}
+                  </span>
+                  <span className="ml-1.5 text-slate-500 dark:text-slate-400">
+                    · {s.pourcentage} %
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
