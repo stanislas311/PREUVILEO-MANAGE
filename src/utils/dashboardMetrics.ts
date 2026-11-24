@@ -1,6 +1,23 @@
 import type { AppState } from '@/store/useAppStore';
 import { estEnRetard, joursDeRetard } from '@/utils/dateUtils';
 
+export interface ImpayeTrancheDetail {
+  echeanceId: number;
+  locataireNom: string;
+  logementDesignation: string;
+  resteDu: number;
+  joursRetard: number;
+}
+
+export interface TrancheAnciennete {
+  id: '1-7' | '8-30' | '31-60' | 'plus-60';
+  name: string;
+  montant: number;
+  nombreEcheances: number;
+  color: string;
+  details: ImpayeTrancheDetail[];
+}
+
 export interface DashboardMetrics {
   totalProprietaires: number;
   totalProprietes: number;
@@ -23,12 +40,10 @@ export interface DashboardMetrics {
   echeancesParStatut: { name: string; value: number; color: string }[];
   /** Barres 12 mois : attendu vs encaissé */
   serieMensuelle: { mois: string; attendu: number; encaisse: number }[];
-  /** Impayés par ancienneté (montants reste dû) */
-  impayesParAnciennete: {
-    name: string;
-    montant: number;
-    color: string;
-  }[];
+  /** Impayés par ancienneté (4 tranches empilées) */
+  impayesParAnciennete: TrancheAnciennete[];
+  totalImpayesMontant: number;
+  totalImpayesEcheances: number;
 }
 
 const MOIS_COURTS = [
@@ -75,7 +90,7 @@ export function computeDashboardMetrics(state: AppState): DashboardMetrics {
   const totalLocataires = state.locataires.length;
 
   const echeancesEnRetardList = state.echeances.filter(
-    (e) => e.statut !== 'SOLDEE' && estEnRetard(e, dateRef)
+    (e) => e.statut !== 'SOLDEE' && e.resteDu > 0 && estEnRetard(e, dateRef)
   );
 
   const echeancesMois = state.echeances.filter(
@@ -116,22 +131,52 @@ export function computeDashboardMetrics(state: AppState): DashboardMetrics {
     });
   }
 
-  const buckets = [
-    { name: '1–7 j', min: 1, max: 7, montant: 0, color: '#FBBF24' },
-    { name: '8–30 j', min: 8, max: 30, montant: 0, color: '#FC5A0F' },
-    { name: '31–60 j', min: 31, max: 60, montant: 0, color: '#DC2626' },
-    { name: '> 60 j', min: 61, max: 99999, montant: 0, color: '#7F1D1D' },
+  const buckets: Array<{
+    id: TrancheAnciennete['id'];
+    name: string;
+    min: number;
+    max: number;
+    montant: number;
+    nombreEcheances: number;
+    color: string;
+    details: ImpayeTrancheDetail[];
+  }> = [
+    { id: '1-7', name: '1 à 7 jours', min: 1, max: 7, montant: 0, nombreEcheances: 0, color: '#FACC15', details: [] },
+    { id: '8-30', name: '8 à 30 jours', min: 8, max: 30, montant: 0, nombreEcheances: 0, color: '#FC5A0F', details: [] },
+    { id: '31-60', name: '31 à 60 jours', min: 31, max: 60, montant: 0, nombreEcheances: 0, color: '#DC2626', details: [] },
+    { id: 'plus-60', name: 'Plus de 60 jours', min: 61, max: Infinity, montant: 0, nombreEcheances: 0, color: '#991B1B', details: [] },
   ];
   for (const e of echeancesEnRetardList) {
     const j = joursDeRetard(e, dateRef);
     const bucket = buckets.find((b) => j >= b.min && j <= b.max);
-    if (bucket) bucket.montant += e.resteDu;
+    if (!bucket) continue;
+    bucket.montant += e.resteDu;
+    bucket.nombreEcheances += 1;
+    const bail = state.baux.find((b) => b.id === e.bailId);
+    const locataire = bail ? state.locataires.find((l) => l.id === bail.locataireId) : undefined;
+    const logement = bail ? state.logements.find((lg) => lg.id === bail.logementId) : undefined;
+    bucket.details.push({
+      echeanceId: e.id,
+      locataireNom: locataire
+        ? `${locataire.prenom || ''} ${locataire.nom}`.trim()
+        : 'Locataire inconnu',
+      logementDesignation: logement ? logement.designation : `Lot #${e.bailId}`,
+      resteDu: e.resteDu,
+      joursRetard: j,
+    });
   }
-  const impayesParAnciennete = buckets.map(({ name, montant, color }) => ({
-    name,
-    montant,
-    color,
-  }));
+  const impayesParAnciennete: TrancheAnciennete[] = buckets.map(
+    ({ id, name, montant, nombreEcheances, color, details }) => ({
+      id,
+      name,
+      montant,
+      nombreEcheances,
+      color,
+      details,
+    })
+  );
+  const totalImpayesMontant = echeancesEnRetardList.reduce((s, e) => s + e.resteDu, 0);
+  const totalImpayesEcheances = echeancesEnRetardList.length;
 
   return {
     totalProprietaires,
@@ -144,7 +189,7 @@ export function computeDashboardMetrics(state: AppState): DashboardMetrics {
     tauxOccupation,
     totalLocataires,
     bauxActifs,
-    echeancesEnRetard: echeancesEnRetardList.length,
+    echeancesEnRetard: totalImpayesEcheances,
     moisRef,
     anneeRef,
     totalAttenduMois,
@@ -154,6 +199,8 @@ export function computeDashboardMetrics(state: AppState): DashboardMetrics {
     echeancesParStatut,
     serieMensuelle,
     impayesParAnciennete,
+    totalImpayesMontant,
+    totalImpayesEcheances,
   };
 }
 

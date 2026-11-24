@@ -17,6 +17,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { formatFCFA } from '@/utils/currency';
 import { formatMoisAnnee, joursDeRetard } from '@/utils/dateUtils';
 import { computeDashboardMetrics } from '@/utils/dashboardMetrics';
+import { ImpayesAncienneteCard } from '@/components/dashboard/ImpayesAncienneteCard';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -346,56 +347,12 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* Impayés par ancienneté */}
-      <Card>
-        <CardHeader className="border-b border-slate-100 pb-3 dark:border-slate-800">
-          <CardTitle className="text-[15px] font-semibold">
-            Impayés par ancienneté
-          </CardTitle>
-          <p className="mt-0.5 text-[12px] text-slate-500">
-            Montants restant dus selon le nombre de jours de retard
-          </p>
-        </CardHeader>
-        <CardContent className="h-[220px] p-4">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={[
-                Object.fromEntries([
-                  ['name', 'Reste dû'],
-                  ...m.impayesParAnciennete.map((b) => [b.name, b.montant]),
-                ]) as Record<string, string | number>,
-              ]}
-              margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-              <XAxis dataKey="name" stroke="#64748B" fontSize={12} tickLine={false} />
-              <YAxis
-                stroke="#64748B"
-                fontSize={11}
-                tickLine={false}
-                width={48}
-                tickFormatter={(v) => `${Math.round(v / 1000)}k`}
-              />
-              <RechartsTooltip
-                formatter={(val, name) => [
-                  `${Number(val || 0).toLocaleString('fr-FR')} FCFA`,
-                  String(name),
-                ]}
-              />
-              <Legend wrapperStyle={{ fontSize: '12px' }} />
-              {m.impayesParAnciennete.map((entry) => (
-                <Bar
-                  key={entry.name}
-                  dataKey={entry.name}
-                  stackId="impayes"
-                  fill={entry.color}
-                  radius={entry.name === m.impayesParAnciennete.at(-1)?.name ? [6, 6, 0, 0] : 0}
-                  isAnimationActive={false}
-                />
-              ))}
-            </BarChart>
-          </ResponsiveContainer>
-        </CardContent>
-      </Card>
+      <ImpayesAncienneteCard
+        tranches={m.impayesParAnciennete}
+        totalMontant={m.totalImpayesMontant}
+        totalEcheances={m.totalImpayesEcheances}
+        onSelectTranche={() => setActiveScreen('arrears')}
+      />
 
       {/* Patrimoine + journal */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

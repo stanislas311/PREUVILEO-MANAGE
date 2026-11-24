@@ -108,4 +108,80 @@ describe('Cohérence seed & tableau de bord', () => {
     expect(m.serieMensuelle).toHaveLength(12);
     expect(m.serieMensuelle.some((p) => p.attendu > 0)).toBe(true);
   });
+
+  it('aligne la somme des tranches d’ancienneté sur le total affiché et la liste des impayés', () => {
+    expect(m.impayesParAnciennete.map((t) => t.name)).toEqual([
+      '1 à 7 jours',
+      '8 à 30 jours',
+      '31 à 60 jours',
+      'Plus de 60 jours',
+    ]);
+
+    const listeImpayes = state.echeances.filter(
+      (e) =>
+        e.statut !== 'SOLDEE' &&
+        e.resteDu > 0 &&
+        estEnRetard(e, state.config.dateReferenceSimulation)
+    );
+    const totalListeMontant = listeImpayes.reduce((s, e) => s + e.resteDu, 0);
+    const sommeTranchesMontant = m.impayesParAnciennete.reduce((s, t) => s + t.montant, 0);
+    const sommeTranchesEcheances = m.impayesParAnciennete.reduce(
+      (s, t) => s + t.nombreEcheances,
+      0
+    );
+
+    expect(sommeTranchesMontant).toBe(m.totalImpayesMontant);
+    expect(sommeTranchesMontant).toBe(totalListeMontant);
+    expect(sommeTranchesEcheances).toBe(m.totalImpayesEcheances);
+    expect(sommeTranchesEcheances).toBe(listeImpayes.length);
+    expect(m.echeancesEnRetard).toBe(listeImpayes.length);
+
+    for (const t of m.impayesParAnciennete) {
+      expect(t.details).toHaveLength(t.nombreEcheances);
+      expect(t.details.reduce((s, d) => s + d.resteDu, 0)).toBe(t.montant);
+    }
+  });
+
+  it('répartit correctement toutes les tranches et gère un état sans impayés', () => {
+    const base = seedState();
+    const mixedState: AppState = {
+      ...base,
+      config: { ...base.config, dateReferenceSimulation: '2026-10-28' },
+      echeances: [
+        // 3 jours de retard (2026-10-25 -> 2026-10-28)
+        { id: 1001, bailId: 1, mois: 10, annee: 2026, montant: 60000, dateLimite: '2026-10-25', montantPaye: 10000, resteDu: 50000, statut: 'PARTIELLE' },
+        // 18 jours de retard (2026-10-10 -> 2026-10-28)
+        { id: 1002, bailId: 2, mois: 10, annee: 2026, montant: 60000, dateLimite: '2026-10-10', montantPaye: 0, resteDu: 60000, statut: 'IMPAYEE' },
+        // 48 jours de retard (2026-09-10 -> 2026-10-28)
+        { id: 1003, bailId: 3, mois: 9, annee: 2026, montant: 65000, dateLimite: '2026-09-10', montantPaye: 0, resteDu: 65000, statut: 'IMPAYEE' },
+        // 79 jours de retard (2026-08-10 -> 2026-10-28)
+        { id: 1004, bailId: 4, mois: 8, annee: 2026, montant: 45000, dateLimite: '2026-08-10', montantPaye: 0, resteDu: 45000, statut: 'IMPAYEE' },
+      ],
+    };
+
+    const mixedMetrics = computeDashboardMetrics(mixedState);
+    expect(mixedMetrics.impayesParAnciennete.map((t) => [t.name, t.montant, t.nombreEcheances])).toEqual([
+      ['1 à 7 jours', 50000, 1],
+      ['8 à 30 jours', 60000, 1],
+      ['31 à 60 jours', 65000, 1],
+      ['Plus de 60 jours', 45000, 1],
+    ]);
+    expect(mixedMetrics.totalImpayesMontant).toBe(220000);
+    expect(mixedMetrics.totalImpayesEcheances).toBe(4);
+
+    const zeroState: AppState = {
+      ...base,
+      echeances: base.echeances.map((e) => ({
+        ...e,
+        montantPaye: e.montant,
+        resteDu: 0,
+        statut: 'SOLDEE' as const,
+      })),
+    };
+    const zeroMetrics = computeDashboardMetrics(zeroState);
+    expect(zeroMetrics.totalImpayesMontant).toBe(0);
+    expect(zeroMetrics.totalImpayesEcheances).toBe(0);
+    expect(zeroMetrics.impayesParAnciennete).toHaveLength(4);
+    expect(zeroMetrics.impayesParAnciennete.every((t) => t.montant === 0 && t.nombreEcheances === 0)).toBe(true);
+  });
 });
