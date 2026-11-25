@@ -220,6 +220,9 @@ export const DashboardPage: React.FC = () => {
           className="lg:col-span-5"
           moisCourant={moisCourantStr}
           statuts={m.echeancesParStatut}
+          retard={m.echeancesEnRetard}
+          retardImpayees={m.echeancesEnRetardImpayees}
+          retardPartielles={m.echeancesEnRetardPartielles}
         />
       </div>
 

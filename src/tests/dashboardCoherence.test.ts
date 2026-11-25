@@ -200,9 +200,25 @@ describe('Cohérence seed & tableau de bord', () => {
     expect(m.echeancesParStatut.map((d) => d.name)).toEqual([
       'Soldées',
       'Partielles',
-      'En retard',
+      'Impayées',
       'À échoir',
     ]);
+    expect(m.echeancesParStatut.find((d) => d.statut === 'IMPAYEE')?.name).toBe('Impayées');
+    expect(m.echeancesEnRetard).toBe(
+      m.echeancesEnRetardImpayees + m.echeancesEnRetardPartielles
+    );
+    const retardList = state.echeances.filter(
+      (e) =>
+        e.statut !== 'SOLDEE' &&
+        e.resteDu > 0 &&
+        estEnRetard(e, state.config.dateReferenceSimulation)
+    );
+    expect(m.echeancesEnRetardImpayees).toBe(
+      retardList.filter((e) => e.statut === 'IMPAYEE').length
+    );
+    expect(m.echeancesEnRetardPartielles).toBe(
+      retardList.filter((e) => e.statut === 'PARTIELLE').length
+    );
     expect(totalAnneau).toBe(echeancesMoisLoyers.length);
     expect(totalMontantAnneau).toBe(m.totalAttenduMois);
   });

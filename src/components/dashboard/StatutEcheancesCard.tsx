@@ -14,6 +14,9 @@ import type { StatutEcheanceMetric } from '@/utils/dashboardMetrics';
 export interface StatutEcheancesCardProps {
   moisCourant: string;
   statuts: StatutEcheanceMetric[];
+  retard: number;
+  retardImpayees: number;
+  retardPartielles: number;
   className?: string;
 }
 
@@ -46,9 +49,16 @@ const StatutTooltip: React.FC<CustomTooltipProps> = ({ active, payload }) => {
   );
 };
 
+function accord(n: number, singulier: string, pluriel: string): string {
+  return `${n} ${n > 1 ? pluriel : singulier}`;
+}
+
 export const StatutEcheancesCard: React.FC<StatutEcheancesCardProps> = ({
   moisCourant,
   statuts,
+  retard,
+  retardImpayees,
+  retardPartielles,
   className,
 }) => {
   const { isDark } = useTheme();
@@ -66,7 +76,8 @@ export const StatutEcheancesCard: React.FC<StatutEcheancesCardProps> = ({
         </p>
       </CardHeader>
 
-      <CardContent className="flex flex-col items-center gap-4 p-4 sm:flex-row sm:items-center">
+      <CardContent className="p-4">
+      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
         <div className="relative h-[148px] w-[148px] shrink-0">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
@@ -154,6 +165,12 @@ export const StatutEcheancesCard: React.FC<StatutEcheancesCardProps> = ({
             );
           })}
         </div>
+      </div>
+        <p className="mt-3 text-center text-[12px] leading-snug text-slate-600 dark:text-slate-300">
+          {accord(retard, 'échéance', 'échéances')} en retard (
+          {accord(retardImpayees, 'impayée', 'impayées')},{' '}
+          {accord(retardPartielles, 'partielle', 'partielles')})
+        </p>
       </CardContent>
     </Card>
   );

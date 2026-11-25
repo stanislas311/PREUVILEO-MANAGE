@@ -47,6 +47,10 @@ export interface DashboardMetrics {
   totalLocataires: number;
   bauxActifs: number;
   echeancesEnRetard: number;
+  /** Parmi les échéances en retard : statut IMPAYEE (aucun paiement). */
+  echeancesEnRetardImpayees: number;
+  /** Parmi les échéances en retard : statut PARTIELLE. */
+  echeancesEnRetardPartielles: number;
   moisRef: number;
   anneeRef: number;
   totalAttenduMois: number;
@@ -138,7 +142,7 @@ export function computeDashboardMetrics(state: AppState): DashboardMetrics {
   const echeancesParStatut: StatutEcheanceMetric[] = [
     buildStatutMetric('SOLDEE', 'Soldées', '#10B981'),
     buildStatutMetric('PARTIELLE', 'Partielles', '#F59E0B'),
-    buildStatutMetric('IMPAYEE', 'En retard', '#EF4444'),
+    buildStatutMetric('IMPAYEE', 'Impayées', '#EF4444'),
     buildStatutMetric('A_ECHOIR', 'À échoir', '#94A3B8'),
   ];
 
@@ -219,6 +223,8 @@ export function computeDashboardMetrics(state: AppState): DashboardMetrics {
     totalLocataires,
     bauxActifs,
     echeancesEnRetard: totalImpayesEcheances,
+    echeancesEnRetardImpayees: echeancesEnRetardList.filter((e) => e.statut === 'IMPAYEE').length,
+    echeancesEnRetardPartielles: echeancesEnRetardList.filter((e) => e.statut === 'PARTIELLE').length,
     moisRef,
     anneeRef,
     totalAttenduMois,
