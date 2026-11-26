@@ -1,5 +1,5 @@
 import type { AppState } from '@/store/useAppStore';
-import type { Utilisateur } from '@/types';
+import type { PhotoPropriete, Utilisateur } from '@/types';
 
 const STATE_ARRAY_FIELDS = [
   'proprietaires', 'mandats', 'proprietes', 'logements', 'locataires', 'baux',
@@ -20,11 +20,38 @@ function isAppState(value: unknown): value is AppState {
   );
 }
 
+function estPhotoPropriete(value: unknown): value is PhotoPropriete {
+  if (!value || typeof value !== 'object') return false;
+  const photo = value as Record<string, unknown>;
+  return (
+    typeof photo.id === 'string' &&
+    typeof photo.proprieteId === 'number' &&
+    typeof photo.dataUrl === 'string'
+  );
+}
+
+export function construireDocumentSauvegarde(
+  state: AppState,
+  photos: PhotoPropriete[],
+  createdAt = new Date().toISOString()
+): string {
+  return JSON.stringify(
+    {
+      format: 'PREUVILEO_BACKUP_V1',
+      createdAt,
+      state,
+      photos,
+    },
+    null,
+    2
+  );
+}
+
 export function restaurerEtatSauvegarde(
   contents: string,
   session: { currentUser: Utilisateur | null; activeScreen: string },
   dateRestauration: string
-): { ok: true; state: AppState } | { ok: false; error: string } {
+): { ok: true; state: AppState; photos: PhotoPropriete[] } | { ok: false; error: string } {
   let payload: unknown;
   try {
     payload = JSON.parse(contents);
@@ -49,6 +76,10 @@ export function restaurerEtatSauvegarde(
     return { ok: false, error: 'Cette sauvegarde est invalide ou incompatible.' };
   }
 
+  const photos = Array.isArray(document.photos)
+    ? document.photos.filter(estPhotoPropriete)
+    : [];
+
   const restored: AppState = {
     ...state,
     currentUser: session.currentUser,
@@ -70,5 +101,5 @@ export function restaurerEtatSauvegarde(
       ...state.journal,
     ],
   };
-  return { ok: true, state: restored };
+  return { ok: true, state: restored, photos };
 }

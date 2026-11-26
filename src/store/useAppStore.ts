@@ -28,6 +28,7 @@ import {
   Candidat,
   EncaissementVisite,
   StatutVisite,
+  PhotoPropriete,
 } from '@/types';
 import type { LigneExcelBrute } from '@/services/excelImportService';
 import {
@@ -84,7 +85,12 @@ import {
   ouvrirDossier,
 } from '@/services/arrearsService';
 import { annulerLotImport } from '@/services/importBatchService';
-import { restaurerEtatSauvegarde } from '@/services/backupService';
+import { construireDocumentSauvegarde, restaurerEtatSauvegarde } from '@/services/backupService';
+import { obtenirToutesPhotos, restaurerPhotos } from '@/services/photoStorage';
+import {
+  creerProprieteAvecLogements as creerProprieteAvecLogementsService,
+  type NouvelleProprieteInput,
+} from '@/services/propertyService';
 
 /** v4 : activation bail + Lot 3 versements/travaux. */
 const STORAGE_KEY = 'preuvileo_state_v4';
@@ -460,6 +466,32 @@ export function useAppStore() {
     logAction('Création logement', 'Logement', newLog.id, `Logement ${newLog.designation} loyer ${newLog.loyerMensuel} FCFA`);
     notify();
     return newLog;
+  };
+
+  const creerProprieteAvecLogements = async (donnees: NouvelleProprieteInput) => {
+    const result = await creerProprieteAvecLogementsService({
+      donnees,
+      proprietaires: globalState.proprietaires,
+      proprietes: globalState.proprietes,
+      logements: globalState.logements,
+      utilisateurId: globalState.currentUser?.id ?? 1,
+      utilisateurNom: globalState.currentUser
+        ? `${globalState.currentUser.prenom} ${globalState.currentUser.nom}`
+        : 'Système',
+      dateHeure: new Date().toISOString(),
+    });
+    if (!result.ok) {
+      return { success: false as const, message: result.error };
+    }
+    globalState.proprietes = [...globalState.proprietes, result.propriete];
+    globalState.logements = [...globalState.logements, ...result.logements];
+    globalState.journal = [result.journal, ...globalState.journal];
+    notify();
+    return {
+      success: true as const,
+      propriete: result.propriete,
+      logements: result.logements,
+    };
   };
 
   const addLocataire = (loc: Omit<Locataire, 'id' | 'code' | 'dateCreation'>) => {
@@ -1319,22 +1351,15 @@ export function useAppStore() {
     return { success: true, locataire };
   };
 
-  const creerSauvegarde = (): string => {
+  const creerSauvegarde = async (): Promise<string> => {
     logAction('Sauvegarde manuelle', 'Sauvegarde', 0, 'Export complet de l’état local.');
-    return JSON.stringify(
-      {
-        format: 'PREUVILEO_BACKUP_V1',
-        createdAt: new Date().toISOString(),
-        state: globalState,
-      },
-      null,
-      2
-    );
+    const photos = await obtenirToutesPhotos();
+    return construireDocumentSauvegarde(globalState, photos);
   };
 
-  const restaurerSauvegarde = (
+  const restaurerSauvegarde = async (
     contents: string
-  ): { success: boolean; message?: string } => {
+  ): Promise<{ success: boolean; message?: string }> => {
     const restoredResult = restaurerEtatSauvegarde(
       contents,
       {
@@ -1348,10 +1373,23 @@ export function useAppStore() {
       return { success: false, message: 'La restauration locale est indisponible hors navigateur.' };
     }
 
+    let photosActuelles: PhotoPropriete[] = [];
+    try {
+      photosActuelles = await obtenirToutesPhotos();
+      await restaurerPhotos(restoredResult.photos);
+    } catch (error) {
+      await restaurerPhotos(photosActuelles).catch(() => undefined);
+      return {
+        success: false,
+        message: error instanceof Error ? `Impossible de restaurer les photos : ${error.message}` : 'Impossible de restaurer les photos.',
+      };
+    }
+
     const restored = restoredResult.state;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
     } catch (error) {
+      await restaurerPhotos(photosActuelles).catch(() => undefined);
       return {
         success: false,
         message: error instanceof Error ? `Impossible d’enregistrer la restauration : ${error.message}` : 'Impossible d’enregistrer la restauration.',
@@ -1375,6 +1413,7 @@ export function useAppStore() {
     addMandat,
     addPropriete,
     addLogement,
+    creerProprieteAvecLogements,
     addLocataire,
     updateLocataire,
     addBail,

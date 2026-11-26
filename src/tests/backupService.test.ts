@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '@/config/appConfig';
 import {
@@ -12,7 +13,16 @@ import {
   SEED_ROLES,
   SEED_USERS,
 } from '@/data/seedData';
-import { restaurerEtatSauvegarde } from '@/services/backupService';
+import {
+  construireDocumentSauvegarde,
+  restaurerEtatSauvegarde,
+} from '@/services/backupService';
+import {
+  listerPhotosPropriete,
+  obtenirToutesPhotos,
+  restaurerPhotos,
+} from '@/services/photoStorage';
+import type { PhotoPropriete } from '@/types';
 import type { AppState } from '@/store/useAppStore';
 
 function stateSnapshot(): AppState {
@@ -103,5 +113,41 @@ describe('Sauvegarde et restauration locale', () => {
       { currentUser: null, activeScreen: 'dashboard' },
       '2026-11-11T00:00:00.000Z'
     )).toMatchObject({ ok: false, error: 'Cette sauvegarde est invalide ou incompatible.' });
+  });
+
+  it('la sauvegarde et la restauration conservent les photos', async () => {
+    const photo: PhotoPropriete = {
+      id: 'photo-test',
+      proprieteId: 1,
+      dataUrl: 'data:image/webp;base64,AAAA',
+      nomFichier: 'facade.webp',
+      taille: 3,
+      estCouverture: true,
+      ordre: 0,
+      dateAjout: '2026-11-26T09:00:00.000Z',
+    };
+    await restaurerPhotos([photo]);
+
+    const contents = construireDocumentSauvegarde(
+      stateSnapshot(),
+      await obtenirToutesPhotos(),
+      '2026-11-26T12:00:00.000Z'
+    );
+
+    await restaurerPhotos([]);
+    expect(await obtenirToutesPhotos()).toEqual([]);
+
+    const result = restaurerEtatSauvegarde(
+      contents,
+      { currentUser: SEED_USERS[0], activeScreen: 'reports' },
+      '2026-11-26T12:30:00.000Z'
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.photos).toEqual([photo]);
+
+    await restaurerPhotos(result.photos);
+    expect(await listerPhotosPropriete(1)).toEqual([photo]);
   });
 });

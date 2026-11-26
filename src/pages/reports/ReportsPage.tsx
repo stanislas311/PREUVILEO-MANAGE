@@ -348,9 +348,9 @@ export const ReportsPage: React.FC = () => {
     }, 80);
   };
 
-  const downloadBackup = () => {
+  const downloadBackup = async () => {
     try {
-      const contents = creerSauvegarde();
+      const contents = await creerSauvegarde();
       const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
       const anchor = document.createElement('a');
       anchor.href = url;
@@ -375,7 +375,7 @@ export const ReportsPage: React.FC = () => {
         confirmLabel: 'Restaurer la sauvegarde',
       });
       if (!confirmed) return;
-      const result = restaurerSauvegarde(contents);
+      const result = await restaurerSauvegarde(contents);
       if (!result.success) {
         toast.error(result.message ?? 'La restauration a échoué.');
         return;
