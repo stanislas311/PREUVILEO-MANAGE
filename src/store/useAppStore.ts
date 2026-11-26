@@ -89,6 +89,8 @@ import { construireDocumentSauvegarde, restaurerEtatSauvegarde } from '@/service
 import { obtenirToutesPhotos, restaurerPhotos } from '@/services/photoStorage';
 import {
   creerProprieteAvecLogements as creerProprieteAvecLogementsService,
+  modifierProprieteAvecLogements as modifierProprieteAvecLogementsService,
+  type ModificationProprieteInput,
   type NouvelleProprieteInput,
 } from '@/services/propertyService';
 
@@ -485,6 +487,41 @@ export function useAppStore() {
     }
     globalState.proprietes = [...globalState.proprietes, result.propriete];
     globalState.logements = [...globalState.logements, ...result.logements];
+    globalState.journal = [result.journal, ...globalState.journal];
+    notify();
+    return {
+      success: true as const,
+      propriete: result.propriete,
+      logements: result.logements,
+    };
+  };
+
+  const modifierProprieteAvecLogements = async (
+    proprieteId: number,
+    donnees: ModificationProprieteInput
+  ) => {
+    const result = await modifierProprieteAvecLogementsService({
+      proprieteId,
+      donnees,
+      proprietaires: globalState.proprietaires,
+      proprietes: globalState.proprietes,
+      logements: globalState.logements,
+      utilisateurId: globalState.currentUser?.id ?? 1,
+      utilisateurNom: globalState.currentUser
+        ? `${globalState.currentUser.prenom} ${globalState.currentUser.nom}`
+        : 'Système',
+      dateHeure: new Date().toISOString(),
+    });
+    if (!result.ok) {
+      return { success: false as const, message: result.error };
+    }
+    globalState.proprietes = globalState.proprietes.map((propriete) =>
+      propriete.id === proprieteId ? result.propriete : propriete
+    );
+    globalState.logements = [
+      ...globalState.logements.filter((logement) => logement.proprieteId !== proprieteId),
+      ...result.logements,
+    ];
     globalState.journal = [result.journal, ...globalState.journal];
     notify();
     return {
@@ -1414,6 +1451,7 @@ export function useAppStore() {
     addPropriete,
     addLogement,
     creerProprieteAvecLogements,
+    modifierProprieteAvecLogements,
     addLocataire,
     updateLocataire,
     addBail,

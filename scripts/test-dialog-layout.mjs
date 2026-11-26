@@ -18,6 +18,7 @@ const themes = ['clair', 'sombre'];
 const browserZoom = 1.25;
 let inventoryMode = false;
 const targets = [
+  { id: 'nouvelle-propriete', page: 'Propriétaires', open: openNewProperty },
   { id: 'nouveau-locataire', page: 'Locataires', open: openNewTenant },
   { id: 'creation-bail', page: 'Locataires', open: openLease },
   { id: 'enregistrer-paiement', page: 'Loyers', open: openPayment },
@@ -51,6 +52,12 @@ async function navigate(page, label) {
   await main.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
+}
+
+async function openNewProperty(page) {
+  const trigger = page.getByRole('button', { name: 'Nouvelle propriété' });
+  await trigger.click();
+  return trigger;
 }
 
 async function openNewTenant(page) {
@@ -830,7 +837,9 @@ try {
     }
   }
 
-  await runAutomaticInventory();
+  if (!process.env.DIALOG_SKIP_AUTO_INVENTORY) {
+    await runAutomaticInventory();
+  }
   await fs.writeFile(path.join(outputDir, 'summary.json'), `${JSON.stringify(results, null, 2)}\n`);
   console.log(`Terminé : ${results.length} vérifications de fenêtres en 125 %.`);
 } finally {

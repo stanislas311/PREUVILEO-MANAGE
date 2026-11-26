@@ -4,6 +4,16 @@ export interface NouvellePhotoPropriete {
   dataUrl: string;
   nomFichier: string;
   taille: number;
+  estCouverture?: boolean;
+}
+
+export interface PhotoProprieteEntrante {
+  id?: string;
+  dataUrl: string;
+  nomFichier: string;
+  taille: number;
+  estCouverture: boolean;
+  ordre: number;
 }
 
 const NOM_BASE = 'preuvileo_photos';
@@ -110,6 +120,33 @@ export async function listerPhotosPropriete(proprieteId: number): Promise<PhotoP
   }
 }
 
+export async function synchroniserPhotosPropriete(
+  proprieteId: number,
+  photos: PhotoProprieteEntrante[]
+): Promise<PhotoPropriete[]> {
+  const existantes = await listerPhotosPropriete(proprieteId);
+  const existantesParId = new Map(existantes.map((photo) => [photo.id, photo]));
+  const horodatage = new Date().toISOString();
+
+  const construites: PhotoPropriete[] = photos.map((photo, index) => {
+    const existante = photo.id ? existantesParId.get(photo.id) : undefined;
+    return {
+      id: existante?.id ?? photo.id ?? genererId(),
+      proprieteId,
+      dataUrl: photo.dataUrl,
+      nomFichier: photo.nomFichier,
+      taille: photo.taille,
+      estCouverture: photo.estCouverture,
+      ordre: photo.ordre ?? index,
+      dateAjout: existante?.dateAjout ?? horodatage,
+    };
+  });
+
+  const normalisees = normaliserPhotos(construites);
+  await remplacerPhotosPropriete(proprieteId, normalisees);
+  return normalisees;
+}
+
 export async function ajouterPhotoPropriete(
   proprieteId: number,
   photo: NouvellePhotoPropriete
@@ -121,7 +158,7 @@ export async function ajouterPhotoPropriete(
     dataUrl: photo.dataUrl,
     nomFichier: photo.nomFichier,
     taille: photo.taille,
-    estCouverture: existantes.length === 0,
+    estCouverture: photo.estCouverture ?? existantes.length === 0,
     ordre: existantes.length,
     dateAjout: new Date().toISOString(),
   };

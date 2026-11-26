@@ -25,6 +25,7 @@ export interface Logement {
   dateLiberation?: string; // si vacant
   etat?: string; // "Très bon état", "Bon état", "Moyen", "À rénover"
   tauxCommissionSpecifique?: number;
+  aConfigurer?: boolean; // loyer / compteurs à compléter ultérieurement
 }
 
 export interface Propriete {

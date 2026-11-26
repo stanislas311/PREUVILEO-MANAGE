@@ -250,7 +250,7 @@ export const DashboardPage: React.FC = () => {
             </button>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {state.proprietes.slice(0, 3).map((prop) => {
+            {state.proprietes.slice(-3).map((prop) => {
               const units = state.logements.filter((l) => l.proprieteId === prop.id);
               const occupied = units.filter((l) => l.statut === 'OCCUPE').length;
               return (
@@ -264,7 +264,7 @@ export const DashboardPage: React.FC = () => {
                 >
                   <div className="relative aspect-[16/10] overflow-hidden">
                     <img
-                      src={propertyImage(prop.id)}
+                      src={prop.photoUrl || propertyImage(prop.id)}
                       alt={prop.nom}
                       className="h-full w-full object-cover"
                     />

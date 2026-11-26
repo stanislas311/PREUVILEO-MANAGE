@@ -5,19 +5,22 @@ import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/card';
 import { UnitModalForm } from '@/components/modals/UnitModalForm';
 import { LeaseCreateModal } from '@/components/modals/LeaseCreateModal';
+import { PropertyDrawer } from '@/components/modals/PropertyDrawer';
+import { propertyImage } from '@/data/media';
+import { verifierDroit } from '@/utils/permissions';
 import { formatFCFA } from '@/utils/currency';
 import {
   ArrowLeft,
   Plus,
   Key,
   FileCheck,
-  Building2,
   Zap,
   Droplet,
   ExternalLink,
   ChevronRight,
   ShieldCheck,
   Wrench,
+  Edit3,
 } from 'lucide-react';
 
 export const PropertyDetailPage: React.FC = () => {
@@ -34,7 +37,14 @@ export const PropertyDetailPage: React.FC = () => {
   // Modales
   const [showAddUnit, setShowAddUnit] = useState(false);
   const [showCreateLease, setShowCreateLease] = useState(false);
+  const [showEditProperty, setShowEditProperty] = useState(false);
   const [selectedUnitForLease, setSelectedUnitForLease] = useState<number | undefined>();
+
+  const peutModifierProprietaires = verifierDroit(
+    state.currentUser,
+    'PROPRIETAIRES',
+    'MODIFICATION'
+  );
 
   if (!property) {
     return (
@@ -76,8 +86,12 @@ export const PropertyDetailPage: React.FC = () => {
       <Card className="rentila-card border-0 p-5 shadow-none sm:p-6">
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 pb-6 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-lg bg-sky-50 border border-sky-100 flex items-center justify-center shrink-0 text-[#0071D7] dark:bg-sky-950/40 dark:border-sky-900">
-              <Building2 className="h-6 w-6" />
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <img
+                src={property.photoUrl || propertyImage(property.id)}
+                alt={property.nom}
+                className="h-full w-full object-cover"
+              />
             </div>
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2.5 flex-wrap">
@@ -109,6 +123,15 @@ export const PropertyDetailPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 self-stretch lg:self-auto justify-end">
+            {peutModifierProprietaires && (
+              <Button
+                variant="outline"
+                iconLeft={<Edit3 className="h-4 w-4" />}
+                onClick={() => setShowEditProperty(true)}
+              >
+                Modifier la propriété
+              </Button>
+            )}
             <Button
               variant="primary"
               iconLeft={<Plus className="h-4 w-4" />}
@@ -366,6 +389,15 @@ export const PropertyDetailPage: React.FC = () => {
           logements={state.logements}
           proprietes={state.proprietes}
           defaultLogementId={selectedUnitForLease}
+        />
+      )}
+
+      {/* Tiroir modification propriété */}
+      {showEditProperty && (
+        <PropertyDrawer
+          open={showEditProperty}
+          onOpenChange={setShowEditProperty}
+          propertyToEdit={property}
         />
       )}
     </div>

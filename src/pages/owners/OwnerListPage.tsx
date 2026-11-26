@@ -4,12 +4,13 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { OwnerModalForm } from '@/components/modals/OwnerModalForm';
-import { PropertyModalForm } from '@/components/modals/PropertyModalForm';
+import { PropertyDrawer } from '@/components/modals/PropertyDrawer';
 import { MandatFormModal } from '@/components/modals/MandatFormModal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Search, Plus, Building2, Phone, ChevronRight } from 'lucide-react';
 import { Proprietaire } from '@/types';
 import { propertyImage } from '@/data/media';
+import { verifierDroit } from '@/utils/permissions';
 
 export const OwnerListPage: React.FC = () => {
   const {
@@ -17,7 +18,6 @@ export const OwnerListPage: React.FC = () => {
     setActiveScreen,
     addProprietaire,
     updateProprietaire,
-    addPropriete,
     addMandat,
   } = useAppStore();
 
@@ -30,7 +30,12 @@ export const OwnerListPage: React.FC = () => {
   const [editingOwner, setEditingOwner] = useState<Proprietaire | null>(null);
   const [showAddProperty, setShowAddProperty] = useState(false);
   const [showAddMandat, setShowAddMandat] = useState(false);
-  const [selectedOwnerForProp, setSelectedOwnerForProp] = useState<number | undefined>();
+
+  const peutModifierProprietaires = verifierDroit(
+    state.currentUser,
+    'PROPRIETAIRES',
+    'MODIFICATION'
+  );
 
   const localites = Array.from(
     new Set(state.proprietes.map((p) => p.localite).filter(Boolean))
@@ -67,17 +72,16 @@ export const OwnerListPage: React.FC = () => {
         subtitle={`${state.proprietaires.filter((p) => !p.archive).length} propriétaires · ${state.proprietes.length} biens · ${totalLogementsCount} lots`}
         actions={
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              iconLeft={<Building2 size={15} />}
-              onClick={() => {
-                setSelectedOwnerForProp(undefined);
-                setShowAddProperty(true);
-              }}
-            >
-              Ajouter une propriété
-            </Button>
+            {peutModifierProprietaires && (
+              <Button
+                variant="outline"
+                size="sm"
+                iconLeft={<Building2 size={15} />}
+                onClick={() => setShowAddProperty(true)}
+              >
+                Nouvelle propriété
+              </Button>
+            )}
             <Button
               variant="accent"
               size="sm"
@@ -94,7 +98,7 @@ export const OwnerListPage: React.FC = () => {
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {state.proprietes.slice(0, 4).map((prop) => {
+        {state.proprietes.slice(-4).map((prop) => {
           const units = state.logements.filter((l) => l.proprieteId === prop.id);
           return (
             <button
@@ -105,7 +109,7 @@ export const OwnerListPage: React.FC = () => {
             >
               <div className="aspect-[16/10] overflow-hidden">
                 <img
-                  src={propertyImage(prop.id)}
+                  src={prop.photoUrl || propertyImage(prop.id)}
                   alt={prop.nom}
                   className="h-full w-full object-cover"
                 />
@@ -243,10 +247,7 @@ export const OwnerListPage: React.FC = () => {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => {
-                              setSelectedOwnerForProp(owner.id);
-                              setShowAddMandat(true);
-                            }}
+                            onClick={() => setShowAddMandat(true)}
                             className="text-[13px] font-medium text-[#FC5A0F] hover:underline"
                           >
                             + Établir mandat
@@ -322,12 +323,13 @@ export const OwnerListPage: React.FC = () => {
       )}
 
       {showAddProperty && (
-        <PropertyModalForm
-          isOpen={showAddProperty}
-          onClose={() => setShowAddProperty(false)}
-          onSubmit={(data) => addPropriete(data)}
-          proprietaires={state.proprietaires}
-          defaultProprietaireId={selectedOwnerForProp}
+        <PropertyDrawer
+          open={showAddProperty}
+          onOpenChange={setShowAddProperty}
+          onRequestNewOwner={() => {
+            setEditingOwner(null);
+            setShowAddOwner(true);
+          }}
         />
       )}
 
