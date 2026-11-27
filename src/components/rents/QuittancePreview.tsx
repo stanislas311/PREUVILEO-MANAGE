@@ -110,7 +110,7 @@ export const QuittancePreview: React.FC<QuittancePreviewProps> = ({
         </div>
       }
     >
-          <div id="quittance-print-stack" className="mx-auto flex w-full max-w-[190mm] flex-col gap-6 print:gap-0">
+          <div id="quittance-print-stack" data-print-root className="mx-auto flex w-full max-w-[190mm] flex-col gap-6 print:gap-0">
             {copies.map((copyLabel) => (
               <article
                 key={copyLabel}

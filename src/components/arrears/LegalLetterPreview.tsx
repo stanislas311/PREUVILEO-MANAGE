@@ -103,6 +103,7 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
       <div className="flex justify-center">
           <div
             id="courrier-print"
+            data-print-root
             className="print-sheet relative w-full max-w-[210mm] min-h-[297mm] bg-white p-8 sm:p-10 md:p-12 shadow-md border border-slate-200/80 rounded-sm text-slate-900 flex flex-col justify-between dark:bg-slate-900 dark:text-slate-100 dark:border-slate-800"
           >
             <div className="space-y-6">

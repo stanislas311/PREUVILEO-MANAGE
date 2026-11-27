@@ -557,7 +557,7 @@ export const ReportsPage: React.FC = () => {
       )}
 
       {printDatasetContent && (
-        <div id={`report-print-${printDatasetContent.key}`} className="report-print-area report-print-active">
+        <div id={`report-print-${printDatasetContent.key}`} data-print-root className="report-print-area report-print-active">
           <h1>{printDatasetContent.title}</h1>
           {printDatasetContent.key === 'daily' && (
             <div className="report-print-summary">
