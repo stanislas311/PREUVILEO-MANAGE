@@ -6,7 +6,6 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip as RechartsTooltip,
   Legend,
 } from 'recharts';
 import { useAppStore } from '@/store/useAppStore';
@@ -14,16 +13,27 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ChartTooltip } from '@/components/ui/ChartTooltip';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { ReleveProprietairePreview } from '@/components/disbursements/ReleveProprietairePreview';
 import { formatFCFA } from '@/utils/currency';
 import { formatMoisAnnee } from '@/utils/dateUtils';
-import { CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, FileText, Lock } from 'lucide-react';
+import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  Info,
+  Lock,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import type { ModePaiement } from '@/types';
 import { getVersementReminder } from '@/services/lot3AccountingService';
+import { computeMonthlyDisbursementSummary } from '@/services/disbursementService';
 
 export const DisbursementsPage: React.FC = () => {
   const {
@@ -43,6 +53,7 @@ export const DisbursementsPage: React.FC = () => {
   const [reference, setReference] = useState('');
   const [dateVersement, setDateVersement] = useState(dateRef);
   const [relevePropId, setRelevePropId] = useState<number | null>(null);
+  const [isClotureModalOpen, setIsClotureModalOpen] = useState(false);
   const [correctMotif, setCorrectMotif] = useState('');
   const [correctAttendu, setCorrectAttendu] = useState('');
   const [correctEncaisse, setCorrectEncaisse] = useState('');
@@ -66,11 +77,39 @@ export const DisbursementsPage: React.FC = () => {
       )
     : null;
 
-  // Totaux réels du mois issus exclusivement du store
-  const totalLoyersMois = versements.reduce((s, v) => s + v.loyersEncaisses, 0);
-  const totalFraisMois = versements.reduce((s, v) => s + v.fraisAgence, 0);
-  const totalTravauxMois = versements.reduce((s, v) => s + v.montantTravaux, 0);
-  const totalNetMois = versements.reduce((s, v) => s + v.montantAVerser, 0);
+  // Synthèse financière dynamique calculée à partir des données réelles du mois
+  const summary = useMemo(
+    () =>
+      computeMonthlyDisbursementSummary({
+        mois,
+        annee,
+        proprietaires: state.proprietaires,
+        proprietes: state.proprietes,
+        logements: state.logements,
+        baux: state.baux,
+        echeances: state.echeances,
+        travaux: state.travaux,
+        mandats: state.mandats,
+        dateRef,
+      }),
+    [
+      mois,
+      annee,
+      state.proprietaires,
+      state.proprietes,
+      state.logements,
+      state.baux,
+      state.echeances,
+      state.travaux,
+      state.mandats,
+      dateRef,
+    ]
+  );
+
+  const totalRestantAVerser = useMemo(
+    () => aVerser.reduce((s, v) => s + v.montantAVerser, 0),
+    [aVerser]
+  );
 
   const chartByOwner = useMemo(() => {
     const map = new Map<number, { name: string; aVerser: number; verse: number }>();
@@ -120,12 +159,9 @@ export const DisbursementsPage: React.FC = () => {
               variant="outline"
               size="sm"
               iconLeft={<Lock size={14} />}
-              onClick={() => {
-                const r = cloturerMois(mois, annee);
-                if (!r.success) toast.error(r.message);
-                else toast.success('Mois clôturé · chiffres figés');
-              }}
-              disabled={Boolean(cloture)}
+              onClick={() => setIsClotureModalOpen(true)}
+              disabled={Boolean(cloture) || !isDirectrice}
+              title={!isDirectrice ? 'Réservé à la directrice' : undefined}
             >
               {cloture ? 'Mois clôturé' : 'Clôturer le mois'}
             </Button>
@@ -222,8 +258,8 @@ export const DisbursementsPage: React.FC = () => {
                     width={48}
                     tickFormatter={(v) => `${Math.round(v / 1000)}k`}
                   />
-                  <RechartsTooltip
-                    formatter={(val) => [`${Number(val || 0).toLocaleString('fr-FR')} FCFA`, '']}
+                  <ChartTooltip
+                    formatter={(val) => `${Number(val || 0).toLocaleString('fr-FR')} FCFA`}
                   />
                   <Legend />
                   <Bar dataKey="aVerser" name="À verser" fill="#FC5A0F" radius={[4, 4, 0, 0]} isAnimationActive={false} />
@@ -234,7 +270,7 @@ export const DisbursementsPage: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* Synthèse financière réelle du mois (Point A.1) */}
+        {/* Synthèse financière dynamique du mois */}
         <Card>
           <CardHeader className="border-b border-slate-100 pb-3 dark:border-slate-800">
             <CardTitle className="text-[15px] font-semibold">
@@ -245,29 +281,36 @@ export const DisbursementsPage: React.FC = () => {
             <div className="flex justify-between">
               <span className="text-slate-500">Loyers encaissés</span>
               <span className="tabular-nums font-medium text-slate-900 dark:text-white">
-                {formatFCFA(totalLoyersMois)}
+                {formatFCFA(summary.totalLoyersEncaisses)}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Frais d&apos;agence</span>
               <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
-                − {formatFCFA(totalFraisMois)}
+                − {formatFCFA(summary.totalFraisAgence)}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Travaux déduits</span>
-              <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
-                − {formatFCFA(totalTravauxMois)}
-              </span>
-            </div>
+            {summary.totalTravaux > 0 ? (
+              <div className="flex justify-between">
+                <span className="text-slate-500">Travaux déduits</span>
+                <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
+                  − {formatFCFA(summary.totalTravaux)}
+                </span>
+              </div>
+            ) : (
+              <div className="flex justify-between text-slate-400">
+                <span>Travaux déduits</span>
+                <span className="tabular-nums">0 FCFA</span>
+              </div>
+            )}
             <div className="flex justify-between border-t border-slate-100 pt-2.5 dark:border-slate-800">
               <span className="font-semibold text-slate-900 dark:text-white">Net total à verser</span>
               <span className="tabular-nums font-bold text-[#FC5A0F]">
-                {formatFCFA(totalNetMois)}
+                {formatFCFA(summary.totalNetAVerser)}
               </span>
             </div>
             <p className="text-[11px] text-slate-400">
-              {versements.length} versement(s) calculé(s) pour le mois
+              {summary.nbVersements} versement(s) calculé(s) pour le mois
             </p>
           </CardContent>
         </Card>
@@ -406,7 +449,11 @@ export const DisbursementsPage: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => {
-                const r = corrigerMoisCloture(mois, annee, correctMotif, {
+                if (!correctMotif.trim()) {
+                  toast.error('Le motif de correction est obligatoire après clôture.');
+                  return;
+                }
+                const r = corrigerMoisCloture(mois, annee, correctMotif.trim(), {
                   attendu: Number(correctAttendu || cloture.totauxFiges.attendu),
                   encaisse: Number(correctEncaisse || cloture.totauxFiges.encaisse),
                   reste: Number(correctReste || cloture.totauxFiges.reste),
@@ -487,6 +534,122 @@ export const DisbursementsPage: React.FC = () => {
           onClose={() => setRelevePropId(null)}
         />
       )}
+
+      {/* Fenêtre de confirmation de clôture du mois (Tâche 4.b) */}
+      <Modal
+        isOpen={isClotureModalOpen}
+        onClose={() => setIsClotureModalOpen(false)}
+        title={`Clôturer le mois de ${formatMoisAnnee(mois, annee)}`}
+        subtitle="Validation comptable officielle · Totaux figés"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setIsClotureModalOpen(false)}>
+              Annuler
+            </Button>
+            <Button
+              variant="accent"
+              iconLeft={<Lock size={14} />}
+              onClick={() => {
+                const r = cloturerMois(mois, annee);
+                if (!r.success) {
+                  toast.error(r.message);
+                } else {
+                  toast.success(`Mois de ${formatMoisAnnee(mois, annee)} clôturé avec succès`);
+                  setIsClotureModalOpen(false);
+                }
+              }}
+            >
+              Confirmer la clôture
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4 text-[13px]">
+          {/* Moment propice de clôture */}
+          <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-blue-900 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">
+            <div className="flex items-start gap-2.5">
+              <Info className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" size={16} />
+              <p className="leading-relaxed">
+                <span className="font-semibold">Quand clôturer ?</span> La clôture d&apos;un mois s&apos;effectue une fois les versements du mois enregistrés (généralement avant le 15 du mois suivant).
+              </p>
+            </div>
+          </div>
+
+          {/* Avertissement si versements restants */}
+          {aVerser.length > 0 ? (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" size={16} />
+                <div>
+                  <div className="font-semibold text-amber-900 dark:text-amber-100">
+                    Avertissement : versements non encore enregistrés
+                  </div>
+                  <p className="mt-0.5 text-[12px] leading-relaxed">
+                    Attention : il reste actuellement <span className="font-bold">{aVerser.length} versement(s) non enregistré(s)</span> pour ce mois, pour un montant de <span className="font-bold tabular-nums">{formatFCFA(totalRestantAVerser)}</span>.
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2 className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" size={16} />
+                <p className="text-[12px] leading-relaxed">
+                  Tous les versements du mois ont déjà été enregistrés et validés.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Résumé du mois */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-900/50">
+            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Résumé financier du mois ({formatMoisAnnee(mois, annee)})
+            </div>
+            <div className="space-y-2">
+              <div className="flex justify-between">
+                <span className="text-slate-600 dark:text-slate-400">Loyers encaissés</span>
+                <span className="tabular-nums font-medium text-slate-900 dark:text-white">
+                  {formatFCFA(summary.totalLoyersEncaisses)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600 dark:text-slate-400">Frais d&apos;agence</span>
+                <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
+                  − {formatFCFA(summary.totalFraisAgence)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600 dark:text-slate-400">Travaux déduits</span>
+                <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
+                  {summary.totalTravaux > 0 ? `− ${formatFCFA(summary.totalTravaux)}` : '0 FCFA'}
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-slate-200 pt-2 dark:border-slate-700">
+                <span className="font-semibold text-slate-900 dark:text-white">Total à verser</span>
+                <span className="tabular-nums font-bold text-[#FC5A0F]">
+                  {formatFCFA(summary.totalNetAVerser)}
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-dashed border-slate-200 pt-2 text-[12px] dark:border-slate-800">
+                <span className="text-slate-500">Versements restant à faire</span>
+                <span className={cn(
+                  "tabular-nums font-semibold",
+                  aVerser.length > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
+                )}>
+                  {aVerser.length} versement(s) restant(s) · {formatFCFA(totalRestantAVerser)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Conséquence de la clôture */}
+          <div className="rounded-lg border border-slate-200 bg-white p-3 text-[12px] text-slate-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
+            <span className="font-semibold text-slate-900 dark:text-white">Conséquence :</span>{' '}
+            Les chiffres du mois seront définitivement figés pour la comptabilité. Une correction restera possible ensuite mais sera obligatoirement justifiée par un motif et tracée au journal d&apos;audit.
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

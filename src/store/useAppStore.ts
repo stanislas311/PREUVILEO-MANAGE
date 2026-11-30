@@ -55,7 +55,16 @@ import {
   markQuittanceDuplicata,
   type PaymentInput,
 } from '@/services/paymentService';
-import { activateLease, ensureEcheancesForMonth } from '@/services/leaseService';
+import { ensureEcheancesForMonth } from '@/services/leaseService';
+import {
+  attribuerLogementAtomic,
+  getStatutLogementDerive,
+  libererLogementAtomic,
+  synchroniserStatutLogements,
+  type AttribuerLogementInput,
+  type LibererLogementInput,
+  type UnitLifecycleSnapshot,
+} from '@/services/unitLifecycleService';
 import {
   computeOwnerStatement,
   statementToVersement,
@@ -184,12 +193,16 @@ function getInitialState(): AppState {
           role: roles.find((role) => role.nom === 'Agent') ?? demoAgent.role,
         });
       }
+      const mergedLogements = parsed.logements ?? defaults.logements;
+      const mergedBaux = parsed.baux ?? defaults.baux;
       return {
         ...defaults,
         ...parsed,
         config,
         roles,
         utilisateurs,
+        logements: synchroniserStatutLogements(mergedLogements, mergedBaux),
+        baux: mergedBaux,
         currentUser: parsed.currentUser !== undefined ? parsed.currentUser : null,
         affectations: parsed.affectations ?? defaults.affectations,
         avances: parsed.avances ?? defaults.avances,
@@ -220,7 +233,7 @@ function createDefaultState(): AppState {
     proprietaires: SEED_PROPRIETAIRES,
     mandats: SEED_MANDATS,
     proprietes: SEED_PROPRIETES,
-    logements: SEED_LOGEMENTS,
+    logements: synchroniserStatutLogements(SEED_LOGEMENTS, SEED_BAUX),
     locataires: SEED_LOCATAIRES,
     baux: SEED_BAUX,
     echeances: SEED_ECHEANCES,
@@ -506,6 +519,7 @@ export function useAppStore() {
       proprietaires: globalState.proprietaires,
       proprietes: globalState.proprietes,
       logements: globalState.logements,
+      baux: globalState.baux,
       utilisateurId: globalState.currentUser?.id ?? 1,
       utilisateurNom: globalState.currentUser
         ? `${globalState.currentUser.prenom} ${globalState.currentUser.nom}`
@@ -554,65 +568,130 @@ export function useAppStore() {
     notify();
   };
 
+  const buildLifecycleSnapshot = (): UnitLifecycleSnapshot => ({
+    logements: globalState.logements,
+    proprietes: globalState.proprietes,
+    locataires: globalState.locataires,
+    candidats: globalState.candidats,
+    baux: globalState.baux,
+    echeances: globalState.echeances,
+    cautions: globalState.cautions,
+    paiements: globalState.paiements,
+    quittances: globalState.quittances,
+    affectations: globalState.affectations,
+    avances: globalState.avances,
+    fraisEntrees: globalState.fraisEntrees,
+    travaux: globalState.travaux,
+    moisClotures: globalState.moisClotures,
+    journal: globalState.journal,
+    prochainNumeroQuittance: globalState.config.prochainNumeroQuittance,
+    dateReference: globalState.config.dateReferenceSimulation,
+  });
+
+  const applyLifecycleSnapshot = (next: UnitLifecycleSnapshot) => {
+    globalState.logements = next.logements;
+    globalState.locataires = next.locataires;
+    globalState.candidats = next.candidats;
+    globalState.baux = next.baux;
+    globalState.echeances = next.echeances;
+    globalState.cautions = next.cautions;
+    globalState.paiements = next.paiements;
+    globalState.quittances = next.quittances;
+    globalState.affectations = next.affectations;
+    globalState.avances = next.avances;
+    globalState.fraisEntrees = next.fraisEntrees;
+    globalState.journal = next.journal;
+    globalState.config = {
+      ...globalState.config,
+      prochainNumeroQuittance: next.prochainNumeroQuittance,
+    };
+  };
+
+  const attribuerLogement = (
+    input: Omit<AttribuerLogementInput, 'utilisateurId' | 'utilisateurNom'>
+  ) => {
+    const utilisateurId = globalState.currentUser?.id ?? 1;
+    const utilisateurNom = globalState.currentUser
+      ? `${globalState.currentUser.prenom} ${globalState.currentUser.nom}`
+      : 'Système';
+    const result = attribuerLogementAtomic(buildLifecycleSnapshot(), {
+      ...input,
+      utilisateurId,
+      utilisateurNom,
+    });
+    if (!result.ok) {
+      return { success: false as const, message: result.error };
+    }
+    applyLifecycleSnapshot(result.snapshot);
+    notify();
+    return {
+      success: true as const,
+      bail: result.bail,
+      logement: result.logement,
+      locataire: result.locataire,
+      candidat: result.candidat,
+      echeances: result.echeances,
+      caution: result.caution,
+      paiements: result.paiements,
+      quittances: result.quittances,
+    };
+  };
+
+  const libererLogement = (
+    input: Omit<LibererLogementInput, 'utilisateurId' | 'utilisateurNom'>
+  ) => {
+    const utilisateurId = globalState.currentUser?.id ?? 1;
+    const utilisateurNom = globalState.currentUser
+      ? `${globalState.currentUser.prenom} ${globalState.currentUser.nom}`
+      : 'Système';
+    const result = libererLogementAtomic(buildLifecycleSnapshot(), {
+      ...input,
+      utilisateurId,
+      utilisateurNom,
+    });
+    if (!result.ok) {
+      return { success: false as const, message: result.error };
+    }
+    applyLifecycleSnapshot(result.snapshot);
+    notify();
+    return {
+      success: true as const,
+      bail: result.bail,
+      logement: result.logement,
+      caution: result.caution,
+      montantRestitue: result.montantRestitue,
+      travauxDeduits: result.travauxDeduits,
+      travauxRemiseEnEtat: result.travauxRemiseEnEtat,
+      impayesSortie: result.impayesSortie,
+      alerteImpayes: result.alerteImpayes,
+    };
+  };
+
   const addBail = (
     payload: LeaseCreatePayload | Omit<Bail, 'id' | 'statut' | 'dateCreation'>
   ) => {
     const bailData = 'bail' in payload ? payload.bail : payload;
-    if (isMonthClosed(globalState.moisClotures, bailData.dateEntree)) {
-      throw new Error('La date d’entrée appartient à un mois clôturé.');
-    }
-    const fraisSplit = 'bail' in payload ? payload.fraisEntreeSplit : undefined;
-    const modeVersementEntree =
-      'bail' in payload ? payload.modeVersementEntree : undefined;
-    const motifsQuittancesEntree =
-      'bail' in payload ? payload.motifsQuittancesEntree : undefined;
-    const maxId = (arr: { id: number }[]) => arr.reduce((m, x) => Math.max(m, x.id), 0);
-
-    const result = activateLease({
-      bail: bailData,
-      utilisateurId: globalState.currentUser?.id ?? 1,
-      prochainNumeroQuittance: globalState.config.prochainNumeroQuittance,
-      nextBailId: maxId(globalState.baux) + 1,
-      nextEcheanceId: maxId(globalState.echeances) + 1,
-      nextPaiementId: maxId(globalState.paiements) + 1,
-      nextQuittanceId: maxId(globalState.quittances) + 1,
-      nextCautionId: maxId(globalState.cautions) + 1,
-      nextAffectationId: maxId(globalState.affectations) + 1,
-      nextAvanceId: maxId(globalState.avances) + 1,
-      nextFraisId: maxId(globalState.fraisEntrees) + 1,
-      logements: globalState.logements,
-      proprietes: globalState.proprietes,
-      locataires: globalState.locataires,
-      fraisEntreeSplit: fraisSplit,
-      modeVersementEntree,
-      motifsQuittancesEntree,
+    const result = attribuerLogement({
+      logementId: bailData.logementId,
+      locataireId: bailData.locataireId,
+      bail: {
+        dateEntree: bailData.dateEntree,
+        dateSortie: bailData.dateSortie,
+        loyerConvenu: bailData.loyerConvenu,
+        moisCaution: bailData.moisCaution,
+        montantCaution: bailData.montantCaution,
+        moisAvance: bailData.moisAvance,
+        montantAvance: bailData.montantAvance,
+        fraisEntree: bailData.fraisEntree,
+      },
+      modeVersementEntree: 'bail' in payload ? payload.modeVersementEntree : undefined,
+      motifsQuittancesEntree:
+        'bail' in payload ? payload.motifsQuittancesEntree : undefined,
+      fraisEntreeSplit: 'bail' in payload ? payload.fraisEntreeSplit : undefined,
     });
-
-    globalState.logements = globalState.logements.map((l) =>
-      l.id === result.bail.logementId ? { ...l, statut: 'OCCUPE' } : l
-    );
-    globalState.baux = [...globalState.baux, result.bail];
-    globalState.echeances = [...globalState.echeances, ...result.echeances];
-    globalState.cautions = [...globalState.cautions, result.caution];
-    globalState.paiements = [...globalState.paiements, ...result.paiements];
-    globalState.quittances = [...globalState.quittances, ...result.quittances];
-    globalState.affectations = [...globalState.affectations, ...result.affectations];
-    globalState.avances = [...globalState.avances, ...result.avances];
-    if (result.fraisEntree) {
-      globalState.fraisEntrees = [...globalState.fraisEntrees, result.fraisEntree];
+    if (!result.success) {
+      throw new Error(result.message);
     }
-    globalState.config = {
-      ...globalState.config,
-      prochainNumeroQuittance: result.prochainNumeroQuittance,
-    };
-    const userName = globalState.currentUser
-      ? `${globalState.currentUser.prenom} ${globalState.currentUser.nom}`
-      : 'Système';
-    globalState.journal = [
-      ...result.journal.map((j) => ({ ...j, utilisateurNom: userName })),
-      ...globalState.journal,
-    ];
-    notify();
     return result.bail;
   };
 
@@ -838,20 +917,26 @@ export function useAppStore() {
   const genererVersementsMois = (mois: number, annee: number) => {
     const dateRef = globalState.config.dateReferenceSimulation;
     let nextId = globalState.versements.reduce((m, v) => Math.max(m, v.id), 0) + 1;
-    const created: Versement[] = [];
+    const isClosed = globalState.moisClotures.some((c) => c.mois === mois && c.annee === annee);
+    let hasChanges = false;
+    const updatedVersements = [...globalState.versements];
+
     for (const prop of globalState.proprietes.filter((p) => !p.archive)) {
       const owner = globalState.proprietaires.find((o) => o.id === prop.proprietaireId);
       if (!owner || owner.estRamiaGroup) continue;
-      if (
-        globalState.versements.some(
-          (v) =>
-            v.proprieteId === prop.id &&
-            v.moisConcerne === mois &&
-            v.anneeConcernee === annee
-        )
-      ) {
+
+      const existingIndex = updatedVersements.findIndex(
+        (v) =>
+          v.proprieteId === prop.id &&
+          v.moisConcerne === mois &&
+          v.anneeConcernee === annee
+      );
+
+      // Si le mois est clôturé ou que le versement a déjà été validé ('VERSE'), on le conserve figé
+      if (existingIndex >= 0 && (isClosed || updatedVersements[existingIndex].statut === 'VERSE')) {
         continue;
       }
+
       const st = computeOwnerStatement({
         proprietaire: owner,
         propriete: prop,
@@ -864,15 +949,44 @@ export function useAppStore() {
         mandats: globalState.mandats,
         dateRef,
       });
-      const v = statementToVersement(st, nextId++);
-      if (v) created.push(v);
+
+      if (existingIndex >= 0) {
+        // Mise à jour du versement A_VERSER existant avec les données réelles actuelles (loyers, frais, travaux)
+        const prev = updatedVersements[existingIndex];
+        if (
+          prev.loyersEncaisses !== st.loyersEncaisses ||
+          prev.fraisAgence !== st.fraisAgence ||
+          prev.montantTravaux !== st.montantTravaux ||
+          prev.montantAVerser !== st.montantAVerser ||
+          prev.tauxApplique !== st.tauxApplique
+        ) {
+          updatedVersements[existingIndex] = {
+            ...prev,
+            loyersEncaisses: st.loyersEncaisses,
+            fraisAgence: st.fraisAgence,
+            montantTravaux: st.montantTravaux,
+            montantAVerser: st.montantAVerser,
+            tauxApplique: st.tauxApplique,
+          };
+          hasChanges = true;
+        }
+      } else {
+        const v = statementToVersement(st, nextId++);
+        if (v) {
+          updatedVersements.push(v);
+          hasChanges = true;
+        }
+      }
     }
-    if (created.length) {
-      globalState.versements = [...globalState.versements, ...created];
-      logAction('Génération versements', 'Versement', 0, `${created.length} · ${mois}/${annee}`);
+
+    if (hasChanges) {
+      globalState.versements = updatedVersements;
+      logAction('Génération versements', 'Versement', 0, `Calcul dynamique · ${mois}/${annee}`);
       notify();
     }
-    return created;
+    return updatedVersements.filter(
+      (v) => v.moisConcerne === mois && v.anneeConcernee === annee
+    );
   };
 
   const validerVersement = (
@@ -1195,54 +1309,13 @@ export function useAppStore() {
       globalState.baux
     );
     globalState.locataires = rollback.locataires;
-    globalState.logements = rollback.logements;
     globalState.baux = rollback.baux;
+    globalState.logements = synchroniserStatutLogements(rollback.logements, rollback.baux);
     globalState.importBatches = globalState.importBatches.map((b) =>
       b.id === batchId ? rollback.batch : b
     );
 
     logAction('Rollback Import Excel', 'ImportBatch', 0, `Lot ${batchId} annulé · enregistrements supprimés`);
-    notify();
-    return { success: true };
-  };
-
-  const mettreAJourDisponibiliteLogement = (
-    logementId: number,
-    disponible: boolean
-  ): { success: boolean; message?: string } => {
-    if (!verifierDroit(globalState.currentUser, 'VACANTS', 'MODIFICATION')) {
-      return { success: false, message: 'Droit de gestion des logements vacants requis.' };
-    }
-    const logement = globalState.logements.find((item) => item.id === logementId);
-    if (!logement) return { success: false, message: 'Logement introuvable.' };
-    if (!estProprieteAutorisee(globalState.currentUser, logement.proprieteId)) {
-      return { success: false, message: 'Ce logement est hors de votre périmètre autorisé.' };
-    }
-
-    const bailActif = globalState.baux.some(
-      (bail) => bail.logementId === logementId && bail.statut === 'ACTIF'
-    );
-    if (disponible && bailActif) {
-      return { success: false, message: 'Un bail actif empêche de marquer ce logement vacant.' };
-    }
-
-    globalState.logements = globalState.logements.map((item) =>
-      item.id === logementId
-        ? {
-            ...item,
-            statut: disponible ? 'VACANT' : 'OCCUPE',
-            dateLiberation: disponible
-              ? item.dateLiberation ?? globalState.config.dateReferenceSimulation
-              : undefined,
-          }
-        : item
-    );
-    logAction(
-      disponible ? 'Logement marqué vacant' : 'Logement marqué occupé',
-      'Logement',
-      logementId,
-      logement.designation
-    );
     notify();
     return { success: true };
   };
@@ -1261,7 +1334,9 @@ export function useAppStore() {
       return { success: false, message: 'Droit de gestion des visites requis.' };
     }
     const logement = globalState.logements.find(
-      (item) => item.id === data.logementViseId && item.statut === 'VACANT'
+      (item) =>
+        item.id === data.logementViseId &&
+        getStatutLogementDerive(item, globalState.baux) === 'VACANT'
     );
     if (!logement) {
       return { success: false, message: 'Choisissez un logement actuellement vacant.' };
@@ -1455,6 +1530,8 @@ export function useAppStore() {
     addLocataire,
     updateLocataire,
     addBail,
+    attribuerLogement,
+    libererLogement,
     ensureMonthOpen,
     addUser,
     updateUser,
@@ -1476,7 +1553,6 @@ export function useAppStore() {
     cloturerDossierImpaye,
     appliquerImportExcel,
     annulerImportExcel,
-    mettreAJourDisponibiliteLogement,
     ajouterCandidat,
     modifierStatutVisite,
     encaisserFraisVisite,

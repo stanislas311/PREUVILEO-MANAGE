@@ -167,3 +167,89 @@ export function statementToVersement(
     statut: 'A_VERSER',
   };
 }
+
+export interface MonthlyDisbursementSummary {
+  mois: number;
+  annee: number;
+  totalLoyersEncaisses: number;
+  totalFraisAgence: number;
+  totalTravaux: number;
+  totalNetAVerser: number;
+  nbVersements: number;
+}
+
+/**
+ * Calcule la synthèse financière mensuelle à partir des données réelles du mois :
+ * - Loyers encaissés dans le mois (pour les propriétaires tiers)
+ * - Frais d'agence calculés selon le taux de mandat de chaque propriété
+ * - Travaux rattachés à ce mois et à cette propriété (déductibles, hors remise en état)
+ * - Net à verser = Loyers encaissés − Frais − Travaux
+ * Sans travaux : totalTravaux = 0 et net = loyers − frais.
+ */
+export function computeMonthlyDisbursementSummary(params: {
+  mois: number;
+  annee: number;
+  proprietaires: Proprietaire[];
+  proprietes: Propriete[];
+  logements: Logement[];
+  baux: Bail[];
+  echeances: Echeance[];
+  travaux: Travaux[];
+  mandats: Mandat[];
+  dateRef: string;
+}): MonthlyDisbursementSummary {
+  const {
+    mois,
+    annee,
+    proprietaires,
+    proprietes,
+    logements,
+    baux,
+    echeances,
+    travaux,
+    mandats,
+    dateRef,
+  } = params;
+
+  let totalLoyersEncaisses = 0;
+  let totalFraisAgence = 0;
+  let totalTravaux = 0;
+  let totalNetAVerser = 0;
+  let nbVersements = 0;
+
+  for (const prop of proprietes.filter((p) => !p.archive)) {
+    const owner = proprietaires.find((o) => o.id === prop.proprietaireId);
+    if (!owner || owner.estRamiaGroup) continue;
+
+    const statement = computeOwnerStatement({
+      proprietaire: owner,
+      propriete: prop,
+      mois,
+      annee,
+      logements,
+      baux,
+      echeances,
+      travaux,
+      mandats,
+      dateRef,
+    });
+
+    if (statement.loyersEncaisses > 0 || statement.montantAVerser > 0) {
+      nbVersements += 1;
+    }
+    totalLoyersEncaisses += statement.loyersEncaisses;
+    totalFraisAgence += statement.fraisAgence;
+    totalTravaux += statement.montantTravaux;
+    totalNetAVerser += statement.montantAVerser;
+  }
+
+  return {
+    mois,
+    annee,
+    totalLoyersEncaisses,
+    totalFraisAgence,
+    totalTravaux,
+    totalNetAVerser,
+    nbVersements,
+  };
+}
