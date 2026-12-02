@@ -3,9 +3,11 @@ import { useAppStore } from '@/store/useAppStore';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { UserModalForm } from '@/components/modals/UserModalForm';
+import { UserModalForm, type UserFormData } from '@/components/modals/UserModalForm';
 import { PropertyAssignmentModal } from '@/components/modals/PropertyAssignmentModal';
+import { TemporaryPasswordModal } from '@/components/modals/TemporaryPasswordModal';
 import { ExcelImportPanel } from '@/components/admin/ExcelImportPanel';
+import { verifierDroit } from '@/utils/permissions';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import {
@@ -15,13 +17,26 @@ import { Utilisateur } from '@/types';
 
 type AdminTab = 'utilisateurs' | 'roles' | 'journal' | 'import_excel';
 
+type TemporaryAction =
+  | { mode: 'create'; data: UserFormData }
+  | { mode: 'reset'; user: Utilisateur };
+
 export const AdministrationPage: React.FC = () => {
-  const { state, addUser, updateUser, updateUserPropertiesScope } = useAppStore();
+  const {
+    state,
+    addUser,
+    updateUser,
+    updateUserPropertiesScope,
+    reinitialiserMotDePasse,
+  } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('utilisateurs');
   const [showAddUser, setShowAddUser] = useState(false);
   const [editingUser, setEditingUser] = useState<Utilisateur | null>(null);
   const [assignmentUser, setAssignmentUser] = useState<Utilisateur | null>(null);
+  const [temporaryAction, setTemporaryAction] = useState<TemporaryAction | null>(null);
+
+  const canModifyAdmin = verifierDroit(state.currentUser, 'ADMINISTRATION', 'MODIFICATION');
 
   const handleToggleActive = (user: Utilisateur) => {
     if (user.role.protege) {
@@ -49,7 +64,7 @@ export const AdministrationPage: React.FC = () => {
         title="Administration"
         subtitle="Comptes, matrice des droits, journal d'audit et reprise Excel"
         actions={
-          activeTab === 'utilisateurs' ? (
+          activeTab === 'utilisateurs' && canModifyAdmin ? (
             <Button
               variant="primary"
               size="sm"
@@ -145,7 +160,7 @@ export const AdministrationPage: React.FC = () => {
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="flex flex-wrap items-center justify-end gap-1">
-                          {u.bloque && (
+                          {u.bloque && canModifyAdmin && (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -155,26 +170,40 @@ export const AdministrationPage: React.FC = () => {
                               Débloquer
                             </Button>
                           )}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 text-xs text-[#0071D7]"
-                            onClick={() => setAssignmentUser(u)}
-                          >
-                            Périmètre
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 text-xs"
-                            onClick={() => {
-                              setEditingUser(u);
-                              setShowAddUser(true);
-                            }}
-                          >
-                            Modifier
-                          </Button>
-                          {!u.role.protege && (
+                          {!u.role.protege && canModifyAdmin && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 text-xs text-[#0071D7]"
+                              onClick={() => setAssignmentUser(u)}
+                            >
+                              Périmètre
+                            </Button>
+                          )}
+                          {canModifyAdmin && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 text-xs text-amber-700 dark:text-amber-400"
+                              onClick={() => setTemporaryAction({ mode: 'reset', user: u })}
+                            >
+                              Réinitialiser le mot de passe
+                            </Button>
+                          )}
+                          {canModifyAdmin && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 text-xs"
+                              onClick={() => {
+                                setEditingUser(u);
+                                setShowAddUser(true);
+                              }}
+                            >
+                              Modifier
+                            </Button>
+                          )}
+                          {!u.role.protege && canModifyAdmin && (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -300,12 +329,41 @@ export const AdministrationPage: React.FC = () => {
           onSubmit={(data) => {
             if (editingUser) {
               updateUser(editingUser.id, data);
-            } else {
-              addUser(data);
+              return;
             }
+            setTemporaryAction({ mode: 'create', data });
           }}
           roles={state.roles}
+          proprietes={state.proprietes}
           initialData={editingUser}
+        />
+      )}
+
+      {temporaryAction && (
+        <TemporaryPasswordModal
+          isOpen={!!temporaryAction}
+          onClose={() => setTemporaryAction(null)}
+          title={
+            temporaryAction.mode === 'create'
+              ? 'Mot de passe temporaire du nouveau compte'
+              : `Réinitialiser le mot de passe de ${temporaryAction.user.prenom}`
+          }
+          description={
+            temporaryAction.mode === 'create'
+              ? `Le compte ${temporaryAction.data.identifiant} sera créé avec un mot de passe temporaire.`
+              : `Un nouveau mot de passe temporaire sera généré pour ${temporaryAction.user.identifiant}.`
+          }
+          actionLabel={
+            temporaryAction.mode === 'create' ? 'Créer le compte' : 'Générer le mot de passe'
+          }
+          onConfirm={(motDePasseDirectrice) =>
+            temporaryAction.mode === 'create'
+              ? addUser(temporaryAction.data, motDePasseDirectrice)
+              : reinitialiserMotDePasse(
+                  temporaryAction.user.id,
+                  motDePasseDirectrice
+                )
+          }
         />
       )}
 

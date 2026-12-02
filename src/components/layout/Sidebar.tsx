@@ -67,7 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
   ];
 
   const navPermissions: Record<string, string> = {
-    dashboard: 'RAPPORTS',
+    dashboard: 'DASHBOARD',
     owners: 'PROPRIETAIRES',
     tenants: 'LOCATAIRES',
     rents: 'PAIEMENTS',
@@ -77,7 +77,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
     vacancies: 'VACANTS',
     reports: 'RAPPORTS',
     administration: 'ADMINISTRATION',
-    settings: 'ADMINISTRATION',
+    settings: 'PARAMETRES',
   };
   const permittedNavItems = navItems.filter((item) =>
     verifierDroit(state.currentUser, navPermissions[item.id], 'LECTURE')
@@ -124,7 +124,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
           const isActive =
             state.activeScreen === item.id ||
             (item.id === 'owners' && state.activeScreen === 'property_detail') ||
-            (item.id === 'tenants' && state.activeScreen === 'tenant_detail');
+            (item.id === 'tenants' && state.activeScreen === 'tenant_detail') ||
+            (item.id === 'works' && state.activeScreen === 'work_order');
 
           return (
             <motion.button

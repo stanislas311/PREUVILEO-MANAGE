@@ -19,6 +19,8 @@ export interface Utilisateur {
   identifiant: string; // unique
   motDePasse: string;
   role: Role;
+  droitsPersonnalises?: DroitFonction[];
+  doitChangerMotDePasse?: boolean;
   questionSecrete?: string;
   reponseSecrete?: string;
   actif: boolean;

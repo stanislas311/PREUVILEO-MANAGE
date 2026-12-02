@@ -1,4 +1,5 @@
 import { Utilisateur, NiveauDroit } from '@/types';
+import { getDroitsEffectifs } from '@/config/accessModules';
 
 /**
  * Vérifie si un utilisateur possède un niveau de droit requis sur une fonction
@@ -12,12 +13,11 @@ export function verifierDroit(
     return false;
   }
 
-  // L'administrateur (Directrice) a tous les droits
   if (utilisateur.role.nom === 'Administrateur' || utilisateur.role.protege) {
     return true;
   }
 
-  const droit = utilisateur.role.droits.find((d) => d.fonction === fonction);
+  const droit = getDroitsEffectifs(utilisateur).find((d) => d.fonction === fonction);
   if (!droit || droit.niveau === 'AUCUN') {
     return false;
   }
@@ -45,7 +45,7 @@ export function estProprieteAutorisee(
     return true;
   }
   if (!utilisateur.proprietesAutorisees || utilisateur.proprietesAutorisees.length === 0) {
-    return true; // Si aucune restriction spécifiée, accès général
+    return true;
   }
   return utilisateur.proprietesAutorisees.includes(proprieteId);
 }

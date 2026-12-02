@@ -29,6 +29,7 @@ import {
   EncaissementVisite,
   StatutVisite,
   PhotoPropriete,
+  DroitFonction,
 } from '@/types';
 import type { LigneExcelBrute } from '@/services/excelImportService';
 import {
@@ -70,6 +71,7 @@ import {
   statementToVersement,
 } from '@/services/disbursementService';
 import {
+  accordProprietaireRequis,
   calculateFrozenMonthTotals,
   correctFrozenMonthTotals,
   isMonthClosed,
@@ -81,6 +83,13 @@ import {
 import { calculerRestitutionCaution } from '@/utils/financialCalculations';
 import type { LeaseCreatePayload } from '@/services/leaseService';
 import { estProprieteAutorisee, verifierDroit } from '@/utils/permissions';
+import {
+  estMotDePasseHache,
+  genererMotDePasseTemporaire,
+  hasherMotDePasse,
+  validerNouveauMotDePasse,
+  verifierMotDePasse,
+} from '@/services/passwordService';
 import {
   collecterFraisVisite,
   creerLocataireDepuisCandidat,
@@ -121,6 +130,7 @@ export interface AppState {
   activeScreen: string;
   selectedPropertyId?: number;
   selectedTenantId?: number;
+  selectedWorkId?: number;
   proprietaires: Proprietaire[];
   mandats: Mandat[];
   proprietes: Propriete[];
@@ -146,6 +156,8 @@ export interface AppState {
   candidats: Candidat[];
   encaissementsVisites: EncaissementVisite[];
 }
+
+let motsDePasseLegacy = new Map<number, string>();
 
 function getInitialState(): AppState {
   if (typeof window === 'undefined') {
@@ -182,10 +194,17 @@ function getInitialState(): AppState {
       const parsedUsers: Utilisateur[] = Array.isArray(parsed.utilisateurs)
         ? parsed.utilisateurs
         : defaults.utilisateurs;
-      const utilisateurs = parsedUsers.map((user) => ({
-        ...user,
-        role: roles.find((role) => role.id === user.role.id || role.nom === user.role.nom) ?? user.role,
-      }));
+      const legacy = new Map<number, string>();
+      const utilisateurs = parsedUsers.map((user) => {
+        const role =
+          roles.find((item) => item.id === user.role.id || item.nom === user.role.nom) ?? user.role;
+        if (user.motDePasse && !estMotDePasseHache(user.motDePasse)) {
+          legacy.set(user.id, user.motDePasse);
+          return { ...user, role, motDePasse: '' };
+        }
+        return { ...user, role };
+      });
+      motsDePasseLegacy = legacy;
       const demoAgent = defaults.utilisateurs.find((user) => user.identifiant === 'agent.bonoua');
       if (demoAgent && !utilisateurs.some((user) => user.identifiant === demoAgent.identifiant)) {
         utilisateurs.push({
@@ -195,7 +214,10 @@ function getInitialState(): AppState {
       }
       const mergedLogements = parsed.logements ?? defaults.logements;
       const mergedBaux = parsed.baux ?? defaults.baux;
-      return {
+      const currentUser = parsed.currentUser
+        ? utilisateurs.find((user) => user.id === parsed.currentUser.id) ?? null
+        : null;
+      const state: AppState = {
         ...defaults,
         ...parsed,
         config,
@@ -203,7 +225,7 @@ function getInitialState(): AppState {
         utilisateurs,
         logements: synchroniserStatutLogements(mergedLogements, mergedBaux),
         baux: mergedBaux,
-        currentUser: parsed.currentUser !== undefined ? parsed.currentUser : null,
+        currentUser,
         affectations: parsed.affectations ?? defaults.affectations,
         avances: parsed.avances ?? defaults.avances,
         cautions: parsed.cautions ?? defaults.cautions,
@@ -217,6 +239,14 @@ function getInitialState(): AppState {
         candidats: parsed.candidats ?? defaults.candidats,
         encaissementsVisites: parsed.encaissementsVisites ?? defaults.encaissementsVisites,
       };
+      if (legacy.size > 0) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {
+          console.warn('Impossible de persister la migration des mots de passe.');
+        }
+      }
+      return state;
     }
   } catch (e) {
     console.error('Erreur lecture localStorage, réinitialisation :', e);
@@ -314,6 +344,26 @@ function notify() {
   listeners.forEach((listener) => listener(globalState));
 }
 
+async function migrerMotsDePasseLegacy(): Promise<void> {
+  const entrées = [...motsDePasseLegacy.entries()];
+  motsDePasseLegacy = new Map();
+  if (entrées.length === 0) return;
+  let modifie = false;
+  for (const [utilisateurId, motDePasse] of entrées) {
+    const utilisateur = globalState.utilisateurs.find((item) => item.id === utilisateurId);
+    if (!utilisateur) continue;
+    try {
+      utilisateur.motDePasse = await hasherMotDePasse(motDePasse);
+      modifie = true;
+    } catch (e) {
+      console.error('Impossible de migrer un mot de passe existant :', e);
+    }
+  }
+  if (modifie) notify();
+}
+
+const migrationMotsDePasse = migrerMotsDePasseLegacy();
+
 export function useAppStore() {
   const [state, setState] = useState<AppState>(globalState);
 
@@ -341,10 +391,14 @@ export function useAppStore() {
     globalState.journal = [newEntry, ...globalState.journal];
   };
 
-  const setActiveScreen = (screen: string, params?: { propertyId?: number; tenantId?: number }) => {
+  const setActiveScreen = (
+    screen: string,
+    params?: { propertyId?: number; tenantId?: number; workId?: number | null }
+  ) => {
     globalState.activeScreen = screen;
     if (params?.propertyId) globalState.selectedPropertyId = params.propertyId;
     if (params?.tenantId) globalState.selectedTenantId = params.tenantId;
+    if (params && 'workId' in params) globalState.selectedWorkId = params.workId ?? undefined;
     if (screen === 'rents' || screen === 'dashboard' || screen === 'disbursements') {
       const [y, m] = globalState.config.dateReferenceSimulation.split('-').map(Number);
       const nextId = globalState.echeances.reduce((mx, e) => Math.max(mx, e.id), 0) + 1;
@@ -354,8 +408,34 @@ export function useAppStore() {
     notify();
   };
 
-  const login = (identifiant: string, motDePasse: string): { success: boolean; message?: string } => {
-    const user = globalState.utilisateurs.find((u) => u.identifiant === identifiant);
+  const resolveLandingScreen = (user: Utilisateur): string => {
+    const orderedScreens: [string, string][] = [
+      ['dashboard', 'DASHBOARD'],
+      ['owners', 'PROPRIETAIRES'],
+      ['tenants', 'LOCATAIRES'],
+      ['rents', 'PAIEMENTS'],
+      ['disbursements', 'VERSEMENTS'],
+      ['works', 'TRAVAUX'],
+      ['arrears', 'IMPAYES'],
+      ['vacancies', 'VACANTS'],
+      ['reports', 'RAPPORTS'],
+      ['administration', 'ADMINISTRATION'],
+      ['settings', 'PARAMETRES'],
+    ];
+    if (user.role.nom === 'Agent' && verifierDroit(user, 'VACANTS', 'LECTURE')) {
+      return 'vacancies';
+    }
+    const found = orderedScreens.find(([, perm]) => verifierDroit(user, perm, 'LECTURE'));
+    return found ? found[0] : 'dashboard';
+  };
+
+  const login = async (
+    identifiant: string,
+    motDePasse: string
+  ): Promise<{ success: boolean; message?: string; doitChangerMotDePasse?: boolean }> => {
+    await migrationMotsDePasse;
+    const normalizedId = identifiant.trim().toLowerCase();
+    const user = globalState.utilisateurs.find((u) => u.identifiant.toLowerCase() === normalizedId);
     if (!user) {
       return { success: false, message: 'Identifiant ou mot de passe incorrect.' };
     }
@@ -365,7 +445,7 @@ export function useAppStore() {
     if (!user.actif) {
       return { success: false, message: 'Ce compte utilisateur a été désactivé.' };
     }
-    if (user.motDePasse !== motDePasse) {
+    if (!(await verifierMotDePasse(motDePasse, user.motDePasse))) {
       user.echecsConnexion += 1;
       if (user.echecsConnexion >= globalState.config.maxEchecsConnexion) {
         user.bloque = true;
@@ -382,11 +462,46 @@ export function useAppStore() {
     globalState.currentUser = user;
     globalState.isLocked = false;
     if (globalState.activeScreen === 'login') {
-      globalState.activeScreen = user.role.nom === 'Agent' ? 'vacancies' : 'dashboard';
+      globalState.activeScreen = resolveLandingScreen(user);
     }
     logAction('Connexion réussie', 'Utilisateur', user.id, `Connexion de ${user.prenom} ${user.nom}`);
     notify();
-    return { success: true };
+    return { success: true, doitChangerMotDePasse: Boolean(user.doitChangerMotDePasse) };
+  };
+
+  const loginDemo = async (
+    roleKey: 'directrice' | 'gestionnaire' | 'agent'
+  ): Promise<{ success: boolean; message?: string; doitChangerMotDePasse?: boolean }> => {
+    await migrationMotsDePasse;
+    const demoIdentifiers: Record<'directrice' | 'gestionnaire' | 'agent', string> = {
+      directrice: 'direction.demo',
+      gestionnaire: 'gestionnaire.demo',
+      agent: 'agent.bonoua',
+    };
+    const identifiant = demoIdentifiers[roleKey];
+    const user = globalState.utilisateurs.find(
+      (u) => u.identifiant.toLowerCase() === identifiant
+    );
+    if (!user) {
+      return { success: false, message: 'Compte de démonstration introuvable.' };
+    }
+    if (user.bloque) {
+      return {
+        success: false,
+        message: 'Ce compte de démonstration est bloqué. Contactez la directrice.',
+      };
+    }
+    if (!user.actif) {
+      return { success: false, message: 'Ce compte de démonstration est désactivé.' };
+    }
+    user.echecsConnexion = 0;
+    user.derniereConnexion = new Date().toISOString();
+    globalState.currentUser = user;
+    globalState.isLocked = false;
+    globalState.activeScreen = resolveLandingScreen(user);
+    logAction('Connexion démonstration', 'Utilisateur', user.id, `Session démo (${user.role.nom})`);
+    notify();
+    return { success: true, doitChangerMotDePasse: Boolean(user.doitChangerMotDePasse) };
   };
 
   const logout = () => {
@@ -401,8 +516,12 @@ export function useAppStore() {
     notify();
   };
 
-  const unlockSession = (motDePasse: string): boolean => {
-    if (globalState.currentUser && globalState.currentUser.motDePasse === motDePasse) {
+  const unlockSession = async (motDePasse: string): Promise<boolean> => {
+    await migrationMotsDePasse;
+    if (
+      globalState.currentUser &&
+      (await verifierMotDePasse(motDePasse, globalState.currentUser.motDePasse))
+    ) {
       globalState.isLocked = false;
       notify();
       return true;
@@ -709,10 +828,68 @@ export function useAppStore() {
     return res.added;
   };
 
-  const addUser = (user: Omit<Utilisateur, 'id' | 'echecsConnexion' | 'bloque' | 'actif'>) => {
+  const verifierMotDePasseDirectrice = async (
+    motDePasse: string
+  ): Promise<{ ok: true } | { ok: false; message: string }> => {
+    await migrationMotsDePasse;
+    const currentUser = globalState.currentUser;
+    if (
+      !currentUser ||
+      !(currentUser.role.protege || currentUser.role.nom === 'Administrateur')
+    ) {
+      return { ok: false, message: 'Cette action est réservée à la directrice.' };
+    }
+    if (!(await verifierMotDePasse(motDePasse, currentUser.motDePasse))) {
+      return { ok: false, message: 'Mot de passe de la directrice incorrect.' };
+    }
+    return { ok: true };
+  };
+
+  const addUser = async (
+    input: {
+      identifiant: string;
+      nom: string;
+      prenom: string;
+      role: Role;
+      questionSecrete?: string;
+      reponseSecrete?: string;
+      proprietesAutorisees?: number[];
+      droitsPersonnalises?: DroitFonction[];
+    },
+    motDePasseDirectrice: string
+  ): Promise<
+    | { success: true; user: Utilisateur; motDePasseTemporaire: string }
+    | { success: false; message: string }
+  > => {
+    const auth = await verifierMotDePasseDirectrice(motDePasseDirectrice);
+    if (!auth.ok) return { success: false, message: auth.message };
+    if (input.role.protege || input.role.nom === 'Administrateur') {
+      return { success: false, message: 'Le rôle Administrateur est réservé au compte de la directrice.' };
+    }
+    const identifiant = input.identifiant.trim().toLowerCase();
+    if (!identifiant) {
+      return { success: false, message: "L'identifiant est obligatoire." };
+    }
+    if (
+      globalState.utilisateurs.some(
+        (utilisateur) => utilisateur.identifiant.toLowerCase() === identifiant
+      )
+    ) {
+      return { success: false, message: 'Cet identifiant est déjà utilisé.' };
+    }
+    const motDePasseTemporaire = genererMotDePasseTemporaire();
     const newUser: Utilisateur = {
-      ...user,
       id: Date.now(),
+      identifiant,
+      nom: input.nom,
+      prenom: input.prenom,
+      role: input.role,
+      questionSecrete: input.questionSecrete,
+      reponseSecrete: input.reponseSecrete,
+      proprietesAutorisees: input.proprietesAutorisees,
+      droitsPersonnalises: input.droitsPersonnalises,
+      motDePasse: await hasherMotDePasse(motDePasseTemporaire),
+      doitChangerMotDePasse: true,
       actif: true,
       echecsConnexion: 0,
       bloque: false,
@@ -720,27 +897,97 @@ export function useAppStore() {
     globalState.utilisateurs = [...globalState.utilisateurs, newUser];
     logAction('Création utilisateur', 'Utilisateur', newUser.id, `Compte ${newUser.identifiant} (${newUser.role.nom})`);
     notify();
-    return newUser;
+    return { success: true, user: newUser, motDePasseTemporaire };
   };
 
   const updateUser = (id: number, modifs: Partial<Utilisateur>) => {
     const target = globalState.utilisateurs.find((u) => u.id === id);
-    if (target?.role.protege && modifs.actif === false) {
-      throw new Error('Le compte directrice est protégé et ne peut pas être désactivé.');
+    if (!target) return;
+    if (modifs.role?.protege && !target.role.protege) {
+      throw new Error('Le rôle Administrateur est réservé au compte protégé de la directrice.');
+    }
+    const modifications: Partial<Utilisateur> = { ...modifs };
+    if (target.role.protege) {
+      if (modifications.actif === false || modifications.bloque === true) {
+        throw new Error('Le compte directrice est protégé et ne peut pas être désactivé.');
+      }
+      delete modifications.role;
+      delete modifications.droitsPersonnalises;
+      delete modifications.motDePasse;
+      delete modifications.doitChangerMotDePasse;
+      delete modifications.identifiant;
     }
     globalState.utilisateurs = globalState.utilisateurs.map((u) =>
-      u.id === id ? { ...u, ...modifs } : u
+      u.id === id ? { ...u, ...modifications } : u
     );
+    if (globalState.currentUser?.id === id) {
+      globalState.currentUser =
+        globalState.utilisateurs.find((u) => u.id === id) ?? globalState.currentUser;
+    }
     logAction('Modification utilisateur', 'Utilisateur', id, `Mise à jour profil`);
     notify();
   };
 
   const updateUserPropertiesScope = (userId: number, proprietesAutorisees: number[]) => {
+    const target = globalState.utilisateurs.find((u) => u.id === userId);
+    if (target?.role.protege) {
+      throw new Error('Le périmètre du compte directrice est protégé.');
+    }
     globalState.utilisateurs = globalState.utilisateurs.map((u) =>
       u.id === userId ? { ...u, proprietesAutorisees } : u
     );
     logAction('Restriction périmètre', 'Utilisateur', userId, `${proprietesAutorisees.length} propriétés affectées`);
     notify();
+  };
+
+  const reinitialiserMotDePasse = async (
+    userId: number,
+    motDePasseDirectrice: string
+  ): Promise<
+    | { success: true; motDePasseTemporaire: string }
+    | { success: false; message: string }
+  > => {
+    const auth = await verifierMotDePasseDirectrice(motDePasseDirectrice);
+    if (!auth.ok) return { success: false, message: auth.message };
+    const target = globalState.utilisateurs.find((u) => u.id === userId);
+    if (!target) return { success: false, message: 'Utilisateur introuvable.' };
+    const motDePasseTemporaire = genererMotDePasseTemporaire();
+    target.motDePasse = await hasherMotDePasse(motDePasseTemporaire);
+    target.doitChangerMotDePasse = true;
+    target.echecsConnexion = 0;
+    target.bloque = false;
+    if (globalState.currentUser?.id === target.id) {
+      globalState.currentUser = target;
+    }
+    logAction('Réinitialisation mot de passe', 'Utilisateur', target.id, `Mot de passe temporaire généré pour ${target.identifiant}`);
+    notify();
+    return { success: true, motDePasseTemporaire };
+  };
+
+  const changerMotDePasse = async (
+    utilisateurId: number,
+    ancienMotDePasse: string,
+    nouveauMotDePasse: string
+  ): Promise<{ success: boolean; message?: string }> => {
+    await migrationMotsDePasse;
+    if (!globalState.currentUser || globalState.currentUser.id !== utilisateurId) {
+      return { success: false, message: 'Vous ne pouvez modifier que votre propre mot de passe.' };
+    }
+    const utilisateur = globalState.utilisateurs.find((u) => u.id === utilisateurId);
+    if (!utilisateur) return { success: false, message: 'Utilisateur introuvable.' };
+    if (!(await verifierMotDePasse(ancienMotDePasse, utilisateur.motDePasse))) {
+      return { success: false, message: 'Mot de passe actuel incorrect.' };
+    }
+    const validation = validerNouveauMotDePasse(nouveauMotDePasse, ancienMotDePasse);
+    if (validation) return { success: false, message: validation };
+    utilisateur.motDePasse = await hasherMotDePasse(nouveauMotDePasse);
+    utilisateur.doitChangerMotDePasse = false;
+    utilisateur.echecsConnexion = 0;
+    utilisateur.bloque = false;
+    globalState.currentUser = utilisateur;
+    logAction('Changement mot de passe', 'Utilisateur', utilisateur.id, 'Mot de passe personnel modifié');
+    notify();
+    return { success: true };
   };
 
   const resetToDemoData = () => {
@@ -1007,6 +1254,14 @@ export function useAppStore() {
     return { success: true };
   };
 
+  const controlerAccordTravaux = (data: Omit<Travaux, 'id'>): string | null => {
+    const seuil = globalState.config.seuilAccordTravauxFCFA ?? 0;
+    if (!accordProprietaireRequis(data.montant, seuil) || data.accordProprietaire) return null;
+    return seuil > 0
+      ? `Accord du propriétaire requis pour tout montant égal ou supérieur à ${seuil} FCFA.`
+      : 'Accord du propriétaire requis pour tous les travaux.';
+  };
+
   const addTravaux = (
     data: Omit<Travaux, 'id'>
   ): { success: boolean; message?: string; travaux?: Travaux } => {
@@ -1018,13 +1273,8 @@ export function useAppStore() {
         message: 'Ce mois est clôturé. Utilisez la correction contrôlée avec un motif.',
       };
     }
-    if (!data.accordProprietaire) {
-      return {
-        success: false,
-        message:
-          'Accord du propriétaire requis. Seuil monétaire non défini dans le CDC — à confirmer.',
-      };
-    }
+    const accordError = controlerAccordTravaux(data);
+    if (accordError) return { success: false, message: accordError };
     const t: Travaux = {
       ...data,
       id: globalState.travaux.reduce((m, x) => Math.max(m, x.id), 0) + 1,
@@ -1034,6 +1284,42 @@ export function useAppStore() {
     logAction('Enregistrement travaux', 'Travaux', t.id, `${t.description} · ${t.montant} FCFA`);
     notify();
     return { success: true, travaux: t };
+  };
+
+  const updateTravaux = (
+    id: number,
+    data: Omit<Travaux, 'id'>
+  ): { success: boolean; message?: string; travaux?: Travaux } => {
+    const existing = globalState.travaux.find((t) => t.id === id);
+    if (!existing) return { success: false, message: 'Ordre de travail introuvable.' };
+    const validation = validateWorkAllocation(data, globalState.baux);
+    if (!validation.ok) return { success: false, message: validation.error };
+    if (
+      isMonthClosed(globalState.moisClotures, data.date) ||
+      isMonthClosed(globalState.moisClotures, existing.date)
+    ) {
+      return {
+        success: false,
+        message: 'Ce mois est clôturé. Utilisez la correction contrôlée avec un motif.',
+      };
+    }
+    const accordError = controlerAccordTravaux(data);
+    if (accordError) return { success: false, message: accordError };
+    const updated: Travaux = {
+      ...existing,
+      ...data,
+      id,
+      montant: Math.round(data.montant),
+    };
+    globalState.travaux = globalState.travaux.map((t) => (t.id === id ? updated : t));
+    logAction(
+      'Modification travaux',
+      'Travaux',
+      updated.id,
+      `${updated.description} · ${updated.montant} FCFA`
+    );
+    notify();
+    return { success: true, travaux: updated };
   };
 
   const cloturerMois = (mois: number, annee: number): { success: boolean; message?: string } => {
@@ -1508,6 +1794,24 @@ export function useAppStore() {
       };
     }
     globalState = restored;
+    const legacy = new Map<number, string>();
+    globalState.utilisateurs = globalState.utilisateurs.map((utilisateur) => {
+      if (utilisateur.motDePasse && !estMotDePasseHache(utilisateur.motDePasse)) {
+        legacy.set(utilisateur.id, utilisateur.motDePasse);
+        return { ...utilisateur, motDePasse: '' };
+      }
+      return utilisateur;
+    });
+    if (globalState.currentUser) {
+      globalState.currentUser =
+        globalState.utilisateurs.find(
+          (utilisateur) => utilisateur.id === globalState.currentUser!.id
+        ) ?? null;
+    }
+    motsDePasseLegacy = legacy;
+    if (legacy.size > 0) {
+      await migrerMotsDePasseLegacy();
+    }
     listeners.forEach((listener) => listener(globalState));
     return { success: true };
   };
@@ -1516,6 +1820,7 @@ export function useAppStore() {
     state,
     setActiveScreen,
     login,
+    loginDemo,
     logout,
     lockSession,
     unlockSession,
@@ -1536,6 +1841,9 @@ export function useAppStore() {
     addUser,
     updateUser,
     updateUserPropertiesScope,
+    reinitialiserMotDePasse,
+    changerMotDePasse,
+    verifierMotDePasseDirectrice,
     resetToDemoData,
     updateConfig,
     enregistrerPaiement,
@@ -1546,6 +1854,7 @@ export function useAppStore() {
     genererVersementsMois,
     validerVersement,
     addTravaux,
+    updateTravaux,
     cloturerMois,
     corrigerMoisCloture,
     ouvrirDossierImpaye,

@@ -25,6 +25,7 @@ export const SEED_ROLES: Role[] = [
     nom: 'Administrateur',
     protege: true,
     droits: [
+      { fonction: 'DASHBOARD', niveau: 'MODIFICATION' },
       { fonction: 'PROPRIETAIRES', niveau: 'MODIFICATION' },
       { fonction: 'LOGEMENTS', niveau: 'MODIFICATION' },
       { fonction: 'LOCATAIRES', niveau: 'MODIFICATION' },
@@ -32,11 +33,12 @@ export const SEED_ROLES: Role[] = [
       { fonction: 'VERSEMENTS', niveau: 'MODIFICATION' },
       { fonction: 'TRAVAUX', niveau: 'MODIFICATION' },
       { fonction: 'IMPAYES', niveau: 'MODIFICATION' },
-      { fonction: 'ADMINISTRATION', niveau: 'MODIFICATION' },
+      { fonction: 'VACANTS', niveau: 'MODIFICATION' },
       { fonction: 'RAPPORTS', niveau: 'MODIFICATION' },
+      { fonction: 'ADMINISTRATION', niveau: 'MODIFICATION' },
+      { fonction: 'PARAMETRES', niveau: 'MODIFICATION' },
       { fonction: 'JOURNAL', niveau: 'MODIFICATION' },
       { fonction: 'SAUVEGARDES', niveau: 'MODIFICATION' },
-      { fonction: 'VACANTS', niveau: 'MODIFICATION' },
     ],
   },
   {
@@ -44,6 +46,7 @@ export const SEED_ROLES: Role[] = [
     nom: 'Gestionnaire',
     protege: false,
     droits: [
+      { fonction: 'DASHBOARD', niveau: 'LECTURE' },
       { fonction: 'PROPRIETAIRES', niveau: 'LECTURE' },
       { fonction: 'LOGEMENTS', niveau: 'MODIFICATION' },
       { fonction: 'LOCATAIRES', niveau: 'MODIFICATION' },
@@ -51,11 +54,12 @@ export const SEED_ROLES: Role[] = [
       { fonction: 'VERSEMENTS', niveau: 'LECTURE' },
       { fonction: 'TRAVAUX', niveau: 'MODIFICATION' },
       { fonction: 'IMPAYES', niveau: 'MODIFICATION' },
-      { fonction: 'ADMINISTRATION', niveau: 'AUCUN' },
+      { fonction: 'VACANTS', niveau: 'MODIFICATION' },
       { fonction: 'RAPPORTS', niveau: 'LECTURE' },
+      { fonction: 'ADMINISTRATION', niveau: 'AUCUN' },
+      { fonction: 'PARAMETRES', niveau: 'AUCUN' },
       { fonction: 'JOURNAL', niveau: 'AUCUN' },
       { fonction: 'SAUVEGARDES', niveau: 'AUCUN' },
-      { fonction: 'VACANTS', niveau: 'MODIFICATION' },
     ],
   },
   {
@@ -63,8 +67,18 @@ export const SEED_ROLES: Role[] = [
     nom: 'Agent',
     protege: false,
     droits: [
+      { fonction: 'DASHBOARD', niveau: 'AUCUN' },
+      { fonction: 'PROPRIETAIRES', niveau: 'AUCUN' },
+      { fonction: 'LOGEMENTS', niveau: 'AUCUN' },
+      { fonction: 'LOCATAIRES', niveau: 'AUCUN' },
+      { fonction: 'PAIEMENTS', niveau: 'AUCUN' },
+      { fonction: 'VERSEMENTS', niveau: 'AUCUN' },
+      { fonction: 'TRAVAUX', niveau: 'AUCUN' },
+      { fonction: 'IMPAYES', niveau: 'AUCUN' },
       { fonction: 'VACANTS', niveau: 'MODIFICATION' },
       { fonction: 'RAPPORTS', niveau: 'AUCUN' },
+      { fonction: 'ADMINISTRATION', niveau: 'AUCUN' },
+      { fonction: 'PARAMETRES', niveau: 'AUCUN' },
       { fonction: 'JOURNAL', niveau: 'AUCUN' },
       { fonction: 'SAUVEGARDES', niveau: 'AUCUN' },
     ],
@@ -77,7 +91,7 @@ export const SEED_USERS: Utilisateur[] = [
     nom: 'N’Guessan',
     prenom: 'Clarisse',
     identifiant: 'direction.demo',
-    motDePasse: 'direction2026',
+    motDePasse: 'pbkdf2_sha256$120000$BnjmZh9jGfAjTo5rh2/Tag==$FgoGdKhFStVW7Q4jzf1NCLu5nfFUBbi7rjIyUiVWeu8=',
     role: SEED_ROLES[0],
     questionSecrete: 'Nom de votre première agence ?',
     reponseSecrete: 'RAMIA',
@@ -91,7 +105,7 @@ export const SEED_USERS: Utilisateur[] = [
     nom: 'Yapi',
     prenom: 'Armand',
     identifiant: 'gestionnaire.demo',
-    motDePasse: 'gestion2026',
+    motDePasse: 'pbkdf2_sha256$120000$EDjvFcED4uaUwW6KPEdksw==$vqsSrKgGW5MW3UjiMFLlUk4QqxKBJ+8c4SSWJg0cUBA=',
     role: SEED_ROLES[1],
     questionSecrete: 'Votre ville natale ?',
     reponseSecrete: 'Bonoua',
@@ -106,7 +120,7 @@ export const SEED_USERS: Utilisateur[] = [
     nom: 'Kouassi',
     prenom: 'Aya',
     identifiant: 'agent.bonoua',
-    motDePasse: 'bonoua2026',
+    motDePasse: 'pbkdf2_sha256$120000$lgT3YkMfZ401A90XDmblQg==$gXXyoMBsrWF+A75PPzdiQqeoCdqisoOuhaW+uceMVPI=',
     role: SEED_ROLES[2],
     actif: true,
     echecsConnexion: 0,
@@ -200,7 +214,7 @@ export const SEED_PROPRIETES: Propriete[] = [
 
 /* ==========================================================================
    4. LOGEMENTS — cohérence : OCCUPE ⇔ bail ACTIF
-   15 logements · 11 occupés · 4 vacants
+   17 logements · 11 occupés · 6 vacants
    ========================================================================== */
 
 export const SEED_LOGEMENTS: Logement[] = [
@@ -233,11 +247,11 @@ export const SEED_LOCATAIRES: Locataire[] = [
   { id: 2, code: 'LOC-0002', nom: 'Yao', prenom: 'Kouamé', telephone: '05 46 27 38 19', typeIdentite: 'CNI', numeroIdentite: 'C0198273641', profession: 'Enseignant', dateCreation: '2026-01-01' },
   { id: 3, code: 'LOC-0003', nom: 'Koffi', prenom: 'Nadège', telephone: '01 43 65 28 90', typeIdentite: 'CNI', numeroIdentite: 'C0056192837', profession: 'Infirmière', dateCreation: '2026-01-01' },
   { id: 4, code: 'LOC-0004', nom: 'N’Guessan', prenom: 'Jean-Marc', telephone: '07 56 31 42 80', typeIdentite: 'CNI', numeroIdentite: 'C0012398471', profession: 'Technicien', dateCreation: '2026-02-01' },
-  { id: 5, code: 'LOC-0005', nom: 'Bamba', prenom: 'Mariam', telephone: '05 73 84 21 60', typeIdentite: 'Passeport', numeroIdentite: '09AA12837', profession: 'Cadre', dateCreation: '2026-01-15' },
+  { id: 5, code: 'LOC-0005', nom: 'Bamba', prenom: 'Mariam', telephone: '05 73 84 21 60', typeIdentite: 'Passeport', numeroIdentite: '09AA12837', dateExpirationPiece: '2031-05-12', profession: 'Cadre', dateCreation: '2026-01-15' },
   { id: 6, code: 'LOC-0006', nom: 'Koné', prenom: 'Éric', telephone: '01 62 45 38 70', typeIdentite: 'CNI', numeroIdentite: 'C0098172635', profession: 'Comptable', dateCreation: '2026-02-15' },
   { id: 7, code: 'LOC-0007', nom: 'Yapi', prenom: 'Awa', telephone: '07 11 22 33 44', typeIdentite: 'CNI', numeroIdentite: 'C0071122334', profession: 'Artisane', dateCreation: '2026-01-01' },
   { id: 8, code: 'LOC-0008', nom: 'Kouamé', prenom: 'Boris', telephone: '05 99 88 77 66', typeIdentite: 'CNI', numeroIdentite: 'C0059988776', profession: 'Secrétaire', dateCreation: '2026-03-01' },
-  { id: 9, code: 'LOC-0009', nom: 'Touré', prenom: 'Salimata', telephone: '01 22 33 44 55', typeIdentite: 'CNI', numeroIdentite: 'C0012233445', profession: 'Chauffeuse', dateCreation: '2026-03-01' },
+  { id: 9, code: 'LOC-0009', nom: 'Touré', prenom: 'Salimata', telephone: '01 22 33 44 55', typeIdentite: 'Attestation', numeroIdentite: 'ATT-2026-009', dateDelivrancePiece: '2026-02-20', profession: 'Chauffeuse', dateCreation: '2026-03-01' },
   { id: 10, code: 'LOC-0010', nom: 'Amani', prenom: 'Germain', telephone: '07 55 44 33 22', typeIdentite: 'CNI', numeroIdentite: 'C0075544332', profession: 'Coiffeur', dateCreation: '2026-04-01' },
   { id: 11, code: 'LOC-0011', nom: 'N’Dri', prenom: 'Élise', telephone: '05 33 22 11 00', typeIdentite: 'CNI', numeroIdentite: 'C0053322110', profession: 'Informaticienne', dateCreation: '2026-04-01' },
 ];

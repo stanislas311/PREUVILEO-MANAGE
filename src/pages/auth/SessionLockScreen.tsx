@@ -9,17 +9,23 @@ export const SessionLockScreen: React.FC = () => {
   const { state, unlockSession, logout } = useAppStore();
   const [motDePasse, setMotDePasse] = useState('');
   const [erreur, setErreur] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const initials = state.currentUser
     ? `${state.currentUser.prenom[0] || ''}${state.currentUser.nom[0] || ''}`.toUpperCase()
     : '??';
 
-  const handleUnlock = (e: React.FormEvent) => {
+  const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
     setErreur(null);
-    if (!unlockSession(motDePasse)) {
-      setErreur('Mot de passe incorrect.');
-      setMotDePasse('');
+    setIsSubmitting(true);
+    try {
+      if (!(await unlockSession(motDePasse))) {
+        setErreur('Mot de passe incorrect.');
+        setMotDePasse('');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -53,8 +59,8 @@ export const SessionLockScreen: React.FC = () => {
             error={erreur || undefined}
             autoFocus
           />
-          <Button type="submit" variant="primary" className="h-10 w-full">
-            Déverrouiller
+          <Button type="submit" variant="primary" className="h-10 w-full" disabled={isSubmitting}>
+            {isSubmitting ? 'Déverrouillage…' : 'Déverrouiller'}
           </Button>
           <Button
             type="button"

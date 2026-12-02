@@ -22,10 +22,12 @@ const AdministrationPage = lazy(() => import('@/pages/admin/AdministrationPage')
 const RentsPage = lazy(() => import('@/pages/rents/RentsPage').then((module) => ({ default: module.RentsPage })));
 const DisbursementsPage = lazy(() => import('@/pages/disbursements/DisbursementsPage').then((module) => ({ default: module.DisbursementsPage })));
 const WorksPage = lazy(() => import('@/pages/works/WorksPage').then((module) => ({ default: module.WorksPage })));
+const WorkOrderPage = lazy(() => import('@/pages/works/WorkOrderPage').then((module) => ({ default: module.WorkOrderPage })));
 const ArrearsPage = lazy(() => import('@/pages/arrears/ArrearsPage').then((module) => ({ default: module.ArrearsPage })));
 const VacanciesPage = lazy(() => import('@/pages/vacancies/VacanciesPage').then((module) => ({ default: module.VacanciesPage })));
 const ReportsPage = lazy(() => import('@/pages/reports/ReportsPage').then((module) => ({ default: module.ReportsPage })));
 const DesignSystemPage = lazy(() => import('@/pages/design-system/DesignSystemPage').then((module) => ({ default: module.DesignSystemPage })));
+const ForcePasswordChangePage = lazy(() => import('@/pages/auth/ForcePasswordChangePage').then((module) => ({ default: module.ForcePasswordChangePage })));
 
 const screenTitles: Record<string, string> = {
   dashboard: 'Tableau de bord',
@@ -36,6 +38,7 @@ const screenTitles: Record<string, string> = {
   rents: 'Loyers',
   disbursements: 'Versements',
   works: 'Travaux',
+  work_order: 'Ordre de travail',
   arrears: 'Impayés',
   vacancies: 'Vacants et candidats',
   administration: 'Administration',
@@ -45,7 +48,7 @@ const screenTitles: Record<string, string> = {
 };
 
 const SCREEN_PERMISSIONS: Record<string, string> = {
-  dashboard: 'RAPPORTS',
+  dashboard: 'DASHBOARD',
   owners: 'PROPRIETAIRES',
   property_detail: 'PROPRIETAIRES',
   tenants: 'LOCATAIRES',
@@ -53,10 +56,11 @@ const SCREEN_PERMISSIONS: Record<string, string> = {
   rents: 'PAIEMENTS',
   disbursements: 'VERSEMENTS',
   works: 'TRAVAUX',
+  work_order: 'TRAVAUX',
   arrears: 'IMPAYES',
   vacancies: 'VACANTS',
   administration: 'ADMINISTRATION',
-  settings: 'ADMINISTRATION',
+  settings: 'PARAMETRES',
   reports: 'RAPPORTS',
 };
 
@@ -89,6 +93,8 @@ function ActivePage({ screen, user }: { screen: string; user: Utilisateur | null
       return <DisbursementsPage />;
     case 'works':
       return <WorksPage />;
+    case 'work_order':
+      return <WorkOrderPage />;
     case 'arrears':
       return <ArrearsPage />;
     case 'vacancies':
@@ -153,6 +159,7 @@ export const App: React.FC = () => {
   if (isDesignSystemUrl) authKey = 'design-system';
   else if (!state.currentUser) authKey = 'login';
   else if (state.isLocked) authKey = 'lock';
+  else if (state.currentUser.doitChangerMotDePasse) authKey = 'force-password';
 
   return (
     <ConfirmationProvider>
@@ -177,6 +184,12 @@ export const App: React.FC = () => {
           ) : state.isLocked ? (
             <PageTransition key="lock" screenKey="lock" className="h-full min-h-0">
               <SessionLockScreen />
+            </PageTransition>
+          ) : state.currentUser.doitChangerMotDePasse ? (
+            <PageTransition key="force-password" screenKey="force-password" className="h-full min-h-0">
+              <Suspense fallback={<PageLoading />}>
+                <ForcePasswordChangePage />
+              </Suspense>
             </PageTransition>
           ) : (
             <motion.div

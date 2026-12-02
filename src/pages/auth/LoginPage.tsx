@@ -9,10 +9,11 @@ import { media } from '@/data/media';
 import { toast } from 'sonner';
 
 export const LoginPage: React.FC = () => {
-  const { login } = useAppStore();
+  const { login, loginDemo } = useAppStore();
 
   const [identifiant, setIdentifiant] = useState('direction.demo');
-  const [motDePasse, setMotDePasse] = useState('direction2026');
+  const [motDePasse, setMotDePasse] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [erreurIdentifiant, setErreurIdentifiant] = useState<string | null>(null);
@@ -29,7 +30,7 @@ export const LoginPage: React.FC = () => {
     return () => clearInterval(timer);
   }, [tempsBloque]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErreurIdentifiant(null);
     setErreurMotDePasse(null);
@@ -51,27 +52,32 @@ export const LoginPage: React.FC = () => {
       return;
     }
 
-    const res = login(identifiant, motDePasse);
-    if (!res.success) {
-      setErreurGenerale(res.message || 'Identifiant ou mot de passe incorrect.');
-      if (res.message?.includes('bloqué') || res.message?.includes('tentatives')) {
-        setTempsBloque(30);
+    setIsSubmitting(true);
+    try {
+      const res = await login(identifiant, motDePasse);
+      if (!res.success) {
+        setErreurGenerale(res.message || 'Identifiant ou mot de passe incorrect.');
+        if (res.message?.includes('bloqué') || res.message?.includes('tentatives')) {
+          setTempsBloque(30);
+        }
       }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const handleSelectDemoRole = (roleKey: 'directrice' | 'gestionnaire' | 'agent') => {
-    if (roleKey === 'directrice') {
-      setIdentifiant('direction.demo');
-      setMotDePasse('direction2026');
-    } else if (roleKey === 'gestionnaire') {
-      setIdentifiant('gestionnaire.demo');
-      setMotDePasse('gestion2026');
-    } else {
-      setIdentifiant('agent.bonoua');
-      setMotDePasse('bonoua2026');
-    }
+  const handleSelectDemoRole = async (roleKey: 'directrice' | 'gestionnaire' | 'agent') => {
     setShowDemoSelector(false);
+    setErreurGenerale(null);
+    setIsSubmitting(true);
+    try {
+      const res = await loginDemo(roleKey);
+      if (!res.success) {
+        setErreurGenerale(res.message || 'Impossible d’ouvrir la session de démonstration.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -236,9 +242,13 @@ export const LoginPage: React.FC = () => {
                 type="submit"
                 variant="primary"
                 className="mt-1 h-10 w-full"
-                disabled={tempsBloque > 0}
+                disabled={tempsBloque > 0 || isSubmitting}
               >
-                {tempsBloque > 0 ? `Compte bloqué (${tempsBloque}s)` : 'Se connecter'}
+                {tempsBloque > 0
+                  ? `Compte bloqué (${tempsBloque}s)`
+                  : isSubmitting
+                    ? 'Connexion…'
+                    : 'Se connecter'}
               </Button>
 
               <div className="relative my-1 text-center">
