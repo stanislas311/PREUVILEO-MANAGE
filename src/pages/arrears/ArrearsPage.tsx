@@ -6,7 +6,7 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip as RechartsTooltip,
+  Cell,
 } from 'recharts';
 import { useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/hooks/useTheme';
@@ -14,6 +14,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ChartTooltip } from '@/components/ui/ChartTooltip';
 import { QuickReminderModal } from '@/components/arrears/QuickReminderModal';
 import { ArrearsCaseModal } from '@/components/arrears/ArrearsCaseModal';
 import { LegalLetterPreview } from '@/components/arrears/LegalLetterPreview';
@@ -28,6 +29,7 @@ import {
   MessageSquare,
   ShieldAlert,
   Plus,
+  AlertTriangle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { montantEligiblePourDossier } from '@/services/arrearsService';
@@ -91,25 +93,67 @@ export const ArrearsPage: React.FC = () => {
       ) > 0
   );
 
-  // 2. Répartition par ancienneté (Barres empilées / anneau monochrome)
+  // 2. Répartition par ancienneté avec codes couleurs de criticité professionnels
+  const TRANCHE_METADATA = [
+    {
+      key: 'j1_15',
+      tranche: '1–15 jours',
+      color: '#F59E0B',
+      niveau: 'Rappel amiable',
+      action: 'SMS / Appel de courtoisie',
+    },
+    {
+      key: 'j16_30',
+      tranche: '16–30 jours',
+      color: '#EA580C',
+      niveau: 'Relance formelle',
+      action: 'Courrier de relance',
+    },
+    {
+      key: 'j31_60',
+      tranche: '31–60 jours',
+      color: '#DC2626',
+      niveau: 'Mise en demeure',
+      action: 'Sommation par huissier',
+    },
+    {
+      key: 'j60_plus',
+      tranche: '> 60 jours',
+      color: '#991B1B',
+      niveau: 'Procédure judiciaire',
+      action: 'Résiliation de bail & expulsion',
+    },
+  ];
+
   const distributionParAnciennete = useMemo(() => {
-    let j1_15 = 0;
-    let j16_30 = 0;
-    let j31_60 = 0;
-    let j60_plus = 0;
+    let j1_15 = 0, c1_15 = 0;
+    let j16_30 = 0, c16_30 = 0;
+    let j31_60 = 0, c31_60 = 0;
+    let j60_plus = 0, c60_plus = 0;
 
     for (const item of echeancesEnRetard) {
-      if (item.jours <= 15) j1_15 += item.resteDu;
-      else if (item.jours <= 30) j16_30 += item.resteDu;
-      else if (item.jours <= 60) j31_60 += item.resteDu;
-      else j60_plus += item.resteDu;
+      if (item.jours <= 15) {
+        j1_15 += item.resteDu;
+        c1_15 += 1;
+      } else if (item.jours <= 30) {
+        j16_30 += item.resteDu;
+        c16_30 += 1;
+      } else if (item.jours <= 60) {
+        j31_60 += item.resteDu;
+        c31_60 += 1;
+      } else {
+        j60_plus += item.resteDu;
+        c60_plus += 1;
+      }
     }
 
+    const total = (j1_15 + j16_30 + j31_60 + j60_plus) || 1;
+
     return [
-      { tranche: '1–15 jours', montant: j1_15 },
-      { tranche: '16–30 jours', montant: j16_30 },
-      { tranche: '31–60 jours', montant: j31_60 },
-      { tranche: '> 60 jours', montant: j60_plus },
+      { ...TRANCHE_METADATA[0], montant: j1_15, count: c1_15, pct: Math.round((j1_15 / total) * 100) },
+      { ...TRANCHE_METADATA[1], montant: j16_30, count: c16_30, pct: Math.round((j16_30 / total) * 100) },
+      { ...TRANCHE_METADATA[2], montant: j31_60, count: c31_60, pct: Math.round((j31_60 / total) * 100) },
+      { ...TRANCHE_METADATA[3], montant: j60_plus, count: c60_plus, pct: Math.round((j60_plus / total) * 100) },
     ];
   }, [echeancesEnRetard]);
 
@@ -162,7 +206,7 @@ export const ArrearsPage: React.FC = () => {
   };
 
   return (
-    <div className="rentila-page">
+    <div className="rentila-page space-y-6">
       <PageHeader
         title="Impayés & procédures"
         subtitle={`Suivi dynamique des retards · ${echeancesEnRetard.length} échéance(s) en retard · ${dossiersEnCours.length} dossier(s) ouvert(s)`}
@@ -178,47 +222,88 @@ export const ArrearsPage: React.FC = () => {
         }
       />
 
-      {/* Cartes KPI et Graphique par Ancienneté */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="space-y-4">
-          <Card className="p-4 border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
-            <div className="text-[12px] font-medium text-slate-500 uppercase tracking-wide dark:text-slate-400">
+      {/* 1. Grille des 3 Cartes KPI Financières & Opérationnelles */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Total arriérés de loyers
+            </span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-500/10 text-red-600 dark:text-red-400">
+              <AlertTriangle size={18} />
             </div>
-            <div className="mt-1.5 text-[22px] font-bold tabular-nums text-red-600 dark:text-red-400">
-              {formatFCFA(totalArrieres)}
-            </div>
-            <div className="text-[12px] text-slate-500 mt-1 dark:text-slate-400">
-              Sur {echeancesEnRetard.length} échéance(s) non soldée(s)
-            </div>
-          </Card>
-
-          <Card className="p-4 border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
-            <div className="text-[12px] font-medium text-slate-500 uppercase tracking-wide dark:text-slate-400">
-              Tolérance & Procédure
-            </div>
-            <div className="mt-1 text-[14px] font-semibold text-slate-900 dark:text-white">
-              Tolérance : {state.config.toleranceRetardJours} jours (paramétrable)
-            </div>
-            <div className="text-[12px] text-slate-500 mt-1 dark:text-slate-400">
-              Pénalités :{' '}
-              {state.config.penaliteRetardActive
-                ? `Actives (${state.config.penaliteTauxPourcent} %)`
-                : 'Inactives par défaut (0 %)'}
-            </div>
-          </Card>
+          </div>
+          <div className="mt-2 text-2xl font-extrabold tabular-nums text-red-600 dark:text-red-400">
+            {formatFCFA(totalArrieres)}
+          </div>
+          <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">
+            Sur <span className="font-semibold text-slate-700 dark:text-slate-200">{echeancesEnRetard.length} échéance(s)</span> non soldée(s)
+          </p>
         </div>
 
-        <Card className="lg:col-span-2 border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <CardHeader className="border-b border-slate-100 pb-3 dark:border-slate-800">
-            <CardTitle className="text-[15px] font-semibold text-slate-900 dark:text-white">
-              Répartition des arriérés par ancienneté
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="h-[200px] p-4">
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Dossiers contentieux
+            </span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <FolderOpen size={18} />
+            </div>
+          </div>
+          <div className="mt-2 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+            {dossiersEnCours.length} dossier(s)
+          </div>
+          <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">
+            Sur <span className="font-semibold text-slate-700 dark:text-slate-200">{bauxEligiblesPourDossier.length} baux éligibles</span> à une procédure
+          </p>
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Tolérance & Déclenchement
+            </span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-[#0071D7] dark:text-[#7DC4FB]">
+              <Clock size={18} />
+            </div>
+          </div>
+          <div className="mt-2 text-xl font-bold text-slate-900 dark:text-white">
+            Tolérance : {state.config.toleranceRetardJours} jours
+          </div>
+          <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">
+            Pénalités :{' '}
+            <span className="font-medium text-slate-700 dark:text-slate-200">
+              {state.config.penaliteRetardActive
+                ? `Actives (${state.config.penaliteTauxPourcent} %)`
+                : 'Inactives (0 %)'}
+            </span>
+          </p>
+        </div>
+      </div>
+
+      {/* 2. Diagramme professionnel de répartition par ancienneté & gravité */}
+      <Card className="border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 shadow-sm rounded-2xl">
+        <CardHeader className="border-b border-slate-100 p-4 sm:p-5 dark:border-slate-800">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <CardTitle className="text-[15px] font-semibold text-slate-900 dark:text-white">
+                Répartition des arriérés par ancienneté de retard
+              </CardTitle>
+              <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Ventilation de la dette locative par palier de gravité et niveau d'intervention recommandé
+              </p>
+            </div>
+            <div className="text-right">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Dette totale : </span>
+              <span className="text-sm font-bold tabular-nums text-red-600 dark:text-red-400">{formatFCFA(totalArrieres)}</span>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-4 sm:p-5 space-y-5">
+          <div className="h-[210px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={distributionParAnciennete}>
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#334155' : '#E2E8F0'} vertical={false} />
+              <BarChart data={distributionParAnciennete} margin={{ top: 10, right: 10, left: -5, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#334155' : '#F1F5F9'} vertical={false} />
                 <XAxis
                   dataKey="tranche"
                   fontSize={11}
@@ -229,42 +314,61 @@ export const ArrearsPage: React.FC = () => {
                 <YAxis
                   fontSize={11}
                   tickLine={false}
-                  width={52}
+                  width={55}
                   stroke={isDark ? '#94A3B8' : '#64748B'}
                   tick={{ fill: isDark ? '#94A3B8' : '#64748B' }}
                   tickFormatter={(v) => `${Math.round(v / 1000)}k`}
                 />
-                <RechartsTooltip
-                  contentStyle={{
-                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                    borderColor: isDark ? '#334155' : '#E2E8F0',
-                    borderRadius: '8px',
-                    boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.5)' : '0 4px 12px rgba(15,23,42,0.08)',
-                    color: isDark ? '#F8FAFC' : '#0F172A',
-                    fontSize: '12px',
-                  }}
-                  itemStyle={{
-                    color: isDark ? '#F8FAFC' : '#0F172A',
-                  }}
-                  labelStyle={{
-                    color: isDark ? '#94A3B8' : '#64748B',
-                    fontWeight: 600,
-                    marginBottom: '4px',
-                  }}
-                  formatter={(val) => [`${Number(val || 0).toLocaleString('fr-FR')} FCFA`, 'Arriérés']}
+                <ChartTooltip
+                  formatter={(val, _name, item) => [
+                    `${Number(val || 0).toLocaleString('fr-FR')} FCFA (${item.payload.pct} % · ${item.payload.niveau})`,
+                    'Montant dû',
+                  ]}
                 />
                 <Bar
                   dataKey="montant"
                   name="Montant dû"
-                  fill="#FC5A0F"
-                  radius={[4, 4, 0, 0]}
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={56}
                   isAnimationActive={false}
-                />
+                >
+                  {distributionParAnciennete.map((entry) => (
+                    <Cell key={entry.tranche} fill={entry.color} />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+
+          {/* Grille de synthèse détaillée par niveau de gravité sous le diagramme */}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+            {distributionParAnciennete.map((item) => (
+              <div
+                key={item.tranche}
+                className="flex items-start gap-2.5 rounded-xl border border-slate-100 bg-slate-50/60 p-2.5 dark:border-slate-800 dark:bg-slate-800/40"
+              >
+                <span
+                  className="mt-1 h-3 w-3 shrink-0 rounded-full"
+                  style={{ backgroundColor: item.color }}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[12px] font-semibold text-slate-800 dark:text-slate-200">
+                      {item.tranche}
+                    </span>
+                    <span className="text-[11px] font-bold tabular-nums text-slate-900 dark:text-white">
+                      {formatFCFA(item.montant)}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {item.niveau} · {item.count} cas ({item.pct} %)
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Tableau 1 : Liste des échéances en retard dynamique */}
       <Card className="border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">

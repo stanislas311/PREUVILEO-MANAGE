@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import { Download, FileSpreadsheet, Printer, RotateCcw, Save } from 'lucide-react';
@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ChartTooltip } from '@/components/ui/ChartTooltip';
 import { formatFCFA } from '@/utils/currency';
 import { formatDateFR, estEnRetard } from '@/utils/dateUtils';
 import { computeOwnerStatement } from '@/services/disbursementService';
@@ -445,14 +446,14 @@ export const ReportsPage: React.FC = () => {
                         ]} dataKey="value" innerRadius={27} outerRadius={42} stroke="none">
                           {DONUT_COLORS.map((color) => <Cell key={color} fill={color} />)}
                         </Pie>
-                        <Tooltip formatter={(value) => formatFCFA(Number(value))} />
+                        <ChartTooltip formatter={(value) => formatFCFA(Number(value))} />
                       </PieChart>
                     </ResponsiveContainer>
                   </div>
                   <div className="space-y-1 text-[12px]">
                     <div className="font-semibold text-slate-800 dark:text-white">Modes de paiement</div>
-                    <div className="text-[#0071D7]">Espèces · {formatFCFA(daily.especes)}</div>
-                    <div className="text-[#FC5A0F]">Mobile Money · {formatFCFA(daily.mobileMoney)}</div>
+                    <div className="tabular-nums text-[#0071D7]">Espèces · {formatFCFA(daily.especes)}</div>
+                    <div className="tabular-nums text-[#FC5A0F]">Mobile Money · {formatFCFA(daily.mobileMoney)}</div>
                   </div>
                 </>
               ) : (

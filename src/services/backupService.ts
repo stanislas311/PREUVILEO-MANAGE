@@ -1,5 +1,6 @@
 import type { AppState } from '@/store/useAppStore';
 import type { PhotoPropriete, Utilisateur } from '@/types';
+import { synchroniserStatutLogements } from '@/services/unitLifecycleService';
 
 const STATE_ARRAY_FIELDS = [
   'proprietaires', 'mandats', 'proprietes', 'logements', 'locataires', 'baux',
@@ -82,6 +83,7 @@ export function restaurerEtatSauvegarde(
 
   const restored: AppState = {
     ...state,
+    logements: synchroniserStatutLogements(state.logements, state.baux),
     currentUser: session.currentUser,
     isLocked: false,
     activeScreen: session.activeScreen,

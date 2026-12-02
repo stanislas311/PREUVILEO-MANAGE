@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { ChartTooltip } from '@/components/ui/ChartTooltip';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
@@ -8,7 +9,6 @@ import {
   Pie,
   Cell,
   ResponsiveContainer,
-  Tooltip as RechartsTooltip,
   AreaChart,
   Area,
   XAxis,
@@ -279,11 +279,8 @@ export const DesignSystemPage: React.FC = () => {
                         <Cell key={`cell-${index}`} fill={entry.color} />
                       ))}
                     </Pie>
-                    <RechartsTooltip
-                      formatter={(val) => [
-                        `${Number(val || 0).toLocaleString('fr-FR')} FCFA`,
-                        '',
-                      ]}
+                    <ChartTooltip
+                      formatter={(val) => `${Number(val || 0).toLocaleString('fr-FR')} FCFA`}
                     />
                   </PieChart>
                 </ResponsiveContainer>
@@ -325,11 +322,8 @@ export const DesignSystemPage: React.FC = () => {
                       tickLine={false}
                       tickFormatter={(val) => `${(val / 1000000).toFixed(1)}M`}
                     />
-                    <RechartsTooltip
-                      formatter={(val) => [
-                        `${Number(val || 0).toLocaleString('fr-FR')} FCFA`,
-                        '',
-                      ]}
+                    <ChartTooltip
+                      formatter={(val) => `${Number(val || 0).toLocaleString('fr-FR')} FCFA`}
                     />
                     <Area
                       type="monotone"
@@ -370,11 +364,8 @@ export const DesignSystemPage: React.FC = () => {
                       tickLine={false}
                       tickFormatter={(val) => `${(val / 1000000).toFixed(1)}M`}
                     />
-                    <RechartsTooltip
-                      formatter={(val) => [
-                        `${Number(val || 0).toLocaleString('fr-FR')} FCFA`,
-                        '',
-                      ]}
+                    <ChartTooltip
+                      formatter={(val) => `${Number(val || 0).toLocaleString('fr-FR')} FCFA`}
                     />
                     <Legend wrapperStyle={{ fontSize: '13px' }} />
                     <Bar dataKey="attendu" name="Attendu" fill="#CBD5E1" radius={[4, 4, 0, 0]} isAnimationActive={false} />

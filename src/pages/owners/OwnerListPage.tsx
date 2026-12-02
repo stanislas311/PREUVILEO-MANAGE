@@ -255,8 +255,8 @@ export const OwnerListPage: React.FC = () => {
                         )}
                       </td>
 
-                      <td className="px-5 py-3.5 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-2">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -273,15 +273,15 @@ export const OwnerListPage: React.FC = () => {
                             <Button
                               variant="outline"
                               size="sm"
+                              iconRight={<ChevronRight size={13} />}
                               onClick={() => {
                                 setActiveScreen('property_detail', {
                                   propertyId: properties[0].id,
                                 });
                               }}
-                              className="flex h-8 items-center gap-1 border-blue-200 bg-blue-50/50 px-2.5 text-xs text-[#0071D7] hover:bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40 dark:text-sky-300 dark:hover:bg-blue-950/70"
+                              className="h-8 shrink-0 border-blue-200 bg-blue-50/50 px-3 text-xs text-[#0071D7] hover:bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40 dark:text-sky-300 dark:hover:bg-blue-950/70"
                             >
-                              <span>Voir les biens</span>
-                              <ChevronRight size={13} />
+                              Voir les biens
                             </Button>
                           )}
                         </div>

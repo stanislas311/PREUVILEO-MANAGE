@@ -1,5 +1,6 @@
 export type StatutBail = 'ACTIF' | 'TERMINE';
 export type TypeEtatDesLieux = 'ENTREE' | 'SORTIE';
+export type TypePieceIdentite = 'CNI' | 'Passeport' | 'Attestation';
 
 export interface EtatDesLieux {
   id: number;
@@ -18,8 +19,10 @@ export interface Locataire {
   prenom: string;
   telephone: string;
   telephoneSecondaire?: string;
-  typeIdentite: 'CNI' | 'Passeport' | 'Attestation' | string;
+  typeIdentite: TypePieceIdentite | string;
   numeroIdentite: string;
+  dateExpirationPiece?: string; // Passeport uniquement (AAAA-MM-JJ)
+  dateDelivrancePiece?: string; // Attestation d'identité uniquement (AAAA-MM-JJ)
   profession?: string;
   dateCreation: string;
 }

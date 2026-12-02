@@ -243,7 +243,8 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
                   </div>
                   {fraisProcedure > 0 && (
                     <div className="mt-2 text-[12px] text-slate-500 border-t border-slate-200 pt-2 dark:border-slate-700 dark:text-slate-400">
-                      Frais et débours de procédure avancés par le propriétaire : {formatFCFA(fraisProcedure)}.
+                      Frais et débours de procédure avancés par le propriétaire :{' '}
+                      <span className="tabular-nums font-medium">{formatFCFA(fraisProcedure)}</span>.
                     </div>
                   )}
                 </div>

@@ -4,6 +4,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { formatFCFA } from '@/utils/currency';
 import { formatMoisAnnee, joursDeRetard } from '@/utils/dateUtils';
 import { computeDashboardMetrics } from '@/utils/dashboardMetrics';
+import { getStatutLogementDerive } from '@/services/unitLifecycleService';
 import { ImpayesAncienneteCard } from '@/components/dashboard/ImpayesAncienneteCard';
 import { RevenusEncaissementsCard } from '@/components/dashboard/RevenusEncaissementsCard';
 import { StatutEcheancesCard } from '@/components/dashboard/StatutEcheancesCard';
@@ -252,7 +253,9 @@ export const DashboardPage: React.FC = () => {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {state.proprietes.slice(-3).map((prop) => {
               const units = state.logements.filter((l) => l.proprieteId === prop.id);
-              const occupied = units.filter((l) => l.statut === 'OCCUPE').length;
+              const occupied = units.filter(
+                (l) => getStatutLogementDerive(l, state.baux) === 'OCCUPE'
+              ).length;
               return (
                 <button
                   key={prop.id}

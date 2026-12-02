@@ -21,6 +21,8 @@ const targets = [
   { id: 'nouvelle-propriete', page: 'Propriétaires', open: openNewProperty },
   { id: 'nouveau-locataire', page: 'Locataires', open: openNewTenant },
   { id: 'creation-bail', page: 'Locataires', open: openLease },
+  { id: 'attribution-logement', page: 'Vacants', open: openAttribution },
+  { id: 'liberation-logement', page: 'Locataires', open: openLiberation },
   { id: 'enregistrer-paiement', page: 'Loyers', open: openPayment },
   { id: 'quittance', page: 'Loyers', open: openQuittance },
   { id: 'releve', page: 'Versements', open: openStatement },
@@ -77,6 +79,19 @@ async function openLease(page) {
   await establishLease.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'center' }));
   await establishLease.click();
   return establishLease;
+}
+
+async function openAttribution(page) {
+  const trigger = page.getByRole('button', { name: 'Attribuer', exact: true }).first();
+  await trigger.click();
+  return trigger;
+}
+
+async function openLiberation(page) {
+  await page.getByRole('button', { name: 'Dossier', exact: false }).first().click();
+  const trigger = page.getByRole('button', { name: 'Libérer le logement' });
+  await trigger.click();
+  return trigger;
 }
 
 async function openPayment(page) {
@@ -289,6 +304,69 @@ async function enterInventoryPage(page, baseline, inventoryPage) {
     await page.waitForTimeout(50);
   }
   await page.locator('main').waitFor();
+}
+
+async function assertNestedSurface(page, baseline, inventoryPage) {
+  await enterInventoryPage(page, baseline, inventoryPage);
+
+  const propertyTrigger = page.getByRole('button', { name: 'Nouvelle propriété' });
+  await propertyTrigger.click();
+  const drawer = page.locator('[data-ui-sheet]').last();
+  await drawer.waitFor({ state: 'visible', timeout: 10000 });
+
+  const ownerTrigger = drawer.getByRole('button', { name: /Créer un nouveau propriétaire/i });
+  await ownerTrigger.click();
+  const nestedDialog = page.locator('[data-ui-modal]').last();
+  await nestedDialog.waitFor({ state: 'visible', timeout: 10000 });
+  await page.waitForTimeout(100);
+
+  const metrics = await assertDialogGeometry(page, 'imbrique-nouveau-proprietaire');
+
+  const centerBelongsToNested = await nestedDialog.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const center = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return Boolean(center && element.contains(center));
+  });
+  if (!centerBelongsToNested) {
+    throw new Error(
+      "Imbrication : l'élément au centre de la fenêtre imbriquée n'appartient pas à cette fenêtre."
+    );
+  }
+
+  const stacking = await page.evaluate(() => {
+    const sheet = document.querySelector('[data-ui-sheet]');
+    const overlay = document.querySelector('[data-modal-overlay]');
+    return {
+      sheetZIndex: sheet ? Number.parseInt(getComputedStyle(sheet).zIndex, 10) : Number.NaN,
+      overlayZIndex: overlay ? Number.parseInt(getComputedStyle(overlay).zIndex, 10) : Number.NaN,
+    };
+  });
+  if (!(stacking.overlayZIndex > stacking.sheetZIndex)) {
+    throw new Error(
+      `Imbrication : la fenêtre imbriquée (${stacking.overlayZIndex}) n'est pas au-dessus du tiroir (${stacking.sheetZIndex}).`
+    );
+  }
+
+  await page.keyboard.press('Escape');
+  await nestedDialog.waitFor({ state: 'hidden', timeout: 5000 });
+  await drawer.waitFor({ state: 'visible', timeout: 5000 });
+  await page.waitForTimeout(150);
+  await page.keyboard.press('Escape');
+  if (await drawer.isVisible()) {
+    await page.waitForTimeout(150);
+    await page.keyboard.press('Escape');
+  }
+  await drawer.waitFor({ state: 'hidden', timeout: 5000 });
+
+  return {
+    trigger: 'Nouvelle propriété > + Créer un nouveau propriétaire',
+    buttonIndex: null,
+    buttonOccurrence: null,
+    kind: 'fenêtre imbriquée',
+    metrics,
+    stacking,
+    centerBelongsToNested,
+  };
 }
 
 async function runAutomaticInventory() {
@@ -570,6 +648,33 @@ async function runAutomaticInventory() {
         `- ${pageReport.page}: ${pageReport.surfacesTested.length} surfaces testées / ouvertes (${pageReport.buttonsInspected} boutons vérifiés)`
       );
     }
+
+    const ownersPage = discoveredPages.find(
+      (item) => item.navigationScreen === 'owners' && item.routeSteps.length === 0
+    );
+    if (!ownersPage) {
+      throw new Error("Inventaire imbriqué : page Propriétaires introuvable.");
+    }
+    const nestedSurface = await assertNestedSurface(page, baseline, ownersPage);
+    report.push({
+      page: 'Propriétaires — imbrication',
+      activeScreen: 'owners',
+      buttonsInspected: 1,
+      buttons: [
+        {
+          index: 1,
+          label: 'Nouvelle propriété > + Créer un nouveau propriétaire',
+          occurrence: 1,
+          disabled: false,
+          opensSurface: true,
+          surfaceKind: 'fenêtre imbriquée',
+        },
+      ],
+      surfacesTested: [nestedSurface],
+    });
+    console.log(
+      "- Propriétaires — imbrication : 1 fenêtre imbriquée vérifiée au-dessus de son tiroir"
+    );
   } catch (error) {
     console.error(`Échec de l'inventaire sur ${page.url()}: ${error instanceof Error ? error.message : error}`);
     if (!(error instanceof Error && 'capture' in error)) {

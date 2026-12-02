@@ -1,16 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import {
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip as RechartsTooltip,
-} from 'recharts';
+import { ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { useAppStore } from '@/store/useAppStore';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ChartTooltip } from '@/components/ui/ChartTooltip';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { PaymentDrawer } from '@/components/modals/PaymentDrawer';
@@ -25,13 +20,12 @@ import {
   Wallet,
   FileText,
   Ban,
-  LayoutGrid,
   Table2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
-type TabId = 'mois' | 'heatmap' | 'quittances';
+type TabId = 'mois' | 'quittances';
 
 const STATUT_LABEL: Record<StatutEcheance, string> = {
   SOLDEE: 'Soldée',
@@ -48,13 +42,6 @@ const STATUT_BADGE: Record<
   PARTIELLE: 'partiel',
   IMPAYEE: 'retard',
   A_ECHOIR: 'a_echoir',
-};
-
-const HEAT_COLORS: Record<StatutEcheance, string> = {
-  SOLDEE: '#16A34A',
-  PARTIELLE: '#F59E0B',
-  IMPAYEE: '#DC2626',
-  A_ECHOIR: '#CBD5E1',
 };
 
 function shiftMonth(mois: number, annee: number, delta: number) {
@@ -143,35 +130,6 @@ export const RentsPage: React.FC = () => {
     const reste = echeancesMois.reduce((s, e) => s + e.resteDu, 0);
     return { attendu, encaisse, reste };
   }, [echeancesMois]);
-
-  const heatmapMonths = useMemo(() => {
-    const list: { mois: number; annee: number; label: string }[] = [];
-    let cur = { mois, annee };
-    for (let i = 5; i >= 0; i--) {
-      const s = shiftMonth(mois, annee, -i);
-      list.push({
-        ...s,
-        label: formatMoisAnnee(s.mois, s.annee).slice(0, 3) + ' ' + String(s.annee).slice(2),
-      });
-      void cur;
-    }
-    return list;
-  }, [mois, annee]);
-
-  const occupiedUnits = useMemo(() => {
-    return state.logements
-      .filter((l) => l.statut === 'OCCUPE')
-      .map((l) => {
-        const prop = state.proprietes.find((p) => p.id === l.proprieteId);
-        const bail = state.baux.find((b) => b.logementId === l.id && b.statut === 'ACTIF');
-        return { logement: l, prop, bail };
-      })
-      .sort((a, b) =>
-        `${a.prop?.nom}-${a.logement.designation}`.localeCompare(
-          `${b.prop?.nom}-${b.logement.designation}`
-        )
-      );
-  }, [state.logements, state.proprietes, state.baux]);
 
   const quittancesSorted = useMemo(
     () => [...state.quittances].sort((a, b) => b.numero - a.numero),
@@ -271,7 +229,6 @@ export const RentsPage: React.FC = () => {
           {(
             [
               { id: 'mois' as const, label: 'Vue du mois', icon: Table2 },
-              { id: 'heatmap' as const, label: 'Grille', icon: LayoutGrid },
               { id: 'quittances' as const, label: 'Quittances', icon: FileText },
             ] as const
           ).map((t) => (
@@ -295,20 +252,57 @@ export const RentsPage: React.FC = () => {
 
       {/* KPIs + anneau */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardContent className="grid grid-cols-3 gap-3 p-4">
+        <Card className="lg:col-span-2 flex flex-col">
+          <CardContent className="grid flex-1 grid-cols-1 divide-y divide-slate-100 p-0 sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:divide-slate-800">
             {[
               ['Attendu', totals.attendu, 'text-slate-900 dark:text-white'],
-              ['Encaissé', totals.encaisse, 'text-emerald-600'],
-              ['Reste dû', totals.reste, totals.reste > 0 ? 'text-[#FC5A0F]' : 'text-emerald-600'],
-            ].map(([label, val, color]) => (
-              <div key={String(label)}>
-                <div className="text-[12px] text-slate-500">{label}</div>
-                <div className={cn('mt-0.5 text-right text-[16px] font-semibold tabular-nums', color)}>
-                  {formatFCFA(Number(val))}
+              ['Encaissé', totals.encaisse, 'text-emerald-600 dark:text-emerald-400'],
+              [
+                'Reste dû',
+                totals.reste,
+                totals.reste > 0
+                  ? 'text-[#FC5A0F] dark:text-orange-400'
+                  : 'text-emerald-600 dark:text-emerald-400',
+              ],
+            ].map(([label, val, color]) => {
+              const numVal = Number(val) || 0;
+              const numStr = Math.round(numVal)
+                .toString()
+                .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+              const charLen = numStr.length;
+              const fontSize =
+                charLen <= 6
+                  ? 'clamp(1.85rem, 20cqw, 3rem)'
+                  : charLen <= 8
+                    ? 'clamp(1.7rem, 18cqw, 2.75rem)'
+                    : charLen <= 10
+                      ? 'clamp(1.45rem, 14.8cqw, 2.25rem)'
+                      : 'clamp(1.2rem, 12.2cqw, 1.85rem)';
+
+              return (
+                <div
+                  key={String(label)}
+                  className="rent-kpi-cell flex flex-col justify-between p-4 sm:px-4 sm:py-5"
+                >
+                  <div className="text-[12px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    {label}
+                  </div>
+                  <div
+                    className={cn(
+                      'rent-kpi-amount flex flex-1 items-center justify-end gap-1.5 pt-2',
+                      color
+                    )}
+                    style={{ fontSize }}
+                    data-amount
+                  >
+                    <span>{numStr}</span>
+                    <span className="text-[0.42em] font-semibold tracking-normal opacity-80">
+                      FCFA
+                    </span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </CardContent>
         </Card>
         <Card>
@@ -339,7 +333,15 @@ export const RentsPage: React.FC = () => {
                         <Cell key={d.name} fill={d.color} />
                       ))}
                     </Pie>
-                    <RechartsTooltip />
+                    <ChartTooltip
+                      formatter={(value, name) => {
+                        const count = Number(value || 0);
+                        return [
+                          `${count} échéance${count > 1 ? 's' : ''}`,
+                          name ?? '',
+                        ];
+                      }}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
               )}
@@ -423,92 +425,6 @@ export const RentsPage: React.FC = () => {
                 </tbody>
               </table>
             )}
-          </CardContent>
-        </Card>
-      )}
-
-      {tab === 'heatmap' && (
-        <Card>
-          <CardHeader className="border-b border-slate-100 pb-3 dark:border-slate-800">
-            <CardTitle className="text-[15px] font-semibold">
-              Grille de chaleur · logements × mois
-            </CardTitle>
-            <p className="mt-0.5 text-[12px] text-slate-500">
-              Couleur = état de l’échéance (6 mois glissants)
-            </p>
-          </CardHeader>
-          <CardContent className="overflow-x-auto p-4">
-            {occupiedUnits.length === 0 ? (
-              <div className="py-10 text-center text-[13px] text-slate-400">
-                Aucun logement occupé.
-              </div>
-            ) : (
-              <table className="w-full min-w-[640px] text-[12px]">
-                <thead>
-                  <tr>
-                    <th className="px-2 py-2 text-left font-medium text-slate-500">Logement</th>
-                    {heatmapMonths.map((hm) => (
-                      <th
-                        key={`${hm.annee}-${hm.mois}`}
-                        className="px-1 py-2 text-center font-medium text-slate-500"
-                      >
-                        {hm.label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {occupiedUnits.map(({ logement, prop, bail }) => (
-                    <tr key={logement.id}>
-                      <td className="whitespace-nowrap px-2 py-1.5 font-medium text-slate-800 dark:text-slate-200">
-                        {logement.designation}
-                        <span className="ml-1 font-normal text-slate-400">
-                          · {prop?.nom}
-                        </span>
-                      </td>
-                      {heatmapMonths.map((hm) => {
-                        const ech = bail
-                          ? state.echeances.find(
-                              (e) =>
-                                e.bailId === bail.id &&
-                                e.mois === hm.mois &&
-                                e.annee === hm.annee
-                            )
-                          : undefined;
-                        return (
-                          <td key={`${hm.annee}-${hm.mois}`} className="px-1 py-1">
-                            <div
-                              className="mx-auto h-7 w-full max-w-[52px] rounded-md"
-                              style={{
-                                backgroundColor: ech
-                                  ? HEAT_COLORS[ech.statut]
-                                  : '#F1F5F9',
-                              }}
-                              title={
-                                ech
-                                  ? `${STATUT_LABEL[ech.statut]} · reste ${formatFCFA(ech.resteDu)}`
-                                  : 'Sans échéance'
-                              }
-                            />
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            <div className="mt-4 flex flex-wrap gap-3 text-[11px] text-slate-500">
-              {(Object.keys(HEAT_COLORS) as StatutEcheance[]).map((s) => (
-                <span key={s} className="inline-flex items-center gap-1.5">
-                  <span
-                    className="h-2.5 w-2.5 rounded-sm"
-                    style={{ background: HEAT_COLORS[s] }}
-                  />
-                  {STATUT_LABEL[s]}
-                </span>
-              ))}
-            </div>
           </CardContent>
         </Card>
       )}

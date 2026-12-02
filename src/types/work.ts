@@ -4,6 +4,7 @@ export interface Travaux {
   id: number;
   logementId: number;
   proprieteId: number;
+  nature?: string; // Nature courte des travaux (ex. Réfection peinture)
   description: string;
   montant: number; // Entier FCFA
   date: string; // AAAA-MM-JJ

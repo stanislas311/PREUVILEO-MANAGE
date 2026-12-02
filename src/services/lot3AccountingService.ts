@@ -95,6 +95,11 @@ export function validerVersementAutorise(
   };
 }
 
+export function accordProprietaireRequis(montant: number, seuil: number): boolean {
+  if (!Number.isFinite(seuil) || seuil <= 0) return true;
+  return montant >= seuil;
+}
+
 export type VersementReminder =
   | { status: 'PAID'; label: string }
   | { status: 'UPCOMING'; label: string }

@@ -17,6 +17,7 @@ fs.mkdirSync(outputDir, { recursive: true });
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const failures = [];
+const scenarioFilter = process.env.SCENARIO_FILTER;
 
 async function loginPage(page, role = 'directrice') {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
@@ -50,6 +51,7 @@ async function saveScenario(page, name, status) {
 }
 
 async function runScenario(name, role, run) {
+  if (scenarioFilter && !name.includes(scenarioFilter)) return;
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   try {
@@ -372,7 +374,11 @@ await runScenario('sauvegarde-restauration-sans-rechargement', 'directrice', asy
     if (frame === page.mainFrame()) navigationCount.value += 1;
   });
   await go(page, 'Vacants');
-  await page.getByRole('button', { name: 'Marquer occupé' }).first().click();
+  await page.getByRole('button', { name: 'Planifier une visite' }).first().click();
+  await page.getByRole('textbox', { name: 'Nom', exact: true }).fill('Sauvegarde');
+  await page.getByRole('textbox', { name: 'Prénom', exact: true }).fill('Test');
+  await page.getByRole('textbox', { name: 'Téléphone', exact: true }).fill('0700000499');
+  await page.getByRole('button', { name: 'Enregistrer la visite' }).click();
   await go(page, 'Rapports');
   await input.setInputFiles(backupPath);
   await page.getByRole('button', { name: 'Restaurer la sauvegarde' }).click();
@@ -389,8 +395,8 @@ await runScenario('sauvegarde-restauration-sans-rechargement', 'directrice', asy
   }
 });
 
-await runScenario('vacant-visite-frais-transformation-bail', 'agent', async (page) => {
-  await page.getByRole('button', { name: 'Planifier une visite' }).click();
+await runScenario('vacant-visite-frais-attribution-bail', 'agent', async (page) => {
+  await page.getByRole('button', { name: 'Planifier une visite' }).first().click();
   await page.getByRole('textbox', { name: 'Nom', exact: true }).fill('Kouadio');
   await page.getByRole('textbox', { name: 'Prénom', exact: true }).fill('Aya');
   await page.getByRole('textbox', { name: 'Téléphone', exact: true }).fill('0700000402');
@@ -399,14 +405,14 @@ await runScenario('vacant-visite-frais-transformation-bail', 'agent', async (pag
   await row.getByRole('combobox').selectOption('ACCEPTEE');
   await row.getByRole('button', { name: 'Encaisser frais' }).click();
   await page.getByRole('button', { name: 'Confirmer l’encaissement' }).click();
-  await row.getByRole('button', { name: 'Transformer en locataire' }).click();
-  await page.locator('[data-ui-modal] h2:not(.sr-only)')
-    .filter({ hasText: 'Établir un nouveau contrat de bail' })
-    .waitFor();
-  if (!(await page.getByLabel('Locataire titulaire').inputValue())) {
-    throw new Error('Le bail ne reprend pas le locataire candidat.');
-  }
-  await page.getByRole('button', { name: 'Valider et activer le bail' }).click();
+  await row.getByRole('button', { name: 'Attribuer ce logement à ce candidat' }).click();
+  const sheet = page.locator('[data-ui-sheet]');
+  await sheet.getByRole('heading', { name: 'Attribuer un logement' }).waitFor();
+  await sheet.getByRole('button', { name: 'Continuer' }).click();
+  await sheet.getByRole('button', { name: 'Continuer' }).click();
+  await sheet.getByRole('checkbox').check();
+  await sheet.getByRole('button', { name: "Confirmer l'attribution" }).click();
+  await page.getByText('Logement attribué', { exact: true }).waitFor();
   const state = await readState(page);
   const transformed = state.candidats.find((item) => item.nom === 'Kouadio');
   const tenant = transformed && state.locataires.find((item) => item.id === transformed.locataireId);
@@ -420,6 +426,60 @@ await runScenario('vacant-visite-frais-transformation-bail', 'agent', async (pag
     lease.logementId !== transformed.logementViseId
   ) {
     throw new Error('La transformation candidat → locataire → bail n’a pas abouti.');
+  }
+});
+
+await runScenario('cycle-attribution-liberation-logement', 'directrice', async (page) => {
+  await go(page, 'Vacants');
+  const before = await readState(page);
+  await page.getByRole('button', { name: 'Attribuer', exact: true }).first().click();
+  const attributionSheet = page.locator('[data-ui-sheet]');
+  await attributionSheet.getByRole('heading', { name: 'Attribuer un logement' }).waitFor();
+  await attributionSheet.getByRole('button', { name: 'Nouveau locataire' }).click();
+  await attributionSheet.getByRole('textbox', { name: 'Nom', exact: true }).fill('Cycle');
+  await attributionSheet.getByRole('textbox', { name: 'Prénom', exact: true }).fill('Vie');
+  await attributionSheet.getByRole('textbox', { name: 'Téléphone', exact: true }).fill('0700000498');
+  await attributionSheet.getByRole('button', { name: 'Continuer' }).click();
+  await attributionSheet.getByRole('button', { name: 'Continuer' }).click();
+  await attributionSheet.getByRole('checkbox').check();
+  await attributionSheet.getByRole('button', { name: "Confirmer l'attribution" }).click();
+  await page.getByText('Logement attribué', { exact: true }).waitFor();
+
+  const afterAttribution = await readState(page);
+  const tenant = afterAttribution.locataires.find((item) => item.telephone === '0700000498');
+  const lease = tenant && afterAttribution.baux.find(
+    (item) => item.locataireId === tenant.id && item.statut === 'ACTIF'
+  );
+  if (!tenant || !lease) throw new Error('Le logement n’a pas été attribué au nouveau locataire.');
+  if (before.baux.some((item) => item.logementId === lease.logementId && item.statut === 'ACTIF')) {
+    throw new Error('Le logement attribué n’était pas vacant.');
+  }
+
+  await attributionSheet.getByRole('button', { name: 'Ouvrir le dossier locataire' }).click();
+  await page.getByRole('button', { name: 'Libérer le logement' }).click();
+  const liberationSheet = page.locator('[data-ui-sheet]');
+  await liberationSheet.getByRole('heading', { name: 'Libérer le logement' }).waitFor();
+  const [entryYear, entryMonth] = lease.dateEntree.split('-').map(Number);
+  const exitDate = new Date(Date.UTC(entryYear, entryMonth, 0)).toISOString().slice(0, 10);
+  await liberationSheet.getByLabel('Date de sortie').fill(exitDate);
+  const impayesCheckbox = liberationSheet.getByRole('checkbox', { name: /J'ai pris connaissance/ });
+  if (await impayesCheckbox.count()) await impayesCheckbox.check();
+  await liberationSheet.getByRole('checkbox', { name: /Je confirme la libération/ }).check();
+  await liberationSheet.getByRole('button', { name: 'Confirmer la libération' }).click();
+  await page.getByText('Logement libéré', { exact: true }).waitFor();
+
+  const afterLiberation = await readState(page);
+  const closedLease = afterLiberation.baux.find((item) => item.id === lease.id);
+  const unit = afterLiberation.logements.find((item) => item.id === lease.logementId);
+  if (
+    !closedLease ||
+    closedLease.statut !== 'TERMINE' ||
+    closedLease.dateSortie !== exitDate ||
+    !unit ||
+    unit.statut !== 'VACANT' ||
+    unit.dateLiberation !== exitDate
+  ) {
+    throw new Error('La libération n’a pas clôturé le bail ni rendu le logement vacant.');
   }
 });
 

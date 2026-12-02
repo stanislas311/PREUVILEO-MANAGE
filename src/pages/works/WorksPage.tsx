@@ -1,62 +1,16 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
-import { Modal } from '@/components/ui/Modal';
 import { formatFCFA } from '@/utils/currency';
 import { formatDateFR } from '@/utils/dateUtils';
-import { propertyImage, media } from '@/data/media';
-import { Plus, Paperclip, Wrench } from 'lucide-react';
-import { toast } from 'sonner';
+import { propertyImage } from '@/data/media';
+import { Plus, Paperclip, Pencil, Wrench } from 'lucide-react';
 
 export const WorksPage: React.FC = () => {
-  const { state, addTravaux } = useAppStore();
-  const [open, setOpen] = useState(false);
-  const [proprieteId, setProprieteId] = useState(state.proprietes[0]?.id ?? 1);
-  const [logementId, setLogementId] = useState<number | ''>('');
-  const [description, setDescription] = useState('');
-  const [montant, setMontant] = useState('');
-  const [date, setDate] = useState(state.config.dateReferenceSimulation);
-  const [estRemiseEnEtat, setEstRemiseEnEtat] = useState(false);
-  const [accord, setAccord] = useState(false);
-  const [justificatifs, setJustificatifs] = useState('devis.pdf, facture.pdf');
-
-  const units = state.logements.filter((l) => l.proprieteId === Number(proprieteId));
-
-  const handleSubmit = () => {
-    const prop = state.proprietes.find((p) => p.id === Number(proprieteId));
-    if (!prop) return;
-    const logId = logementId === '' ? units[0]?.id ?? 0 : Number(logementId);
-    const bail = state.baux.find((b) => b.logementId === logId && b.statut === 'ACTIF');
-    const res = addTravaux({
-      proprieteId: prop.id,
-      logementId: logId,
-      description: description.trim() || 'Intervention',
-      montant: Math.round(Number(montant) || 0),
-      date,
-      statut: 'TERMINE',
-      estRemiseEnEtat,
-      bailId: estRemiseEnEtat ? bail?.id : undefined,
-      accordProprietaire: accord,
-      justificatifs: justificatifs
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-    });
-    if (!res.success) {
-      toast.error(res.message);
-      return;
-    }
-    toast.success('Travaux enregistrés');
-    setOpen(false);
-    setDescription('');
-    setMontant('');
-    setAccord(false);
-  };
+  const { state, setActiveScreen } = useAppStore();
 
   return (
     <div className="rentila-page">
@@ -68,7 +22,7 @@ export const WorksPage: React.FC = () => {
             variant="accent"
             size="sm"
             iconLeft={<Plus size={15} />}
-            onClick={() => setOpen(true)}
+            onClick={() => setActiveScreen('work_order', { workId: null })}
           >
             Nouvel ordre de travail
           </Button>
@@ -108,6 +62,7 @@ export const WorksPage: React.FC = () => {
                   <th className="px-4 py-3 text-right font-medium">Montant</th>
                   <th className="px-4 py-3 font-medium">Imputation</th>
                   <th className="px-4 py-3 font-medium">Justificatifs</th>
+                  <th className="px-4 py-3 text-right font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -126,7 +81,12 @@ export const WorksPage: React.FC = () => {
                         <div className="text-[12px] text-slate-500">{prop?.nom}</div>
                       </td>
                       <td className="px-4 py-2.5 text-slate-700 dark:text-slate-300">
-                        {t.description}
+                        <div className="font-medium text-slate-900 dark:text-white">
+                          {t.nature || t.description}
+                        </div>
+                        {t.nature && t.description && t.description !== t.nature && (
+                          <div className="text-[12px] text-slate-500">{t.description}</div>
+                        )}
                       </td>
                       <td className="px-4 py-2.5 text-right tabular-nums font-semibold">
                         {formatFCFA(t.montant)}
@@ -149,6 +109,17 @@ export const WorksPage: React.FC = () => {
                           ))}
                         </div>
                       </td>
+                      <td className="px-4 py-2.5 text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          iconLeft={<Pencil size={14} />}
+                          onClick={() => setActiveScreen('work_order', { workId: t.id })}
+                          aria-label={`Modifier l'ordre de travail ${t.id}`}
+                        >
+                          Modifier
+                        </Button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -157,99 +128,6 @@ export const WorksPage: React.FC = () => {
           )}
         </CardContent>
       </Card>
-
-      <Modal
-        isOpen={open}
-        onClose={() => setOpen(false)}
-        title="Nouvel ordre de travail"
-        subtitle="Imputation au versement ou à la caution — accord propriétaire obligatoire"
-        maxWidth="max-w-lg"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              Annuler
-            </Button>
-            <Button variant="accent" onClick={handleSubmit}>
-              Enregistrer
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <img
-            src={media.interiorChambre}
-            alt=""
-            className="h-28 w-full rounded-xl object-cover"
-          />
-          <Select
-            label="Propriété"
-            value={proprieteId}
-            onChange={(e) => {
-              setProprieteId(Number(e.target.value));
-              setLogementId('');
-            }}
-            options={state.proprietes.map((p) => ({ value: p.id, label: p.nom }))}
-          />
-          <Select
-            label="Logement"
-            value={logementId === '' ? units[0]?.id ?? '' : logementId}
-            onChange={(e) => setLogementId(Number(e.target.value))}
-            options={units.map((u) => ({
-              value: u.id,
-              label: `${u.designation} (${formatFCFA(u.loyerMensuel)})`,
-            }))}
-          />
-          <Input
-            label="Nature des travaux"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Ex. Réfection peinture"
-          />
-          <Input
-            label="Montant (FCFA)"
-            type="number"
-            className="text-right tabular-nums"
-            value={montant}
-            onChange={(e) => setMontant(e.target.value)}
-          />
-          <Input
-            label="Date"
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
-          <Input
-            label="Justificatifs (noms de fichiers locaux, séparés par virgule)"
-            value={justificatifs}
-            onChange={(e) => setJustificatifs(e.target.value)}
-          />
-          <label className="flex items-center gap-2 text-[13px] text-slate-700 dark:text-slate-300">
-            <input
-              type="checkbox"
-              checked={estRemiseEnEtat}
-              onChange={(e) => setEstRemiseEnEtat(e.target.checked)}
-            />
-            Remise en état (déduit de la caution, pas du versement)
-          </label>
-          <label className="flex items-center gap-2 text-[13px] text-slate-700 dark:text-slate-300">
-            <input
-              type="checkbox"
-              checked={accord}
-              onChange={(e) => setAccord(e.target.checked)}
-            />
-            Accord du propriétaire obtenu
-          </label>
-          <p className="text-[11px] text-slate-500">
-            Seuil d&apos;accord configuré dans Paramètres :{' '}
-            <strong className="text-slate-700 dark:text-slate-300">
-              {formatFCFA(state.config.seuilAccordTravauxFCFA ?? 0)}
-            </strong>{' '}
-            {(state.config.seuilAccordTravauxFCFA ?? 0) === 0
-              ? '(accord systématiquement obligatoire pour tous travaux).'
-              : `(accord obligatoire dès que le montant atteint ou dépasse ce seuil).`}
-          </p>
-        </div>
-      </Modal>
     </div>
   );
 };

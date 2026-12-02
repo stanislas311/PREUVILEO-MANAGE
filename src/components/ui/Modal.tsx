@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { surfaceOverlayZIndex, useSurfaceLayer } from '@/lib/surfaceLayers';
 import { useConfirmation } from './confirmContext';
 
 interface ModalProps {
@@ -39,6 +40,7 @@ export const Modal: React.FC<ModalProps> = ({
   const initialValuesRef = useRef<string[]>([]);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const requestConfirmation = useConfirmation();
+  const surfaceLayer = useSurfaceLayer(isOpen);
 
   const currentValues = () =>
     Array.from(
@@ -88,7 +90,8 @@ export const Modal: React.FC<ModalProps> = ({
       <Dialog.Portal>
         <Dialog.Overlay
           data-modal-overlay
-          className="fixed inset-0 z-[var(--z-overlay)] flex items-center justify-center bg-slate-950/50 p-4 font-sans backdrop-blur-[2px] print:static print:bg-transparent print:p-0 print:backdrop-blur-none"
+          style={{ zIndex: surfaceOverlayZIndex(surfaceLayer) }}
+          className="fixed inset-0 flex items-center justify-center bg-slate-950/50 p-4 font-sans backdrop-blur-[2px] print:static print:bg-transparent print:p-0 print:backdrop-blur-none"
         >
           <Dialog.Content
             data-ui-modal

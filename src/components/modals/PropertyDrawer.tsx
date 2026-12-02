@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { useAppStore } from '@/store/useAppStore';
+import { getStatutLogementDerive } from '@/services/unitLifecycleService';
 import { compresserImage, listerPhotosPropriete } from '@/services/photoStorage';
 import type { Propriete, StatutLogement } from '@/types';
 import {
@@ -1050,6 +1051,12 @@ export const PropertyDrawer: React.FC<PropertyDrawerProps> = ({
                 {logements.map((logement, index) => {
                   const reference = logement.reference.trim().toUpperCase();
                   const estDupliquee = duplicateRefs.has(reference);
+                  const statutAffiche = logement.id
+                    ? getStatutLogementDerive(
+                        { id: logement.id, statut: logement.statut },
+                        state.baux
+                      )
+                    : logement.statut;
 
                   return (
                     <div
@@ -1068,8 +1075,8 @@ export const PropertyDrawer: React.FC<PropertyDrawerProps> = ({
                           <span className="font-semibold text-slate-800 dark:text-slate-200">
                             Lot #{index + 1}
                           </span>
-                          <Badge variant={logement.statut === 'OCCUPE' ? 'actif' : 'neutre'}>
-                            {logement.statut === 'OCCUPE' ? 'Occupé' : 'Vacant'}
+                          <Badge variant={statutAffiche === 'OCCUPE' ? 'actif' : 'neutre'}>
+                            {statutAffiche === 'OCCUPE' ? 'Occupé' : 'Vacant'}
                           </Badge>
                           {logement.aConfigurer && (
                             <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">

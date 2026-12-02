@@ -4,9 +4,9 @@ import {
   PieChart,
   Pie,
   Cell,
-  Tooltip as RechartsTooltip,
 } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ChartTooltip, ChartTooltipCard } from '@/components/ui/ChartTooltip';
 import { useTheme } from '@/hooks/useTheme';
 import { formatFCFA } from '@/utils/currency';
 import type { StatutEcheanceMetric } from '@/utils/dashboardMetrics';
@@ -33,7 +33,7 @@ const StatutTooltip: React.FC<CustomTooltipProps> = ({ active, payload }) => {
   if (!item) return null;
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] text-slate-800 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+    <ChartTooltipCard>
       <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
         <span
           className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -45,7 +45,7 @@ const StatutTooltip: React.FC<CustomTooltipProps> = ({ active, payload }) => {
         {item.value} échéance{item.value > 1 ? 's' : ''} · {formatFCFA(item.montant)} ·{' '}
         {item.pourcentage} %
       </div>
-    </div>
+    </ChartTooltipCard>
   );
 };
 
@@ -79,42 +79,49 @@ export const StatutEcheancesCard: React.FC<StatutEcheancesCardProps> = ({
       <CardContent className="p-4">
       <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
         <div className="relative h-[148px] w-[148px] shrink-0">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={
-                  activeSlices.length > 0
-                    ? activeSlices
-                    : [{ statut: 'A_ECHOIR', name: 'Aucune', value: 1, montant: 0, pourcentage: 0, color: isDark ? '#1E293B' : '#E2E8F0' }]
-                }
-                dataKey="value"
-                nameKey="name"
-                cx="50%"
-                cy="50%"
-                innerRadius={48}
-                outerRadius={68}
-                paddingAngle={activeSlices.length > 1 ? 2 : 0}
-                stroke="none"
-                isAnimationActive={false}
-              >
-                {(activeSlices.length > 0
-                  ? activeSlices
-                  : [{ name: 'Aucune', color: isDark ? '#1E293B' : '#E2E8F0' }]
-                ).map((entry) => (
-                  <Cell key={entry.name} fill={entry.color} />
-                ))}
-              </Pie>
-              {activeSlices.length > 0 && <RechartsTooltip content={<StatutTooltip />} />}
-            </PieChart>
-          </ResponsiveContainer>
-
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+          <div className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center text-center">
             <span className="text-[18px] font-bold leading-tight tabular-nums text-slate-900 dark:text-white">
               {totalCount}
             </span>
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               échéance{totalCount > 1 ? 's' : ''}
             </span>
+          </div>
+
+          <div className="relative z-10 h-full w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={
+                    activeSlices.length > 0
+                      ? activeSlices
+                      : [{ statut: 'A_ECHOIR', name: 'Aucune', value: 1, montant: 0, pourcentage: 0, color: isDark ? '#1E293B' : '#E2E8F0' }]
+                  }
+                  dataKey="value"
+                  nameKey="name"
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={48}
+                  outerRadius={68}
+                  paddingAngle={activeSlices.length > 1 ? 2 : 0}
+                  stroke="none"
+                  isAnimationActive={false}
+                >
+                  {(activeSlices.length > 0
+                    ? activeSlices
+                    : [{ name: 'Aucune', color: isDark ? '#1E293B' : '#E2E8F0' }]
+                  ).map((entry) => (
+                    <Cell key={entry.name} fill={entry.color} />
+                  ))}
+                </Pie>
+                {activeSlices.length > 0 && (
+                  <ChartTooltip
+                    allowEscapeViewBox={{ x: true, y: true }}
+                    content={<StatutTooltip />}
+                  />
+                )}
+              </PieChart>
+            </ResponsiveContainer>
           </div>
         </div>
 

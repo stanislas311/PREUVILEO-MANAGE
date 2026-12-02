@@ -22,6 +22,24 @@ async function loginAs(page, login, password, beforeSubmit) {
   await page.getByRole('complementary').waitFor();
 }
 
+async function attributeVacantUnit(page, index) {
+  await page.getByRole('button', { name: 'Attribuer', exact: true }).first().click();
+  const sheet = page.locator('[data-ui-sheet]');
+  await sheet.getByRole('heading', { name: 'Attribuer un logement' }).waitFor();
+  await sheet.getByRole('button', { name: 'Nouveau locataire' }).click();
+  const suffix = String(index).padStart(2, '0');
+  await sheet.getByRole('textbox', { name: 'Nom', exact: true }).fill(`Capture${suffix}`);
+  await sheet.getByRole('textbox', { name: 'Prénom', exact: true }).fill('Lot');
+  await sheet.getByRole('textbox', { name: 'Téléphone', exact: true }).fill(`07000009${suffix}`);
+  await sheet.getByRole('button', { name: 'Continuer' }).click();
+  await sheet.getByRole('button', { name: 'Continuer' }).click();
+  await sheet.getByRole('checkbox').check();
+  await sheet.getByRole('button', { name: "Confirmer l'attribution" }).click();
+  await page.getByText('Logement attribué', { exact: true }).waitFor();
+  await sheet.getByRole('button', { name: 'Fermer' }).click();
+  await sheet.waitFor({ state: 'hidden' });
+}
+
 async function saveCapture(page, name, scale) {
   await page.evaluate(() => document.fonts.ready);
   const font = await page.evaluate(() => {
@@ -155,8 +173,10 @@ try {
     await saveCapture(agentPage, 'vacants-suivi-des-visites', scale);
     await saveCapture(agentPage, 'candidats-clair', scale);
 
-    const markOccupiedButtons = agentPage.getByRole('button', { name: 'Marquer occupé' });
-    while (await markOccupiedButtons.count()) await markOccupiedButtons.first().click();
+    let attributedIndex = 0;
+    while (await agentPage.getByRole('button', { name: 'Attribuer', exact: true }).count()) {
+      await attributeVacantUnit(agentPage, attributedIndex++);
+    }
     await agentPage.getByRole('heading', { name: 'Aucun logement vacant' }).waitFor();
     await agentPage.waitForTimeout(1800);
     await agentPage.locator('main').evaluate((main) => main.scrollTo(0, 0));
@@ -231,7 +251,7 @@ try {
   if (!backupPath) throw new Error('Le téléchargement de sauvegarde n’a produit aucun fichier.');
   await restorePage.getByRole('button', { name: 'Vacants' }).click();
   await restorePage.getByRole('heading', { name: 'Vacants & candidats' }).waitFor();
-  await restorePage.locator('button:not(:disabled)').filter({ hasText: 'Marquer occupé' }).first().click();
+  await attributeVacantUnit(restorePage, 99);
   await restorePage.getByText(/5 logements vacants/).waitFor();
   await restorePage.getByRole('button', { name: 'Rapports' }).click();
   await restorePage.getByRole('heading', { name: 'Rapports & sauvegardes' }).waitFor();

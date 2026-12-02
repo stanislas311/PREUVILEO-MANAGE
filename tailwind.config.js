@@ -99,7 +99,8 @@ export default {
       fontFamily: {
         sans: ['"Inter Variable"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
         display: ['"Fraunces Variable"', 'Fraunces', 'Georgia', 'serif'],
-        mono: ['"Inter Variable"', 'Inter', 'system-ui', 'sans-serif'],
+        amount: ['"Plus Jakarta Sans Variable"', '"Plus Jakarta Sans"', '"Inter Variable"', 'sans-serif'],
+        mono: ['"Plus Jakarta Sans Variable"', '"Plus Jakarta Sans"', '"Inter Variable"', 'sans-serif'],
       },
       fontWeight: {
         normal: '400',

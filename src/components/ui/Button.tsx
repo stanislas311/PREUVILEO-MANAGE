@@ -85,7 +85,11 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ) : (
           leadingIcon && <span className="shrink-0">{leadingIcon}</span>
         )}
-        {children && <span className="relative z-[1]">{children}</span>}
+        {children && (
+          <span className="relative z-[1] inline-flex items-center justify-center gap-1.5">
+            {children}
+          </span>
+        )}
         {!isSpinnerActive && iconRight && (
           <span className="shrink-0">{iconRight}</span>
         )}

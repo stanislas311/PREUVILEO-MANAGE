@@ -58,7 +58,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialSection = nul
 
   const [activeSection, setActiveSection] = useState<SettingsSectionId | null>(initialSection);
 
-  const canModifySettings = verifierDroit(state.currentUser, 'ADMINISTRATION', 'MODIFICATION');
+  const canModifySettings = verifierDroit(state.currentUser, 'PARAMETRES', 'MODIFICATION');
   const canManageBackups = verifierDroit(state.currentUser, 'SAUVEGARDES', 'MODIFICATION');
 
   const [tauxGestion, setTauxGestion] = useState(state.config.tauxGestionDefaut);

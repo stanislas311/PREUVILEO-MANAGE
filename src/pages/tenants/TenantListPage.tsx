@@ -191,7 +191,7 @@ export const TenantListPage: React.FC = () => {
                       <td className="px-5 py-3.5">
                         {bail ? (
                           <div>
-                            <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
+                            <div className="text-[13px] font-semibold tabular-nums text-slate-900 dark:text-white">
                               {formatFCFA(bail.loyerConvenu)}
                             </div>
                             <div className="text-[12px] text-slate-500">Limite le 10</div>
@@ -208,7 +208,7 @@ export const TenantListPage: React.FC = () => {
                         ) : echeanceMois?.statut === 'SOLDEE' ? (
                           <Badge variant="solde">Soldé</Badge>
                         ) : echeanceMois?.statut === 'PARTIELLE' ? (
-                          <Badge variant="partiel">
+                          <Badge variant="partiel" className="tabular-nums">
                             Partiel · {formatFCFA(echeanceMois.resteDu)}
                           </Badge>
                         ) : (
@@ -296,6 +296,7 @@ export const TenantListPage: React.FC = () => {
           locataires={state.locataires}
           logements={state.logements}
           proprietes={state.proprietes}
+          baux={state.baux}
           defaultLocataireId={leaseForTenant}
         />
       )}

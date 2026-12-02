@@ -1,4 +1,5 @@
 @import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/plus-jakarta-sans/wght.css';
 
 @tailwind base;
 @tailwind components;
@@ -10,7 +11,7 @@
     --z-header: 20;
     --z-overlay: 40;
     --z-dialog: 50;
-    --z-notification: 60;
+    --z-notification: 10000;
 
     /* Fond app type Rentila */
     --background: 210 20% 97%;
@@ -44,6 +45,7 @@
 
     --radius: 0.75rem; /* 12px — coins doux Rentila */
     --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, sans-serif;
+    --font-amount: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', system-ui, sans-serif;
     --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.04);
   }
 
@@ -143,10 +145,27 @@
 
 .tabular-nums,
 .amount,
-[data-amount] {
-  font-family: var(--font-sans);
+[data-amount],
+.font-amount,
+.quittance-amount-box {
+  font-family: var(--font-amount);
   font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
   font-synthesis: none;
+}
+
+.rent-kpi-cell {
+  container-type: inline-size;
+}
+
+.rent-kpi-amount {
+  font-family: var(--font-amount);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  font-weight: 700 !important;
+  letter-spacing: 0;
+  line-height: 1.05;
+  white-space: nowrap;
 }
 
 ::-webkit-scrollbar {

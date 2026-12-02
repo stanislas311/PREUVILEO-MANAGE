@@ -6,6 +6,7 @@ import { RentRevisionModal } from '@/components/modals/RentRevisionModal';
 import { InspectionModal } from '@/components/modals/InspectionModal';
 import { TenantModalForm } from '@/components/modals/TenantModalForm';
 import { LeaseCreateModal } from '@/components/modals/LeaseCreateModal';
+import { UnitLiberationDrawer } from '@/components/modals/UnitLiberationDrawer';
 import { QuittancePreview } from '@/components/rents/QuittancePreview';
 import { formatFCFA } from '@/utils/currency';
 import { formatDateFR, formatMoisAnnee, estEnRetard, joursDeRetard } from '@/utils/dateUtils';
@@ -22,9 +23,12 @@ import {
   Camera,
   Edit,
   ChevronRight,
+  LogOut,
 } from 'lucide-react';
 import { EtatDesLieux, Quittance } from '@/types';
 import { travauxImputesSurCaution } from '@/services/lot3AccountingService';
+import { verifierDroit } from '@/utils/permissions';
+import { getConfigurationPieceIdentite } from '@/services/identityDocumentService';
 import { toast } from 'sonner';
 
 export const TenantDetailPage: React.FC = () => {
@@ -72,6 +76,8 @@ export const TenantDetailPage: React.FC = () => {
   const [showRentRevision, setShowRentRevision] = useState(false);
   const [showInspection, setShowInspection] = useState(false);
   const [showCreateLease, setShowCreateLease] = useState(false);
+  const [showLiberation, setShowLiberation] = useState(false);
+  const [liberationLogementId, setLiberationLogementId] = useState<number | undefined>();
   const [restitutionMsg, setRestitutionMsg] = useState<string | null>(null);
   const [restitutionPreview, setRestitutionPreview] = useState<Quittance | null>(null);
 
@@ -96,6 +102,8 @@ export const TenantDetailPage: React.FC = () => {
       </div>
     );
   }
+
+  const pieceIdentite = getConfigurationPieceIdentite(tenant.typeIdentite);
 
   const handleApplyRentRevision = (nouveauLoyer: number, dateEffet: string, motif: string) => {
     if (!bail) return;
@@ -158,7 +166,13 @@ export const TenantDetailPage: React.FC = () => {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Shield size={14} className="text-slate-400" />
-                {tenant.typeIdentite} : {tenant.numeroIdentite}
+                {pieceIdentite.label} : {tenant.numeroIdentite}
+                {tenant.dateExpirationPiece
+                  ? ` · Expire le ${formatDateFR(tenant.dateExpirationPiece)}`
+                  : ''}
+                {tenant.dateDelivrancePiece
+                  ? ` · Délivrée le ${formatDateFR(tenant.dateDelivrancePiece)}`
+                  : ''}
               </span>
               {tenant.profession && (
                 <span>
@@ -215,7 +229,7 @@ export const TenantDetailPage: React.FC = () => {
                 <div className="grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
                   <div>
                     <div className="text-[11px] text-slate-500">Loyer</div>
-                    <div className="font-semibold text-slate-900 dark:text-white">
+                    <div className="font-semibold tabular-nums text-slate-900 dark:text-white">
                       {formatFCFA(bail.loyerConvenu)}
                     </div>
                   </div>
@@ -231,13 +245,28 @@ export const TenantDetailPage: React.FC = () => {
                     {bail.dateSortie ? ` · Fin : ${formatDateFR(bail.dateSortie)}` : ''}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowRentRevision(true)}
-                  className="text-[12px] font-medium text-[#0071D7] hover:underline"
-                >
-                  Modifier le loyer →
-                </button>
+                <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setShowRentRevision(true)}
+                    className="text-[12px] font-medium text-[#0071D7] hover:underline"
+                  >
+                    Modifier le loyer →
+                  </button>
+                  {verifierDroit(state.currentUser, 'LOCATAIRES', 'MODIFICATION') && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      iconLeft={<LogOut size={14} />}
+                      onClick={() => {
+                        setLiberationLogementId(bail.logementId);
+                        setShowLiberation(true);
+                      }}
+                    >
+                      Libérer le logement
+                    </Button>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="space-y-2">
@@ -621,8 +650,18 @@ export const TenantDetailPage: React.FC = () => {
                   },
                   {
                     icon: <Shield size={18} className="text-[#0071D7]" />,
-                    title: `Pièce d'identité (${tenant.typeIdentite})`,
-                    meta: `N° ${tenant.numeroIdentite}`,
+                    title: `Pièce d'identité (${pieceIdentite.label})`,
+                    meta: [
+                      `N° ${tenant.numeroIdentite}`,
+                      tenant.dateExpirationPiece
+                        ? `Expire le ${formatDateFR(tenant.dateExpirationPiece)}`
+                        : null,
+                      tenant.dateDelivrancePiece
+                        ? `Délivrée le ${formatDateFR(tenant.dateDelivrancePiece)}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · '),
                   },
                 ].map((doc) => (
                   <div
@@ -675,6 +714,7 @@ export const TenantDetailPage: React.FC = () => {
           locataires={state.locataires}
           logements={state.logements}
           proprietes={state.proprietes}
+          baux={state.baux}
           defaultLocataireId={tenant.id}
         />
       )}
@@ -689,6 +729,12 @@ export const TenantDetailPage: React.FC = () => {
           locataireNom={`${tenant.nom} ${tenant.prenom}`}
         />
       )}
+      <UnitLiberationDrawer
+        open={showLiberation}
+        onOpenChange={setShowLiberation}
+        logementId={liberationLogementId}
+        permission="LOCATAIRES"
+      />
       {restitutionPreview && (
         <QuittancePreview
           quittance={restitutionPreview}

@@ -1,6 +1,7 @@
 import type { AppState } from '@/store/useAppStore';
 import type { StatutEcheance } from '@/types';
 import { estEnRetard, formatMoisAnnee, joursDeRetard } from '@/utils/dateUtils';
+import { getStatutLogementDerive } from '@/services/unitLifecycleService';
 
 export interface StatutEcheanceMetric {
   statut: StatutEcheance;
@@ -102,8 +103,12 @@ export function computeDashboardMetrics(state: AppState): DashboardMetrics {
   const totalProprietesRamia = totalProprietes - totalProprietesTiers;
 
   const totalLogements = state.logements.length;
-  const logementsOccupes = state.logements.filter((l) => l.statut === 'OCCUPE').length;
-  const logementsVacants = state.logements.filter((l) => l.statut === 'VACANT').length;
+  const logementsOccupes = state.logements.filter(
+    (l) => getStatutLogementDerive(l, state.baux) === 'OCCUPE'
+  ).length;
+  const logementsVacants = state.logements.filter(
+    (l) => getStatutLogementDerive(l, state.baux) === 'VACANT'
+  ).length;
   const tauxOccupation =
     totalLogements > 0 ? Math.round((logementsOccupes / totalLogements) * 100) : 0;
 
@@ -242,9 +247,22 @@ export function computeDashboardMetrics(state: AppState): DashboardMetrics {
 /** Invariants métier pour tests de cohérence. */
 export function assertOccupationCoherence(state: AppState): string[] {
   const errors: string[] = [];
-  const occupied = state.logements.filter((l) => l.statut === 'OCCUPE');
-  const vacants = state.logements.filter((l) => l.statut === 'VACANT');
   const bauxActifs = state.baux.filter((b) => b.statut === 'ACTIF');
+  const statutsDerives = new Map(
+    state.logements.map((logement) => [
+      logement.id,
+      getStatutLogementDerive(logement, state.baux),
+    ])
+  );
+  const occupied = state.logements.filter(
+    (l) => statutsDerives.get(l.id) === 'OCCUPE'
+  );
+  const vacants = state.logements.filter(
+    (l) => statutsDerives.get(l.id) === 'VACANT'
+  );
+  const enTravaux = state.logements.filter(
+    (l) => statutsDerives.get(l.id) === 'EN_TRAVAUX'
+  );
 
   if (occupied.length !== bauxActifs.length) {
     errors.push(
@@ -252,8 +270,17 @@ export function assertOccupationCoherence(state: AppState): string[] {
     );
   }
 
-  if (occupied.length + vacants.length !== state.logements.length) {
-    errors.push('Somme OCCUPE+VACANT ≠ total logements');
+  if (occupied.length + vacants.length + enTravaux.length !== state.logements.length) {
+    errors.push('Somme OCCUPE+VACANT+EN_TRAVAUX ≠ total logements');
+  }
+
+  for (const logement of state.logements) {
+    const derive = statutsDerives.get(logement.id);
+    if (logement.statut !== derive) {
+      errors.push(
+        `Logement ${logement.code} : statut ${logement.statut} incohérent avec les baux (${derive})`
+      );
+    }
   }
 
   for (const bail of bauxActifs) {
@@ -262,7 +289,7 @@ export function assertOccupationCoherence(state: AppState): string[] {
       errors.push(`Bail #${bail.id} : logement ${bail.logementId} introuvable`);
       continue;
     }
-    if (log.statut !== 'OCCUPE') {
+    if (statutsDerives.get(log.id) !== 'OCCUPE') {
       errors.push(`Bail #${bail.id} actif mais logement ${log.code} n'est pas OCCUPE`);
     }
     const loc = state.locataires.find((l) => l.id === bail.locataireId);

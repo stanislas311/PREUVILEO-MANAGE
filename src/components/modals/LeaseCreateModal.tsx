@@ -6,8 +6,9 @@ import { Button } from '@/components/ui/Button';
 import { formatFCFA } from '@/utils/currency';
 import { validerRepartitionFraisEntree } from '@/utils/financialCalculations';
 import { formatMoisAnnee } from '@/utils/dateUtils';
-import { Locataire, Logement, Propriete } from '@/types';
+import { Bail, Locataire, Logement, Propriete } from '@/types';
 import type { LeaseCreatePayload } from '@/services/leaseService';
+import { getStatutLogementDerive } from '@/services/unitLifecycleService';
 import { toast } from 'sonner';
 
 export type { LeaseCreatePayload };
@@ -19,6 +20,7 @@ interface LeaseCreateModalProps {
   locataires: Locataire[];
   logements: Logement[];
   proprietes: Propriete[];
+  baux: Bail[];
   defaultLocataireId?: number;
   defaultLogementId?: number;
   defaultDateEntree?: string;
@@ -31,6 +33,7 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
   locataires,
   logements,
   proprietes,
+  baux,
   defaultLocataireId,
   defaultLogementId,
   defaultDateEntree = '2026-11-01',
@@ -40,7 +43,8 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
   );
 
   const logementsDisponibles = logements.filter(
-    (l) => l.statut === 'VACANT' || l.id === defaultLogementId
+    (l) =>
+      getStatutLogementDerive(l, baux) === 'VACANT' || l.id === defaultLogementId
   );
 
   const [logementId, setLogementId] = useState<number>(

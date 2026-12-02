@@ -55,9 +55,9 @@ export const Gauge: React.FC<GaugeProps> = ({
         </div>
       </div>
       <div className="text-center">
-        <div className="text-[13px] font-medium text-slate-800 dark:text-slate-200">{label}</div>
+        <div className="tabular-nums text-[13px] font-medium text-slate-800 dark:text-slate-200">{label}</div>
         {sublabel && (
-          <div className="text-[12px] text-slate-500 dark:text-slate-400">{sublabel}</div>
+          <div className="tabular-nums text-[12px] text-slate-500 dark:text-slate-400">{sublabel}</div>
         )}
       </div>
     </div>

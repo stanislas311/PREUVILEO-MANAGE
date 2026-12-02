@@ -6,11 +6,11 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip as RechartsTooltip,
   Legend,
 } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/Badge';
+import { ChartTooltip, ChartTooltipCard } from '@/components/ui/ChartTooltip';
 import { useTheme } from '@/hooks/useTheme';
 import { formatFCFA } from '@/utils/currency';
 import type { SerieMensuellePoint } from '@/utils/dashboardMetrics';
@@ -49,7 +49,7 @@ const RevenusTooltip: React.FC<CustomTooltipProps> = ({ active, payload }) => {
   const taux = point.attendu > 0 ? Math.round((point.encaisse / point.attendu) * 100) : 0;
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] text-slate-800 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+    <ChartTooltipCard>
       <div className="mb-1.5 font-semibold text-slate-900 dark:text-white">
         {point.moisAnnee} · {taux} %
       </div>
@@ -77,7 +77,7 @@ const RevenusTooltip: React.FC<CustomTooltipProps> = ({ active, payload }) => {
           </span>
         </div>
       </div>
-    </div>
+    </ChartTooltipCard>
   );
 };
 
@@ -180,7 +180,7 @@ export const RevenusEncaissementsCard: React.FC<RevenusEncaissementsCardProps> =
                   width={68}
                   tickFormatter={(v) => formatMontantEspace(Number(v))}
                 />
-                <RechartsTooltip content={<RevenusTooltip />} />
+                <ChartTooltip content={<RevenusTooltip />} />
                 <Legend
                   formatter={(value) => (
                     <span className="text-[12px] text-slate-600 dark:text-slate-300">

@@ -2,8 +2,24 @@ import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import {
+  surfaceContentZIndex,
+  surfaceOverlayZIndex,
+  useSurfaceLayer,
+} from '@/lib/surfaceLayers';
 
-const Sheet = DialogPrimitive.Root;
+const SheetOpenContext = React.createContext(false);
+
+const Sheet: React.FC<React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root>> = ({
+  open = false,
+  ...props
+}) => (
+  <SheetOpenContext.Provider value={Boolean(open)}>
+    <DialogPrimitive.Root open={open} {...props} />
+  </SheetOpenContext.Provider>
+);
+Sheet.displayName = 'Sheet';
+
 const SheetTrigger = DialogPrimitive.Trigger;
 const SheetClose = DialogPrimitive.Close;
 const SheetPortal = DialogPrimitive.Portal;
@@ -15,7 +31,7 @@ const SheetOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
   data-sheet-overlay
   className={cn(
-    'fixed inset-0 z-[var(--z-overlay)] bg-slate-950/50 backdrop-blur-sm transition-all duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
+    'fixed inset-0 bg-slate-950/50 backdrop-blur-sm transition-all duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
       className
     )}
     {...props}
@@ -32,12 +48,14 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   SheetContentProps
->(({ side = 'right', className, children, ...props }, ref) => {
+>(({ side = 'right', className, children, style, ...props }, ref) => {
   const returnFocusRef = React.useRef<HTMLElement | null>(null);
+  const isOpen = React.useContext(SheetOpenContext);
+  const surfaceLayer = useSurfaceLayer(isOpen);
 
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay style={{ zIndex: surfaceOverlayZIndex(surfaceLayer) }} />
       <DialogPrimitive.Content
         ref={ref}
         data-ui-sheet
@@ -51,8 +69,9 @@ const SheetContent = React.forwardRef<
             returnFocusRef.current.focus({ preventScroll: true });
           }
         }}
+        style={{ ...style, zIndex: surfaceContentZIndex(surfaceLayer) }}
         className={cn(
-          'fixed inset-y-0 right-0 z-[var(--z-dialog)] flex h-[100dvh] max-h-[100dvh] min-h-0 w-full flex-col overflow-hidden border-l border-slate-200 bg-white p-6 shadow-modal transition ease-in-out duration-250 dark:border-slate-800 dark:bg-slate-900',
+          'fixed inset-y-0 right-0 flex h-[100dvh] max-h-[100dvh] min-h-0 w-full flex-col overflow-hidden border-l border-slate-200 bg-white p-6 shadow-modal transition ease-in-out duration-250 dark:border-slate-800 dark:bg-slate-900',
           side === 'right' ? 'sm:max-w-xl md:max-w-2xl' : '',
           side === 'left' ? 'left-0 right-auto sm:max-w-xl md:max-w-2xl' : '',
           side === 'top' ? 'inset-x-0 bottom-auto h-auto max-h-[100dvh] w-full' : '',

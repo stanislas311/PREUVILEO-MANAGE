@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, Check, Clock3, MapPin, Phone, Plus, UserRound } from 'lucide-react';
+import { CalendarDays, Clock3, MapPin, Phone, Plus, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppStore } from '@/store/useAppStore';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -9,12 +9,12 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
-import { LeaseCreateModal } from '@/components/modals/LeaseCreateModal';
+import { UnitAttributionDrawer } from '@/components/modals/UnitAttributionDrawer';
 import { formatFCFA } from '@/utils/currency';
 import { formatDateFR } from '@/utils/dateUtils';
 import { propertyImage } from '@/data/media';
-import type { Candidat, Locataire, StatutVisite } from '@/types';
-import type { LeaseCreatePayload } from '@/services/leaseService';
+import type { Candidat, StatutVisite } from '@/types';
+import { getStatutLogementDerive } from '@/services/unitLifecycleService';
 import { estProprieteAutorisee } from '@/utils/permissions';
 
 const STATUT_VISITE_LABEL: Record<StatutVisite, string> = {
@@ -24,9 +24,8 @@ const STATUT_VISITE_LABEL: Record<StatutVisite, string> = {
   ACCEPTEE: 'Accord',
 };
 
-interface LeaseTarget {
-  candidatId: number;
-  locataire: Locataire;
+interface AttributionTarget {
+  candidatId?: number;
   logementId: number;
 }
 
@@ -37,38 +36,28 @@ function daysVacant(dateLiberation: string | undefined, reference: string): numb
   return Math.max(0, Math.floor((end - start) / 86_400_000));
 }
 
-function nextMonthStart(date: string): string {
-  const [year, month] = date.split('-').map(Number);
-  const first = new Date(Date.UTC(year, month, 1));
-  return `${first.getUTCFullYear()}-${String(first.getUTCMonth() + 1).padStart(2, '0')}-01`;
-}
-
 export const VacanciesPage: React.FC = () => {
   const {
     state,
     ajouterCandidat,
     modifierStatutVisite,
     encaisserFraisVisite,
-    transformerCandidatEnLocataire,
-    mettreAJourDisponibiliteLogement,
-    addBail,
   } = useAppStore();
   const accessibleUnits = state.logements.filter((unit) =>
     estProprieteAutorisee(state.currentUser, unit.proprieteId)
   );
-  const vacantUnits = accessibleUnits.filter((unit) => unit.statut === 'VACANT');
+  const vacantUnits = accessibleUnits.filter(
+    (unit) => getStatutLogementDerive(unit, state.baux) === 'VACANT'
+  );
   const accessibleCandidates = state.candidats.filter((candidateItem) => {
     const unit = state.logements.find((item) => item.id === candidateItem.logementViseId);
     return Boolean(unit && estProprieteAutorisee(state.currentUser, unit.proprieteId));
   });
-  const accessibleProperties = state.proprietes.filter((property) =>
-    estProprieteAutorisee(state.currentUser, property.id)
-  );
   const [showVisitForm, setShowVisitForm] = useState(false);
   const [feeTarget, setFeeTarget] = useState<Candidat | null>(null);
   const [feeAmount, setFeeAmount] = useState(5000);
   const [feeMode, setFeeMode] = useState<'ESPECES' | 'MOBILE_MONEY'>('ESPECES');
-  const [leaseTarget, setLeaseTarget] = useState<LeaseTarget | null>(null);
+  const [attributionTarget, setAttributionTarget] = useState<AttributionTarget | null>(null);
   const [candidate, setCandidate] = useState({
     nom: '',
     prenom: '',
@@ -84,13 +73,27 @@ export const VacanciesPage: React.FC = () => {
     () =>
       vacantUnits.map((unit) => {
         const property = state.proprietes.find((item) => item.id === unit.proprieteId);
+        const owner = property
+          ? state.proprietaires.find((item) => item.id === property.proprietaireId)
+          : undefined;
+        const candidatsEnCours = state.candidats.filter(
+          (item) => item.logementViseId === unit.id && !item.transformeEnLocataire
+        ).length;
         return {
           unit,
           property,
+          owner,
+          candidatsEnCours,
           days: daysVacant(unit.dateLiberation, state.config.dateReferenceSimulation),
         };
       }),
-    [vacantUnits, state.proprietes, state.config.dateReferenceSimulation]
+    [
+      vacantUnits,
+      state.proprietes,
+      state.proprietaires,
+      state.candidats,
+      state.config.dateReferenceSimulation,
+    ]
   );
 
   const resetVisitForm = () => {
@@ -128,38 +131,16 @@ export const VacanciesPage: React.FC = () => {
     setFeeTarget(null);
   };
 
-  const convertCandidate = (item: Candidat) => {
-    const result = transformerCandidatEnLocataire(item.id);
-    if (!result.success || !result.locataire) {
-      toast.error(result.message ?? 'Le candidat ne peut pas être transformé.');
-      return;
-    }
-    setLeaseTarget({
-      candidatId: item.id,
-      locataire: result.locataire,
-      logementId: item.logementViseId,
-    });
-    toast.success('Candidat créé comme locataire. Le bail est prérempli ci-dessous.');
+  const openVisitForm = (logementViseId?: number) => {
+    setCandidate((current) => ({
+      ...current,
+      logementViseId: logementViseId ?? current.logementViseId,
+    }));
+    setShowVisitForm(true);
   };
 
-  const submitLease = (payload: LeaseCreatePayload) => {
-    try {
-      addBail(payload);
-      toast.success('Bail activé ; le logement est maintenant occupé.');
-      setLeaseTarget(null);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Le bail n’a pas pu être créé.';
-      toast.error(message);
-    }
-  };
-
-  const changeUnitStatus = (unitId: number, vacant: boolean) => {
-    const result = mettreAJourDisponibiliteLogement(unitId, vacant);
-    if (!result.success) {
-      toast.error(result.message ?? 'Le statut du logement n’a pas changé.');
-      return;
-    }
-    toast.success(vacant ? 'Logement marqué vacant.' : 'Logement marqué occupé.');
+  const openAttribution = (logementId: number, candidatId?: number) => {
+    setAttributionTarget({ logementId, candidatId });
   };
 
   return (
@@ -172,7 +153,7 @@ export const VacanciesPage: React.FC = () => {
             variant="accent"
             size="sm"
             iconLeft={<Plus size={15} />}
-            onClick={() => setShowVisitForm(true)}
+            onClick={() => openVisitForm()}
             disabled={!vacantUnits.length}
           >
             Planifier une visite
@@ -187,7 +168,7 @@ export const VacanciesPage: React.FC = () => {
         </div>
         {vacancyCards.length ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {vacancyCards.map(({ unit, property, days }) => (
+            {vacancyCards.map(({ unit, property, owner, candidatsEnCours, days }) => (
               <Card key={unit.id} className="overflow-hidden">
                 <img
                   src={property?.photoUrl || propertyImage(unit.proprieteId)}
@@ -199,7 +180,12 @@ export const VacanciesPage: React.FC = () => {
                     <div>
                       <div className="text-[15px] font-semibold">{unit.designation} · {unit.type}</div>
                       <div className="mt-1 flex items-center gap-1 text-[12px] text-slate-500">
-                        <MapPin size={13} /> {property?.nom ?? 'Propriété'}
+                        <MapPin size={13} /> {property?.nom ?? 'Propriété'} · {property?.localite ?? 'Localité'}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-slate-400">
+                        {owner?.estRamiaGroup
+                          ? 'Propriété de RAMIA GROUP'
+                          : `Propriétaire : ${owner ? `${owner.nom} ${owner.prenom || ''}`.trim() : 'non renseigné'}`}
                       </div>
                     </div>
                     <span className="rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
@@ -220,9 +206,27 @@ export const VacanciesPage: React.FC = () => {
                     <span className="inline-flex items-center gap-1"><CalendarDays size={13} /> Libéré le</span>
                     <span>{unit.dateLiberation ? formatDateFR(unit.dateLiberation) : 'Date non renseignée'}</span>
                   </div>
-                  <Button size="sm" variant="outline" className="w-full" onClick={() => changeUnitStatus(unit.id, false)}>
-                    <Check size={14} className="mr-1" /> Marquer occupé
-                  </Button>
+                  <div className="flex items-center gap-1 text-[11px] text-slate-500">
+                    <UserRound size={12} /> {candidatsEnCours} candidat{candidatsEnCours > 1 ? 's' : ''} en cours
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => openVisitForm(unit.id)}
+                    >
+                      <CalendarDays size={14} className="mr-1" /> Planifier une visite
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      className="flex-1"
+                      onClick={() => openAttribution(unit.id)}
+                    >
+                      <UserRound size={14} className="mr-1" /> Attribuer
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             ))}
@@ -273,19 +277,25 @@ export const VacanciesPage: React.FC = () => {
                           >
                             {Object.entries(STATUT_VISITE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                           </select>
-                          {encaissement && <div className="mt-1 text-[11px] text-emerald-600">Frais encaissés · {formatFCFA(encaissement.montant)}</div>}
+                          {encaissement && <div className="mt-1 tabular-nums text-[11px] text-emerald-600">Frais encaissés · {formatFCFA(encaissement.montant)}</div>}
                           {item.transformeEnLocataire && <div className="mt-1 text-[11px] text-blue-600">Locataire créé</div>}
                         </td>
                         <td className="py-3 text-right">
                           {item.statutVisite === 'ACCEPTEE' && !item.transformeEnLocataire && (
-                            <div className="flex justify-end gap-2">
-                              {!item.encaissementVisiteId ? (
-                                <Button size="sm" variant="outline" onClick={() => setFeeTarget(item)}>Encaisser frais</Button>
-                              ) : (
-                                <Button size="sm" variant="primary" iconLeft={<UserRound size={14} />} onClick={() => convertCandidate(item)}>
-                                  Transformer en locataire
+                            <div className="flex flex-wrap justify-end gap-2">
+                              {!item.encaissementVisiteId && (
+                                <Button size="sm" variant="outline" onClick={() => setFeeTarget(item)}>
+                                  Encaisser frais
                                 </Button>
                               )}
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                iconLeft={<UserRound size={14} />}
+                                onClick={() => openAttribution(item.logementViseId, item.id)}
+                              >
+                                Attribuer ce logement à ce candidat
+                              </Button>
                             </div>
                           )}
                         </td>
@@ -306,17 +316,17 @@ export const VacanciesPage: React.FC = () => {
         <CardContent className="space-y-2">
           {accessibleUnits.map((unit) => {
             const property = state.proprietes.find((item) => item.id === unit.proprieteId);
-            const vacant = unit.statut === 'VACANT';
-            const activeLease = state.baux.some((bail) => bail.logementId === unit.id && bail.statut === 'ACTIF');
+            const derivedStatus = getStatutLogementDerive(unit, state.baux);
+            const vacant = derivedStatus === 'VACANT';
             return (
               <div key={unit.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-2 dark:border-slate-800">
                 <div className="text-[12px]">
                   <span className="font-semibold">{unit.designation}</span>
-                  <span className="ml-2 text-slate-500">{property?.nom} · {unit.statut === 'EN_TRAVAUX' ? 'En travaux' : vacant ? 'Vacant' : 'Occupé'}</span>
+                  <span className="ml-2 text-slate-500">{property?.nom} · {derivedStatus === 'EN_TRAVAUX' ? 'En travaux' : vacant ? 'Vacant' : 'Occupé'}</span>
                 </div>
-                {unit.statut !== 'EN_TRAVAUX' && (
-                  <Button size="sm" variant="ghost" disabled={activeLease && !vacant} onClick={() => changeUnitStatus(unit.id, !vacant)}>
-                    {vacant ? 'Marquer occupé' : 'Marquer vacant'}
+                {vacant && (
+                  <Button size="sm" variant="ghost" onClick={() => openAttribution(unit.id)}>
+                    Attribuer
                   </Button>
                 )}
               </div>
@@ -364,16 +374,13 @@ export const VacanciesPage: React.FC = () => {
         </form>
       </Modal>
 
-      <LeaseCreateModal
-        isOpen={Boolean(leaseTarget)}
-        onClose={() => setLeaseTarget(null)}
-        onSubmit={submitLease}
-        locataires={state.locataires}
-        logements={accessibleUnits}
-        proprietes={accessibleProperties}
-        defaultLocataireId={leaseTarget?.locataire.id}
-        defaultLogementId={leaseTarget?.logementId}
-        defaultDateEntree={nextMonthStart(state.config.dateReferenceSimulation)}
+      <UnitAttributionDrawer
+        open={Boolean(attributionTarget)}
+        onOpenChange={(open) => {
+          if (!open) setAttributionTarget(null);
+        }}
+        defaultLogementId={attributionTarget?.logementId}
+        defaultCandidatId={attributionTarget?.candidatId}
       />
     </div>
   );

@@ -178,7 +178,7 @@ export const QuittancePreview: React.FC<QuittancePreviewProps> = ({
                   </section>
 
                   <footer className="quittance-ticket-footer flex items-end justify-between border-t border-dotted border-[#0872bd] pt-2">
-                    <div className="quittance-advance text-[#0869a9]">
+                    <div className="quittance-advance tabular-nums text-[#0869a9]">
                       <span>Avance : {q.avance !== undefined ? formatFCFA(q.avance) : '/'}</span>
                       <span className="quittance-remainder">Reste : {q.reste !== undefined ? formatFCFA(q.reste) : '/'}</span>
                     </div>

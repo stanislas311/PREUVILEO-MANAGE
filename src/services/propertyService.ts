@@ -1,10 +1,12 @@
 import type {
+  Bail,
   JournalOperation,
   Logement,
   PhotoPropriete,
   Proprietaire,
   Propriete,
 } from '@/types';
+import { getStatutLogementDerive } from '@/services/unitLifecycleService';
 import type {
   NouvellePhotoPropriete,
   PhotoProprieteEntrante,
@@ -226,6 +228,7 @@ export interface ModifierProprieteAvecLogementsParams {
   proprietaires: Proprietaire[];
   proprietes: Propriete[];
   logements: Logement[];
+  baux?: Bail[];
   utilisateurId: number;
   utilisateurNom: string;
   dateHeure?: string;
@@ -243,7 +246,8 @@ export type ResultatModificationPropriete =
 
 function validerLogementsModifies(
   logements: LogementModifieInput[],
-  logementsExistants: Logement[]
+  logementsExistants: Logement[],
+  baux?: Bail[]
 ): string | null {
   if (logements.length === 0) {
     return 'La propriété doit comporter au moins un logement.';
@@ -288,7 +292,10 @@ function validerLogementsModifies(
   }
 
   for (const existant of logementsExistants) {
-    if (existant.statut === 'OCCUPE' && !idsConserves.has(existant.id)) {
+    const statut = baux
+      ? getStatutLogementDerive(existant, baux)
+      : existant.statut;
+    if (statut === 'OCCUPE' && !idsConserves.has(existant.id)) {
       return `Impossible de supprimer le logement occupé « ${existant.designation} ».`;
     }
   }
@@ -320,7 +327,11 @@ export async function modifierProprieteAvecLogements(
   const logementsExistants = params.logements.filter(
     (logement) => logement.proprieteId === params.proprieteId
   );
-  const erreurLogements = validerLogementsModifies(donnees.logements, logementsExistants);
+  const erreurLogements = validerLogementsModifies(
+    donnees.logements,
+    logementsExistants,
+    params.baux
+  );
   if (erreurLogements) {
     return { ok: false, error: erreurLogements };
   }
