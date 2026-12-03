@@ -22,6 +22,7 @@ export const OwnerListPage: React.FC = () => {
     updateProprietaire,
     addMandat,
     chargerProprietaires,
+    chargerProprietesEtLogements,
   } = useAppStore();
 
   const [search, setSearch] = useState('');
@@ -36,10 +37,10 @@ export const OwnerListPage: React.FC = () => {
 
   useEffect(() => {
     if (!isApiConfigured()) return;
-    void chargerProprietaires().catch((error: unknown) => {
-      toast.error(error instanceof Error ? error.message : 'Impossible de charger les propriétaires via l’API.');
+    void Promise.all([chargerProprietaires(), chargerProprietesEtLogements()]).catch((error: unknown) => {
+      toast.error(error instanceof Error ? error.message : 'Impossible de charger les référentiels via l’API.');
     });
-  }, [chargerProprietaires]);
+  }, [chargerProprietaires, chargerProprietesEtLogements]);
 
   const peutModifierProprietaires = verifierDroit(
     state.currentUser,

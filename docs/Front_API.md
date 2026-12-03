@@ -5,7 +5,7 @@ L’API est utilisée uniquement lorsque `VITE_API_URL` est renseignée. Sans ce
 | Module | Connecté dans cette phase | Reste simulé côté front | Manquant côté backend |
 |---|---|---|---|
 | Propriétaires | Liste et création; création d’un mandat via routes existantes. | Liste des mandats et données de propriétés/logements affichées dans la même page. | Modification et archivage logique du propriétaire; liste et modification des mandats. |
-| Propriétés et logements | Non commencé. | Données, photos IndexedDB et écritures restent locales. | Modification/archivage de propriété, modification et suppression logique de logement, photos sur disque et attribution/libération dédiée. |
+| Propriétés et logements | Liste et création de propriétés/logements via l’API. | Photos IndexedDB, données détaillées et mandat restent locaux; transitions attribution/libération continuent par les actions locales. | Modification/archivage de propriété, modification et suppression logique de logement, photos sur disque et endpoints dédiés d’attribution/libération. |
 | Locataires | Non commencé. | Fiches, modifications et pièces d’identité restent locales. | Modification/suppression logique et stockage disque des pièces d’identité. |
 | Baux | Non commencé. | Activation, renouvellement et clôture restent locales au front. | Détails/échéances de bail et transitions répondant complètement aux règles locales de caution et d’avance. |
 | Paiements et quittances | Non commencé. | Encaissement, répartition, annulation et impression restent locales. | Dépôts d’entrée/intégration API des flux d’encaissement dans l’interface. |
@@ -19,3 +19,7 @@ L’API est utilisée uniquement lorsque `VITE_API_URL` est renseignée. Sans ce
 ## Propriétaires — phase 3
 
 Les appels `GET /api/owners` et `POST /api/owners` alimentent la liste et la création. `POST /api/mandates` enregistre un mandat. L’API ne fournit pas encore la modification/archivage des propriétaires ni la lecture/modification des mandats; ces opérations sont refusées en mode API plutôt que présentées comme réussies localement. Les propriétés et logements de la page ne sont pas encore chargés depuis l’API.
+
+## Propriétés et logements — phase 3
+
+`GET /api/properties`, `GET /api/units`, `POST /api/properties` (avec ses logements) et `POST /api/units` sont intégrés. Les modifications de propriété/logement et l’ajout de photos ne sont pas disponibles via l’API; les photos et opérations d’attribution/libération restent locales.

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -11,6 +11,8 @@ import { propertyImage } from '@/data/media';
 import { verifierDroit } from '@/utils/permissions';
 import { formatFCFA } from '@/utils/currency';
 import { getStatutLogementDerive } from '@/services/unitLifecycleService';
+import { isApiConfigured } from '@/api/client';
+import { toast } from 'sonner';
 import {
   ArrowLeft,
   Plus,
@@ -27,9 +29,15 @@ import {
 } from 'lucide-react';
 
 export const PropertyDetailPage: React.FC = () => {
-  const { state, setActiveScreen, addLogement } = useAppStore();
+  const { state, setActiveScreen, addLogement, chargerProprietesEtLogements } = useAppStore();
 
   const propertyId = state.selectedPropertyId || (state.proprietes[0]?.id ?? 1);
+  useEffect(() => {
+    if (!isApiConfigured()) return;
+    void chargerProprietesEtLogements().catch((error: unknown) => {
+      toast.error(error instanceof Error ? error.message : 'Impossible de charger les propriétés via l’API.');
+    });
+  }, [chargerProprietesEtLogements]);
   const property = state.proprietes.find((p) => p.id === propertyId);
   const owner = property ? state.proprietaires.find((p) => p.id === property.proprietaireId) : null;
   const mandat = property ? state.mandats.find((m) => m.proprieteId === property.id && m.actif) : null;

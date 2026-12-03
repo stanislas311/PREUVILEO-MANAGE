@@ -2,7 +2,7 @@ import type { Mandat, Proprietaire } from '@/types';
 import { apiRequest } from './client';
 
 type ApiOwner = {
-  id: number;
+  id: number | string;
   code: string;
   name: string;
   first_name: string | null;
@@ -20,7 +20,7 @@ function decodeOwner(payload: unknown): Proprietaire {
   }
   const row = payload as ApiOwner;
   if (
-    typeof row.id !== 'number'
+    !Number.isSafeInteger(Number(row.id))
     || typeof row.code !== 'string'
     || typeof row.name !== 'string'
     || typeof row.phone !== 'string'
@@ -29,7 +29,7 @@ function decodeOwner(payload: unknown): Proprietaire {
     throw new Error('Réponse propriétaire API invalide.');
   }
   return {
-    id: row.id,
+    id: Number(row.id),
     code: row.code,
     nom: row.name,
     prenom: row.first_name ?? undefined,
@@ -86,6 +86,9 @@ export async function creerProprietaireApi(
 }
 
 export async function creerMandatApi(input: Omit<Mandat, 'id' | 'actif'>): Promise<Mandat> {
+  if (!Number.isSafeInteger(input.tauxCommission)) {
+    throw new Error('L’API accepte uniquement un taux de commission entier.');
+  }
   const response = await apiRequest(
     '/mandates',
     (payload) => {
@@ -94,16 +97,16 @@ export async function creerMandatApi(input: Omit<Mandat, 'id' | 'actif'>): Promi
       }
       const row = (payload as { data: Record<string, unknown> }).data;
       if (
-        typeof row.id !== 'number'
-        || typeof row.owner_id !== 'number'
-        || typeof row.property_id !== 'number'
+        !Number.isSafeInteger(Number(row.id))
+        || !Number.isSafeInteger(Number(row.owner_id))
+        || !Number.isSafeInteger(Number(row.property_id))
       ) {
         throw new Error('Réponse de création du mandat API invalide.');
       }
       return {
-        id: row.id,
-        proprietaireId: row.owner_id,
-        proprieteId: row.property_id,
+        id: Number(row.id),
+        proprietaireId: Number(row.owner_id),
+        proprieteId: Number(row.property_id),
         dateDebut: String(row.start_date),
         dureeMois: Number(row.duration_months),
         dateFin: String(row.end_date),

@@ -2,6 +2,7 @@ import type { Logement, Locataire, Mandat, Proprietaire, Propriete } from '@/typ
 import type { StoreContext } from '../storeContext';
 import { isApiConfigured } from '@/api/client';
 import { chargerProprietairesApi, creerMandatApi, creerProprietaireApi } from '@/api/owners';
+import { creerLogementApi } from '@/api/properties';
 
 export function createReferenceActions(ctx: StoreContext) {
   const chargerProprietaires = async () => {
@@ -87,7 +88,18 @@ export function createReferenceActions(ctx: StoreContext) {
     return newProp;
   };
 
-  const addLogement = (log: Omit<Logement, 'id' | 'code'>) => {
+  const addLogement = async (log: Omit<Logement, 'id' | 'code'>) => {
+    if (isApiConfigured()) {
+      const created = await creerLogementApi(log);
+      ctx.state.logements = [...ctx.state.logements, created];
+      ctx.state.proprietes = ctx.state.proprietes.map((property) =>
+        property.id === created.proprieteId
+          ? { ...property, nombreLogements: property.nombreLogements + 1 }
+          : property
+      );
+      ctx.notify();
+      return created;
+    }
     const newLog: Logement = {
       ...log,
       id: Date.now(),
