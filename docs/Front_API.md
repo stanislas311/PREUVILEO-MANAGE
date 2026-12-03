@@ -7,7 +7,7 @@ L’API est utilisée uniquement lorsque `VITE_API_URL` est renseignée. Sans ce
 | Propriétaires | Liste et création; création d’un mandat via routes existantes. | Liste des mandats et données de propriétés/logements affichées dans la même page. | Modification et archivage logique du propriétaire; liste et modification des mandats. |
 | Propriétés et logements | Liste et création de propriétés/logements via l’API. | Photos IndexedDB, données détaillées et mandat restent locaux; transitions attribution/libération continuent par les actions locales. | Modification/archivage de propriété, modification et suppression logique de logement, photos sur disque et endpoints dédiés d’attribution/libération. |
 | Locataires | Liste et création de fiches via l’API. | Modifications et pièces jointes restent locales; seules les métadonnées des pièces sont envoyées. | Modification/suppression logique et endpoints d’upload/lecture des pièces d’identité stockées sur disque. |
-| Baux | Non commencé. | Activation, renouvellement et clôture restent locales au front. | Détails/échéances de bail et transitions répondant complètement aux règles locales de caution et d’avance. |
+| Baux | Liste, création, renouvellement et clôture utilisent les routes API existantes. | Échéances et détails financiers affichés localement; création de bail ne crée pas les paiements/quittances d’entrée. | Lecture d’échéances et création atomique complète avec paiements, quittances, avance et ventilation des frais. |
 | Paiements et quittances | Non commencé. | Encaissement, répartition, annulation et impression restent locales. | Dépôts d’entrée/intégration API des flux d’encaissement dans l’interface. |
 | Versements | Non commencé. | Calculs de relevé et clôture locale restent simulés. | Aucun manque initial de routes identifié pour génération, validation, relevés et clôture; l’intégration front reste à faire. |
 | Impayés | Non commencé. | Calcul d’éligibilité, frais et historique détaillé restent locaux. | Route de lecture de l’historique des étapes et gestion des frais de procédure. |
@@ -27,3 +27,7 @@ Les appels `GET /api/owners` et `POST /api/owners` alimentent la liste et la cr�
 ## Locataires — phase 3
 
 `GET /api/tenants` et `POST /api/tenants` sont intégrés pour les fiches et les métadonnées CNI/Passeport/Attestation. La lecture backend respecte maintenant le périmètre des propriétés de la session. La modification est refusée en mode API faute de route. Les scans de pièces d’identité restent locaux; aucun transfert de fichier n’est fait.
+
+## Baux — phase 3
+
+`GET /api/leases`, `POST /api/leases`, `POST /api/leases/:id/renew` et `POST /api/leases/:id/close` sont disponibles dans l’adaptateur/store. La création enregistre le bail et ses échéances côté serveur, mais l’endpoint backend ne crée pas les paiements, quittances, avance ou ventilation des frais d’entrée gérés par le flux local; l’interface affiche un avertissement. Les échéances ne sont pas encore chargées par un endpoint front.

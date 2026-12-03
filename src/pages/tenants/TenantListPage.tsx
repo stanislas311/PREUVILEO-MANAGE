@@ -14,13 +14,21 @@ import { isApiConfigured } from '@/api/client';
 import { toast } from 'sonner';
 
 export const TenantListPage: React.FC = () => {
-  const { state, setActiveScreen, addLocataire, updateLocataire, addBail, chargerLocataires } = useAppStore();
+  const {
+    state,
+    setActiveScreen,
+    addLocataire,
+    updateLocataire,
+    addBail,
+    chargerLocataires,
+    chargerBaux,
+  } = useAppStore();
   useEffect(() => {
     if (!isApiConfigured()) return;
-    void chargerLocataires().catch((error: unknown) => {
-      toast.error(error instanceof Error ? error.message : 'Impossible de charger les locataires via l’API.');
+    void Promise.all([chargerLocataires(), chargerBaux()]).catch((error: unknown) => {
+      toast.error(error instanceof Error ? error.message : 'Impossible de charger les locataires et baux via l’API.');
     });
-  }, [chargerLocataires]);
+  }, [chargerLocataires, chargerBaux]);
   const dateRef = state.config.dateReferenceSimulation;
   const dateParts = dateRef.split('-');
   const moisRef = parseInt(dateParts[1], 10);

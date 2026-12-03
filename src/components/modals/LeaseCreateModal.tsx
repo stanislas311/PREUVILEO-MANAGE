@@ -16,7 +16,7 @@ export type { LeaseCreatePayload };
 interface LeaseCreateModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (payload: LeaseCreatePayload) => void;
+  onSubmit: (payload: LeaseCreatePayload) => void | Promise<unknown>;
   locataires: Locataire[];
   logements: Logement[];
   proprietes: Propriete[];
@@ -146,39 +146,44 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
     nombreParties === 3 ? partEntreprise : undefined
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validationFrais.valide) {
       toast.error(validationFrais.message);
       return;
     }
 
-    onSubmit({
-      modeVersementEntree,
-      motifsQuittancesEntree: {
-        combinee: motifsOverrides.combinee ?? motifsSuggérés.combinee,
-        caution: motifsOverrides.caution ?? motifsSuggérés.caution,
-        avance: motifsOverrides.avance ?? motifsSuggérés.avance,
-      },
-      bail: {
-        locataireId: Number(locataireId),
-        logementId: Number(logementId),
-        dateEntree,
-        dateSortie: dateSortie ? dateSortie : undefined,
-        loyerConvenu: Number(loyerConvenu),
-        moisCaution: Number(moisCaution),
-        montantCaution: Number(montantCaution),
-        moisAvance: Number(moisAvance),
-        montantAvance: Number(montantAvance),
-        fraisEntree: Number(montantFraisEntreeTotal),
-      },
-      fraisEntreeSplit: {
-        nombreParties,
-        partDemarcheur,
-        partProprietaire,
-        partEntreprise: nombreParties === 3 ? partEntreprise : undefined,
-      },
-    });
+    try {
+      await onSubmit({
+        modeVersementEntree,
+        motifsQuittancesEntree: {
+          combinee: motifsOverrides.combinee ?? motifsSuggérés.combinee,
+          caution: motifsOverrides.caution ?? motifsSuggérés.caution,
+          avance: motifsOverrides.avance ?? motifsSuggérés.avance,
+        },
+        bail: {
+          locataireId: Number(locataireId),
+          logementId: Number(logementId),
+          dateEntree,
+          dateSortie: dateSortie ? dateSortie : undefined,
+          loyerConvenu: Number(loyerConvenu),
+          moisCaution: Number(moisCaution),
+          montantCaution: Number(montantCaution),
+          moisAvance: Number(moisAvance),
+          montantAvance: Number(montantAvance),
+          fraisEntree: Number(montantFraisEntreeTotal),
+        },
+        fraisEntreeSplit: {
+          nombreParties,
+          partDemarcheur,
+          partProprietaire,
+          partEntreprise: nombreParties === 3 ? partEntreprise : undefined,
+        },
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Impossible d’activer le bail.');
+      return;
+    }
     onClose();
   };
 

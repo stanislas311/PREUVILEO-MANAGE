@@ -8,6 +8,14 @@ import {
   type UnitLifecycleSnapshot,
 } from '@/services/unitLifecycleService';
 import type { StoreContext } from '../storeContext';
+import { isApiConfigured } from '@/api/client';
+import {
+  chargerBauxApi,
+  cloturerBailApi,
+  creerBailApi,
+  renouvelerBailApi,
+} from '@/api/leases';
+import { toast } from 'sonner';
 
 export function createLifecycleActions(ctx: StoreContext) {
   const buildLifecycleSnapshot = (): UnitLifecycleSnapshot => ({
@@ -109,9 +117,20 @@ export function createLifecycleActions(ctx: StoreContext) {
     };
   };
 
-  const addBail = (
+  const addBail = async (
     payload: LeaseCreatePayload | Omit<Bail, 'id' | 'statut' | 'dateCreation'>
   ) => {
+    if (isApiConfigured()) {
+      const bailData = 'bail' in payload ? payload.bail : payload;
+      const created = await creerBailApi(bailData);
+      ctx.state.baux = [...ctx.state.baux, created];
+      ctx.state.logements = ctx.state.logements.map((unit) =>
+        unit.id === created.logementId ? { ...unit, statut: 'OCCUPE' } : unit
+      );
+      ctx.notify();
+      toast.warning('Le bail est créé sur le serveur; les paiements, quittances et justificatifs financiers d’entrée restent à enregistrer.');
+      return created;
+    }
     const bailData = 'bail' in payload ? payload.bail : payload;
     const result = attribuerLogement({
       logementId: bailData.logementId,
@@ -137,6 +156,31 @@ export function createLifecycleActions(ctx: StoreContext) {
     return result.bail;
   };
 
+  const chargerBaux = async () => {
+    if (!isApiConfigured()) return;
+    ctx.state.baux = await chargerBauxApi();
+    ctx.notify();
+  };
+
+  const renouvelerBail = async (id: number, dateSortie: string) => {
+    await renouvelerBailApi(id, dateSortie);
+    await chargerBaux();
+  };
+
+  const cloturerBail = async (id: number, dateSortie?: string) => {
+    await cloturerBailApi(id, dateSortie);
+    await chargerBaux();
+    if (isApiConfigured()) {
+      const closed = ctx.state.baux.find((lease) => lease.id === id);
+      if (closed) {
+        ctx.state.logements = ctx.state.logements.map((unit) =>
+          unit.id === closed.logementId ? { ...unit, statut: 'VACANT' } : unit
+        );
+        ctx.notify();
+      }
+    }
+  };
+
   const ensureMonthOpen = (mois?: number, annee?: number) => {
     const [yDef, mDef] = ctx.state.config.dateReferenceSimulation.split('-').map(Number);
     const m = mois ?? mDef;
@@ -157,6 +201,9 @@ export function createLifecycleActions(ctx: StoreContext) {
     attribuerLogement,
     libererLogement,
     addBail,
+    chargerBaux,
+    renouvelerBail,
+    cloturerBail,
     ensureMonthOpen,
   };
 }
