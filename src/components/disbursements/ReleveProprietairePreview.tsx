@@ -148,12 +148,12 @@ export const ReleveProprietairePreview: React.FC<ReleveProprietairePreviewProps>
 
             <div className="relative z-10 space-y-6">
               {/* En-tête du relevé avec logo officiel */}
-              <div className="flex items-start justify-between border-b border-slate-200 pb-5 dark:border-slate-700">
+              <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-700">
                 <div className="flex items-start gap-3.5">
                   <img
                     src={ramiaLogo}
-                    alt="RAMIA GROUP"
-                    className="h-12 w-auto object-contain"
+                    alt={state.config.nomAgence}
+                    className="h-14 w-auto shrink-0 object-contain"
                   />
                   <div>
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-[#0071D7]">
@@ -162,8 +162,11 @@ export const ReleveProprietairePreview: React.FC<ReleveProprietairePreviewProps>
                     <div className="text-[17px] font-semibold text-slate-900 dark:text-white">
                       {state.config.nomAgence}
                     </div>
-                    <div className="text-[12px] text-slate-500">
-                      Gestion de Patrimoine Immobilier · {state.config.localite}, Côte d&apos;Ivoire
+                    <div className="text-[11.5px] text-slate-500">
+                      {state.config.adresseAgence} · {state.config.localite}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      CC N° {state.config.ccAgence} · RCCM : {state.config.rccmAgence} · Tél. {state.config.telephoneAgence}
                     </div>
                   </div>
                 </div>
@@ -355,16 +358,16 @@ export const ReleveProprietairePreview: React.FC<ReleveProprietairePreviewProps>
             </div>
 
             {/* Zone de signature et cachet */}
-            <div className="relative z-10 mt-10 pt-6 border-t border-slate-200 text-[12px] text-slate-500 dark:border-slate-700 flex justify-between items-end">
+            <div className="report-footer-signature relative z-10 mt-10 pt-6 border-t border-slate-200 text-[12px] text-slate-500 dark:border-slate-700 flex justify-between items-end">
               <div>
                 <div>Document établi par {state.config.nomAgence}</div>
                 <div className="text-[11px] text-slate-400">
-                  Bonoua · Tél. +225 07 00 00 00 00 · RCCM CI-BOU-2024-B-01
+                  {state.config.localite} · Tél. {state.config.telephoneAgence} · CC {state.config.ccAgence} · RCCM {state.config.rccmAgence}
                 </div>
               </div>
               <div className="text-right">
                 <div className="font-medium text-slate-700 dark:text-slate-300">
-                  Pour RAMIA GROUP SARLU / La Direction
+                  Pour {state.config.nomAgence} / La Direction
                 </div>
                 <div className="mt-3 h-16 w-48 border-b border-dashed border-slate-300 dark:border-slate-600 inline-block" />
                 <div className="text-[10px] text-slate-400">Signature & Cachet officiel</div>

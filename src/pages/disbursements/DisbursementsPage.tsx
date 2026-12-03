@@ -1,38 +1,25 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-} from 'recharts';
 import { useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/hooks/useTheme';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ChartTooltip } from '@/components/ui/ChartTooltip';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { ReleveProprietairePreview } from '@/components/disbursements/ReleveProprietairePreview';
 import { formatFCFA } from '@/utils/currency';
 import { formatMoisAnnee } from '@/utils/dateUtils';
 import {
-  AlertTriangle,
-  ArrowUpRight,
-  Building2,
   CalendarClock,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   FileText,
-  Info,
   Lock,
   RotateCcw,
-  Wallet,
-  Wrench,
 } from 'lucide-react';
+import { DisbursementAnalytics } from './DisbursementAnalytics';
+import { DisbursementsCloseMonthModal } from './DisbursementsCloseMonthModal';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import type { ModePaiement } from '@/types';
@@ -280,163 +267,16 @@ export const DisbursementsPage: React.FC = () => {
         </div>
       )}
 
-      {/* 3. Grille des 4 KPI financiers dynamiques du mois */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* KPI 1 : Loyers encaissés */}
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Loyers encaissés
-            </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              <Wallet size={16} />
-            </div>
-          </div>
-          <div className="mt-2 text-xl font-bold tabular-nums text-slate-900 dark:text-white">
-            {formatFCFA(summary.totalLoyersEncaisses)}
-          </div>
-          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Collecte brute propriétaires tiers
-          </p>
-        </div>
-
-        {/* KPI 2 : Frais d'agence */}
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Frais d'agence
-            </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/10 text-[#0071D7] dark:text-[#7DC4FB]">
-              <Building2 size={16} />
-            </div>
-          </div>
-          <div className="mt-2 text-xl font-bold tabular-nums text-slate-700 dark:text-slate-300">
-            − {formatFCFA(summary.totalFraisAgence)}
-          </div>
-          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Commissions selon mandats actifs
-          </p>
-        </div>
-
-        {/* KPI 3 : Travaux déduits */}
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Travaux déduits
-            </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
-              <Wrench size={16} />
-            </div>
-          </div>
-          <div className="mt-2 text-xl font-bold tabular-nums text-slate-700 dark:text-slate-300">
-            {summary.totalTravaux > 0 ? `− ${formatFCFA(summary.totalTravaux)}` : '0 FCFA'}
-          </div>
-          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            {summary.totalTravaux > 0 ? 'Imputés sur les loyers du mois' : 'Aucun travail déductible ce mois'}
-          </p>
-        </div>
-
-        {/* KPI 4 : Net total à verser */}
-        <div className="relative overflow-hidden rounded-2xl border-2 border-[#FC5A0F]/30 bg-gradient-to-br from-orange-50/50 via-white to-transparent p-4 shadow-sm dark:border-[#FC5A0F]/40 dark:from-orange-950/20 dark:via-slate-900 dark:to-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#FC5A0F]">
-              Net total à verser
-            </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FC5A0F]/15 text-[#FC5A0F]">
-              <ArrowUpRight size={16} />
-            </div>
-          </div>
-          <div className="mt-2 text-xl font-extrabold tabular-nums text-[#FC5A0F]">
-            {formatFCFA(summary.totalNetAVerser)}
-          </div>
-          <div className="mt-1 flex items-center justify-between text-[11px]">
-            <span className="text-slate-500 dark:text-slate-400">{summary.nbVersements} versement(s)</span>
-            <span className={cn(
-              "font-semibold",
-              aVerser.length > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
-            )}>
-              {aVerser.length > 0 ? `${aVerser.length} en attente` : 'Tout versé'}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. Graphique professionnel de répartition par propriétaire */}
-      <Card className="border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 shadow-sm rounded-2xl">
-        <CardHeader className="border-b border-slate-100 pb-3.5 dark:border-slate-800">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div>
-              <CardTitle className="text-[15px] font-semibold text-slate-900 dark:text-white">
-                Répartition des versements par propriétaire
-              </CardTitle>
-              <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Comparatif des montants nets dus et des montants déjà réglés pour {formatMoisAnnee(mois, annee)}
-              </p>
-            </div>
-            <div className="flex items-center gap-4 text-[12px]">
-              <div className="flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-md bg-[#FC5A0F]" />
-                <span className="tabular-nums text-slate-600 dark:text-slate-300">À verser ({formatFCFA(totalRestantAVerser)})</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-md bg-[#0071D7]" />
-                <span className="tabular-nums text-slate-600 dark:text-slate-300">Versé ({formatFCFA(totalDejaVerse)})</span>
-              </div>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="h-[260px] p-4 sm:p-5">
-          {chartByOwner.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-slate-400 dark:text-slate-500">
-              <CalendarClock size={32} className="opacity-40" />
-              <p className="text-[13px]">Aucun versement n’est éligible pour ce mois.</p>
-            </div>
-          ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartByOwner} barGap={6} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#334155' : '#F1F5F9'} vertical={false} />
-                <XAxis
-                  dataKey="name"
-                  fontSize={11}
-                  tickLine={false}
-                  stroke={isDark ? '#94A3B8' : '#64748B'}
-                  tick={{ fill: isDark ? '#94A3B8' : '#64748B' }}
-                />
-                <YAxis
-                  fontSize={11}
-                  tickLine={false}
-                  width={55}
-                  stroke={isDark ? '#94A3B8' : '#64748B'}
-                  tick={{ fill: isDark ? '#94A3B8' : '#64748B' }}
-                  tickFormatter={(v) => `${Math.round(v / 1000)}k`}
-                />
-                <ChartTooltip
-                  formatter={(val, name) => [
-                    `${Number(val || 0).toLocaleString('fr-FR')} FCFA`,
-                    name === 'aVerser' ? 'À verser' : 'Déjà versé',
-                  ]}
-                />
-                <Bar
-                  dataKey="aVerser"
-                  name="aVerser"
-                  fill="#FC5A0F"
-                  radius={[6, 6, 0, 0]}
-                  maxBarSize={44}
-                  isAnimationActive={false}
-                />
-                <Bar
-                  dataKey="verse"
-                  name="verse"
-                  fill="#0071D7"
-                  radius={[6, 6, 0, 0]}
-                  maxBarSize={44}
-                  isAnimationActive={false}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </CardContent>
-      </Card>
+      <DisbursementAnalytics
+        summary={summary}
+        chartByOwner={chartByOwner}
+        aVerserCount={aVerser.length}
+        totalRestantAVerser={totalRestantAVerser}
+        totalDejaVerse={totalDejaVerse}
+        mois={mois}
+        annee={annee}
+        isDark={isDark}
+      />
 
       {/* 5. Tableau moderne des versements propriétaires */}
       <Card className="border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 shadow-sm rounded-2xl overflow-hidden">
@@ -695,121 +535,24 @@ export const DisbursementsPage: React.FC = () => {
         />
       )}
 
-      {/* Fenêtre de confirmation de clôture du mois */}
-      <Modal
+      <DisbursementsCloseMonthModal
         isOpen={isClotureModalOpen}
         onClose={() => setIsClotureModalOpen(false)}
-        title={`Clôturer le mois de ${formatMoisAnnee(mois, annee)}`}
-        subtitle="Validation comptable officielle · Totaux figés"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setIsClotureModalOpen(false)}>
-              Annuler
-            </Button>
-            <Button
-              variant="accent"
-              iconLeft={<Lock size={14} />}
-              onClick={() => {
-                const r = cloturerMois(mois, annee);
-                if (!r.success) {
-                  toast.error(r.message);
-                } else {
-                  toast.success(`Mois de ${formatMoisAnnee(mois, annee)} clôturé avec succès`);
-                  setIsClotureModalOpen(false);
-                }
-              }}
-            >
-              Confirmer la clôture
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4 text-[13px]">
-          {/* Moment propice de clôture */}
-          <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-blue-900 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">
-            <div className="flex items-start gap-2.5">
-              <Info className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" size={16} />
-              <p className="leading-relaxed">
-                <span className="font-semibold">Quand clôturer ?</span> La clôture d&apos;un mois s&apos;effectue une fois les versements du mois enregistrés (généralement avant le 15 du mois suivant).
-              </p>
-            </div>
-          </div>
-
-          {/* Avertissement si versements restants */}
-          {aVerser.length > 0 ? (
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-              <div className="flex items-start gap-2.5">
-                <AlertTriangle className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" size={16} />
-                <div>
-                  <div className="font-semibold text-amber-900 dark:text-amber-100">
-                    Avertissement : versements non encore enregistrés
-                  </div>
-                  <p className="mt-0.5 text-[12px] leading-relaxed">
-                    Attention : il reste actuellement <span className="font-bold">{aVerser.length} versement(s) non enregistré(s)</span> pour ce mois, pour un montant de <span className="font-bold tabular-nums">{formatFCFA(totalRestantAVerser)}</span>.
-                  </p>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">
-              <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" size={16} />
-                <p className="text-[12px] leading-relaxed">
-                  Tous les versements du mois ont déjà été enregistrés et validés.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Résumé du mois */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-900/50">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Résumé financier du mois ({formatMoisAnnee(mois, annee)})
-            </div>
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-slate-600 dark:text-slate-400">Loyers encaissés</span>
-                <span className="tabular-nums font-medium text-slate-900 dark:text-white">
-                  {formatFCFA(summary.totalLoyersEncaisses)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-600 dark:text-slate-400">Frais d&apos;agence</span>
-                <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
-                  − {formatFCFA(summary.totalFraisAgence)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-600 dark:text-slate-400">Travaux déduits</span>
-                <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
-                  {summary.totalTravaux > 0 ? `− ${formatFCFA(summary.totalTravaux)}` : '0 FCFA'}
-                </span>
-              </div>
-              <div className="flex justify-between border-t border-slate-200 pt-2 dark:border-slate-700">
-                <span className="font-semibold text-slate-900 dark:text-white">Total à verser</span>
-                <span className="tabular-nums font-bold text-[#FC5A0F]">
-                  {formatFCFA(summary.totalNetAVerser)}
-                </span>
-              </div>
-              <div className="flex justify-between border-t border-dashed border-slate-200 pt-2 text-[12px] dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">Versements restant à faire</span>
-                <span className={cn(
-                  "tabular-nums font-semibold",
-                  aVerser.length > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
-                )}>
-                  {aVerser.length} versement(s) restant(s) · {formatFCFA(totalRestantAVerser)}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Conséquence de la clôture */}
-          <div className="rounded-lg border border-slate-200 bg-white p-3 text-[12px] text-slate-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
-            <span className="font-semibold text-slate-900 dark:text-white">Conséquence :</span>{' '}
-            Les chiffres du mois seront définitivement figés pour la comptabilité. Une correction restera possible ensuite mais sera obligatoirement justifiée par un motif et tracée au journal d&apos;audit.
-          </div>
-        </div>
-      </Modal>
+        onConfirm={() => {
+          const r = cloturerMois(mois, annee);
+          if (!r.success) {
+            toast.error(r.message);
+          } else {
+            toast.success(`Mois de ${formatMoisAnnee(mois, annee)} clôturé avec succès`);
+            setIsClotureModalOpen(false);
+          }
+        }}
+        mois={mois}
+        annee={annee}
+        aVerserCount={aVerser.length}
+        totalRestantAVerser={totalRestantAVerser}
+        summary={summary}
+      />
     </div>
   );
 };
