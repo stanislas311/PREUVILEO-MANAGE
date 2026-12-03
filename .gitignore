@@ -8,3 +8,9 @@ captures/*
 captures/ui-audit/*
 !captures/ui-audit/contact-*.png
 .vscode/
+.env
+!.env.example
+backend/.env
+backend/dist/
+
+backend/uploads/
