@@ -26,7 +26,9 @@ const WorkOrderPage = lazy(() => import('@/pages/works/WorkOrderPage').then((mod
 const ArrearsPage = lazy(() => import('@/pages/arrears/ArrearsPage').then((module) => ({ default: module.ArrearsPage })));
 const VacanciesPage = lazy(() => import('@/pages/vacancies/VacanciesPage').then((module) => ({ default: module.VacanciesPage })));
 const ReportsPage = lazy(() => import('@/pages/reports/ReportsPage').then((module) => ({ default: module.ReportsPage })));
-const DesignSystemPage = lazy(() => import('@/pages/design-system/DesignSystemPage').then((module) => ({ default: module.DesignSystemPage })));
+const DesignSystemPage = import.meta.env.DEV
+  ? lazy(() => import('@/pages/design-system/DesignSystemPage').then((module) => ({ default: module.DesignSystemPage })))
+  : null;
 const ForcePasswordChangePage = lazy(() => import('@/pages/auth/ForcePasswordChangePage').then((module) => ({ default: module.ForcePasswordChangePage })));
 
 const screenTitles: Record<string, string> = {
@@ -106,7 +108,7 @@ function ActivePage({ screen, user }: { screen: string; user: Utilisateur | null
     case 'reports':
       return <ReportsPage />;
     case 'design_system':
-      return <DesignSystemPage />;
+      return DesignSystemPage ? <DesignSystemPage /> : <DashboardPage />;
     default:
       return <DashboardPage />;
   }
@@ -149,6 +151,7 @@ export const App: React.FC = () => {
   useTheme();
 
   const isDesignSystemUrl =
+    import.meta.env.DEV &&
     typeof window !== 'undefined' &&
     (new URLSearchParams(window.location.search).get('screen') === 'design-system' ||
       window.location.hash === '#design-system');
@@ -171,7 +174,7 @@ export const App: React.FC = () => {
           style={{ zIndex: 'var(--z-notification)' }}
         />
         <AnimatePresence mode="wait">
-          {isDesignSystemUrl ? (
+          {isDesignSystemUrl && DesignSystemPage ? (
             <PageTransition key="design-system" screenKey="design-system" className="h-full">
               <Suspense fallback={<PageLoading />}>
                 <DesignSystemPage />

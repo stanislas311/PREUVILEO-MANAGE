@@ -47,7 +47,7 @@
 
 .quittance-amount-box {
   border: 1px solid #0869a9;
-  padding: 2px 5px;
+  padding: 2px 7px;
   white-space: nowrap;
 }
 
@@ -158,13 +158,96 @@
 }
 
 /* ==========================================================================
-   STYLES D'IMPRESSION A4 STRICTS (QUITTANCES & RELEVÉS PROPRIÉTAIRES)
+   FEUILLE A4 RAPPORT (APERÇU ÉCRAN & IMPRESSION)
+   ========================================================================== */
+
+.report-sheet {
+  width: 100%;
+  max-width: 210mm;
+  margin: 0 auto;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: Arial, Helvetica, 'Liberation Sans', sans-serif;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.report-sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-size: 9pt;
+}
+
+.report-sheet-table thead {
+  display: table-header-group;
+}
+
+.report-sheet-table tfoot {
+  display: table-footer-group;
+}
+
+.report-sheet-table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.report-sheet-table th {
+  background: #eff6ff;
+  color: #0f294a;
+  border-top: 1px solid #93c5fd;
+  border-bottom: 1.5px solid #0071d7;
+  border-left: 1px solid #dbeafe;
+  border-right: 1px solid #dbeafe;
+  padding: 7px 8px;
+  font-size: 8pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+
+.report-sheet-table td {
+  border: 1px solid #e2e8f0;
+  padding: 6.5px 8px;
+  color: #1e293b;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.report-sheet-table tbody tr:nth-child(even) td {
+  background: #f8fafc;
+}
+
+.report-sheet-table tfoot td {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-top: 1.5px solid #64748b;
+  border-bottom: 1.5px solid #64748b;
+  padding: 7.5px 8px;
+  font-weight: 700;
+}
+
+.report-sheet-table .cell-numeric {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-sheet-table .cell-center {
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   STYLES D'IMPRESSION A4 STRICTS (QUITTANCES, RELEVÉS, COURRIERS & RAPPORTS)
    ========================================================================== */
 
 @media print {
   @page {
     size: A4 portrait;
-    margin: 12mm 15mm 12mm 15mm;
+    margin: 12mm 14mm 12mm 14mm;
   }
 
   html,
@@ -174,85 +257,143 @@
     height: auto !important;
     min-height: 0 !important;
     overflow: visible !important;
-    background: #fff !important;
-  }
-
-  body * {
-    visibility: hidden !important;
+    background: #ffffff !important;
   }
 
   [data-print-root],
   [data-print-root] * {
     visibility: visible !important;
+    font-family: Arial, Helvetica, 'Liberation Sans', sans-serif !important;
+    font-feature-settings: normal !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   [data-print-root] {
-    position: absolute !important;
-    inset: 0 auto auto 0 !important;
+    position: static !important;
     display: block !important;
-    width: 180mm !important;
-    max-width: 180mm !important;
-    margin: 0 !important;
+    width: 100% !important;
+    max-width: 182mm !important;
+    margin: 0 auto !important;
     padding: 0 !important;
-    color: #172033 !important;
-    background: #fff !important;
-    font-family: Inter, Arial, sans-serif !important;
+    color: #0f172a !important;
+    background: #ffffff !important;
     font-size: 9pt !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  /* Isolation contre le mode sombre : toujours imprimer sur papier blanc lisible */
+  .dark [data-print-root],
+  [data-print-root].dark\:bg-slate-900 {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  .dark [data-print-root] .dark\:text-white,
+  .dark [data-print-root] .dark\:text-slate-100,
+  .dark [data-print-root] .dark\:text-slate-200 {
+    color: #0f172a !important;
+  }
+
+  .dark [data-print-root] .dark\:text-slate-300,
+  .dark [data-print-root] .dark\:text-slate-400,
+  .dark [data-print-root] .dark\:text-slate-500 {
+    color: #475569 !important;
+  }
+
+  .dark [data-print-root] .dark\:bg-slate-900,
+  .dark [data-print-root] .dark\:bg-slate-900\/60,
+  .dark [data-print-root] .dark\:bg-slate-800\/40,
+  .dark [data-print-root] .dark\:bg-slate-800\/50,
+  .dark [data-print-root] .dark\:bg-slate-800\/60 {
+    background: #f8fafc !important;
+  }
+
+  .dark [data-print-root] .dark\:border-slate-700,
+  .dark [data-print-root] .dark\:border-slate-800,
+  .dark [data-print-root] .dark\:divide-slate-800 {
+    border-color: #cbd5e1 !important;
+  }
+
+  .dark [data-print-root] .dark\:text-red-400 {
+    color: #b42318 !important;
+  }
+
+  .dark [data-print-root] .dark\:text-amber-400,
+  .dark [data-print-root] .dark\:text-amber-200 {
+    color: #92400e !important;
+  }
+
+  .dark [data-print-root] .dark\:bg-amber-950\/30 {
+    background: #fffbeb !important;
+  }
+
+  .dark [data-print-root] .dark\:border-amber-900\/60 {
+    border-color: #fcd34d !important;
+  }
+
+  .dark [data-print-root] .dark\:text-emerald-400 {
+    color: #047857 !important;
+  }
+
+  .dark [data-print-root] .dark\:text-\[\#38A4F8\] {
+    color: #0071d7 !important;
   }
 
   .report-print-active {
     display: block !important;
-    width: 180mm !important;
-    max-width: 180mm !important;
+    width: 100% !important;
+    max-width: 182mm !important;
     padding: 0 !important;
-    color: #172033 !important;
-    background: #fff !important;
-    font-family: Inter, Arial, sans-serif !important;
+    color: #0f172a !important;
+    background: #ffffff !important;
     font-size: 9pt !important;
   }
 
-  .report-print-active h1 {
-    margin: 0 0 6mm !important;
-    color: #07599f !important;
-    font-size: 17pt !important;
-    font-weight: 700 !important;
-  }
-
-  .report-print-active table {
+  .report-sheet {
     width: 100% !important;
-    border-collapse: collapse !important;
+    max-width: 182mm !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
   }
 
-  .report-print-active th,
-  .report-print-active td {
-    border: 0.2mm solid #cbd5e1 !important;
-    padding: 2mm !important;
-    text-align: left !important;
-    vertical-align: top !important;
+  .report-kpi-grid {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 
-  .report-print-active th {
-    background: #eff6ff !important;
-    font-weight: 700 !important;
+  .report-footer-signature {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 
-  .report-print-summary {
-    display: grid !important;
-    gap: 2mm !important;
-    margin-bottom: 5mm !important;
-    font-weight: 600 !important;
+  .report-sheet-table th {
+    padding: 2mm 2.2mm !important;
+    font-size: 7.5pt !important;
+  }
+
+  .report-sheet-table td {
+    padding: 1.8mm 2.2mm !important;
+    font-size: 8.2pt !important;
+  }
+
+  .report-sheet-table tfoot td {
+    padding: 2.2mm 2.2mm !important;
+    font-size: 8.5pt !important;
   }
 
   #quittance-print-stack {
-    position: absolute !important;
-    top: 0 !important;
-    left: 0 !important;
+    position: static !important;
     display: flex !important;
     width: 180mm !important;
     max-width: 180mm !important;
     flex-direction: column !important;
     gap: 5mm !important;
-    margin: 0 !important;
+    margin: 0 auto !important;
     padding: 0 !important;
   }
 
@@ -269,7 +410,7 @@
     page-break-inside: avoid !important;
     break-inside: avoid !important;
     color: #172033 !important;
-    background: #fff !important;
+    background: #ffffff !important;
   }
 
   .quittance-ticket-inner {
@@ -282,7 +423,7 @@
   }
 
   .quittance-agency-name {
-    font-size: 15pt !important;
+    font-size: 14pt !important;
   }
 
   .quittance-agency-activities {
@@ -296,13 +437,13 @@
   }
 
   .quittance-number-block {
-    min-width: 42mm !important;
+    min-width: 44mm !important;
     font-size: 8pt !important;
   }
 
   .quittance-ticket-title {
     margin: 2mm 0 1mm !important;
-    font-size: 13pt !important;
+    font-size: 12.5pt !important;
     letter-spacing: 0.4pt !important;
   }
 
@@ -343,19 +484,6 @@
   button,
   .modal-backdrop {
     display: none !important;
-  }
-
-  body {
-    background: #FFFFFF !important;
-    color: #000000 !important;
-    font-size: 11pt !important;
-    line-height: 1.4 !important;
-  }
-
-  #root {
-    display: block !important;
-    height: auto !important;
-    overflow: visible !important;
   }
 
   .print-container {

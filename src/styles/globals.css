@@ -188,25 +188,35 @@
   }
 }
 
-/* Règle d'impression A4 stricte (Point A.6) */
+/* Règle d'impression A4 stricte */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 12mm 15mm;
+    margin: 12mm 14mm;
   }
 
-  /* Masquer l'ensemble de l'interface hôte */
-  header,
-  nav,
-  aside,
-  footer,
-  .print\\:hidden,
+  :root,
+  .dark {
+    --font-sans: Arial, Helvetica, 'Liberation Sans', sans-serif;
+    --font-amount: Arial, Helvetica, 'Liberation Sans', sans-serif;
+  }
+
+  /* Masquer l'ensemble de l'interface hôte hors document imprimable */
+  #root header,
+  #root nav,
+  #root aside,
+  #root footer,
+  .print\:hidden,
   [data-print-hide="true"],
   button {
     display: none !important;
   }
 
-  /* Déverrouiller le conteneur modal */
+  body:has([data-print-root]) > *:not(:has([data-print-root])):not([data-print-root]) {
+    display: none !important;
+  }
+
+  /* Déverrouiller les conteneurs viewport & modal */
   .fixed.inset-0 {
     position: static !important;
     background: transparent !important;
@@ -215,12 +225,18 @@
   }
 
   [data-modal-overlay] {
+    position: static !important;
     display: block !important;
+    width: auto !important;
+    height: auto !important;
+    padding: 0 !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
   }
 
   [data-ui-modal] {
     position: static !important;
-    width: auto !important;
+    width: 100% !important;
     max-width: none !important;
     max-height: none !important;
     min-height: 0 !important;
@@ -239,11 +255,31 @@
     box-shadow: none !important;
   }
 
+  html,
   body {
-    background: white !important;
-    color: black !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
     overflow: visible !important;
-    font-size: 11pt !important;
+    font-family: Arial, Helvetica, 'Liberation Sans', sans-serif !important;
+    font-size: 10pt !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .tabular-nums,
+  .amount,
+  [data-amount],
+  .font-amount,
+  .rent-kpi-amount,
+  .quittance-amount-box {
+    font-family: Arial, Helvetica, 'Liberation Sans', sans-serif !important;
+    font-variant-numeric: tabular-nums !important;
+    font-feature-settings: normal !important;
   }
 
   .print-sheet {
@@ -254,7 +290,7 @@
     width: 100% !important;
     max-width: 100% !important;
     min-height: 0 !important;
-    page-break-inside: avoid;
-    break-inside: avoid;
+    background: #ffffff !important;
+    color: #0f172a !important;
   }
 }
