@@ -1,0 +1,21 @@
+# Branchement progressif du front à l’API
+
+L’API est utilisée uniquement lorsque `VITE_API_URL` est renseignée. Sans cette variable, les modules continuent d’utiliser l’état local et ses stockages habituels. Les routes indiquées ci-dessous sont celles présentes dans `backend/src/routes` au moment de ce suivi; les limites listées restent non branchées tant que leur route n’existe pas.
+
+| Module | Connecté dans cette phase | Reste simulé côté front | Manquant côté backend |
+|---|---|---|---|
+| Propriétaires | Liste et création; création d’un mandat via routes existantes. | Liste des mandats et données de propriétés/logements affichées dans la même page. | Modification et archivage logique du propriétaire; liste et modification des mandats. |
+| Propriétés et logements | Non commencé. | Données, photos IndexedDB et écritures restent locales. | Modification/archivage de propriété, modification et suppression logique de logement, photos sur disque et attribution/libération dédiée. |
+| Locataires | Non commencé. | Fiches, modifications et pièces d’identité restent locales. | Modification/suppression logique et stockage disque des pièces d’identité. |
+| Baux | Non commencé. | Activation, renouvellement et clôture restent locales au front. | Détails/échéances de bail et transitions répondant complètement aux règles locales de caution et d’avance. |
+| Paiements et quittances | Non commencé. | Encaissement, répartition, annulation et impression restent locales. | Dépôts d’entrée/intégration API des flux d’encaissement dans l’interface. |
+| Versements | Non commencé. | Calculs de relevé et clôture locale restent simulés. | Aucun manque initial de routes identifié pour génération, validation, relevés et clôture; l’intégration front reste à faire. |
+| Impayés | Non commencé. | Calcul d’éligibilité, frais et historique détaillé restent locaux. | Route de lecture de l’historique des étapes et gestion des frais de procédure. |
+| Vacants et candidats | Non commencé. | Statuts, frais de visite et conversion en locataire restent locaux. | Liste/modification des candidats, mise à jour des visites, frais et conversion atomique en bail. |
+| Rapports | Non commencé. | Agrégats, filtres et exports côté navigateur. | Routes dédiées aux rapports détaillés et exports. |
+| Import Excel | Non demandé dans l’ordre de phase 3. | Import prévisualisé et appliqué localement. | Import Excel en deux temps et annulation de lot. |
+| Sauvegarde | Non demandé dans l’ordre de phase 3. | Sauvegarde/restauration front locale. | Route/outil serveur de sauvegarde et restauration contrôlée. |
+
+## Propriétaires — phase 3
+
+Les appels `GET /api/owners` et `POST /api/owners` alimentent la liste et la création. `POST /api/mandates` enregistre un mandat. L’API ne fournit pas encore la modification/archivage des propriétaires ni la lecture/modification des mandats; ces opérations sont refusées en mode API plutôt que présentées comme réussies localement. Les propriétés et logements de la page ne sont pas encore chargés depuis l’API.

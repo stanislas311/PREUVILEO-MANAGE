@@ -1,8 +1,22 @@
 import type { Logement, Locataire, Mandat, Proprietaire, Propriete } from '@/types';
 import type { StoreContext } from '../storeContext';
+import { isApiConfigured } from '@/api/client';
+import { chargerProprietairesApi, creerMandatApi, creerProprietaireApi } from '@/api/owners';
 
 export function createReferenceActions(ctx: StoreContext) {
-  const addProprietaire = (prop: Omit<Proprietaire, 'id' | 'code' | 'archive' | 'dateCreation'>) => {
+  const chargerProprietaires = async () => {
+    if (!isApiConfigured()) return;
+    ctx.state.proprietaires = await chargerProprietairesApi();
+    ctx.notify();
+  };
+
+  const addProprietaire = async (prop: Omit<Proprietaire, 'id' | 'code' | 'archive' | 'dateCreation'>) => {
+    if (isApiConfigured()) {
+      const owner = await creerProprietaireApi(prop);
+      ctx.state.proprietaires = [...ctx.state.proprietaires.filter((item) => item.id !== owner.id), owner];
+      ctx.notify();
+      return owner;
+    }
     const nextNum = ctx.state.proprietaires.length + 1;
     const code = `PROP-${nextNum.toString().padStart(4, '0')}`;
     const newProp: Proprietaire = {
@@ -18,7 +32,10 @@ export function createReferenceActions(ctx: StoreContext) {
     return newProp;
   };
 
-  const updateProprietaire = (id: number, modifs: Partial<Proprietaire>) => {
+  const updateProprietaire = async (id: number, modifs: Partial<Proprietaire>) => {
+    if (isApiConfigured()) {
+      throw new Error('La modification des propriétaires n’est pas encore disponible dans l’API.');
+    }
     ctx.state.proprietaires = ctx.state.proprietaires.map((p) =>
       p.id === id ? { ...p, ...modifs } : p
     );
@@ -26,7 +43,10 @@ export function createReferenceActions(ctx: StoreContext) {
     ctx.notify();
   };
 
-  const archiveProprietaire = (id: number) => {
+  const archiveProprietaire = async (id: number) => {
+    if (isApiConfigured()) {
+      throw new Error('L’archivage des propriétaires n’est pas encore disponible dans l’API.');
+    }
     ctx.state.proprietaires = ctx.state.proprietaires.map((p) =>
       p.id === id ? { ...p, archive: true } : p
     );
@@ -34,7 +54,13 @@ export function createReferenceActions(ctx: StoreContext) {
     ctx.notify();
   };
 
-  const addMandat = (mandat: Omit<Mandat, 'id' | 'actif'>) => {
+  const addMandat = async (mandat: Omit<Mandat, 'id' | 'actif'>) => {
+    if (isApiConfigured()) {
+      const created = await creerMandatApi(mandat);
+      ctx.state.mandats = [...ctx.state.mandats, created];
+      ctx.notify();
+      return created;
+    }
     const newMandat: Mandat = {
       ...mandat,
       id: Date.now(),
@@ -97,6 +123,7 @@ export function createReferenceActions(ctx: StoreContext) {
   };
 
   return {
+    chargerProprietaires,
     addProprietaire,
     updateProprietaire,
     archiveProprietaire,

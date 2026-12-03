@@ -4,11 +4,12 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { Mandat, Proprietaire, Propriete } from '@/types';
+import { toast } from 'sonner';
 
 interface MandatFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (mandat: Omit<Mandat, 'id' | 'actif'>) => void;
+  onSubmit: (mandat: Omit<Mandat, 'id' | 'actif'>) => void | Promise<void>;
   proprietaires: Proprietaire[];
   proprietes: Propriete[];
   defaultProprieteId?: number;
@@ -35,19 +36,24 @@ export const MandatFormModal: React.FC<MandatFormModalProps> = ({
   const [dateFin, setDateFin] = useState('2027-12-31');
   const [tauxCommission, setTauxCommission] = useState(10); // 10% standard agence
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!dateDebut || !dateFin) return;
 
     // Strictement conforme au modèle Mandat du diagramme de classes
-    onSubmit({
-      proprietaireId: Number(proprietaireId),
-      proprieteId: Number(proprieteId),
-      dateDebut,
-      dureeMois: Number(dureeMois) || 12,
-      dateFin,
-      tauxCommission: Number(tauxCommission),
-    });
+    try {
+      await onSubmit({
+        proprietaireId: Number(proprietaireId),
+        proprieteId: Number(proprieteId),
+        dateDebut,
+        dureeMois: Number(dureeMois) || 12,
+        dateFin,
+        tauxCommission: Number(tauxCommission),
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Impossible d’enregistrer le mandat.');
+      return;
+    }
     onClose();
   };
 

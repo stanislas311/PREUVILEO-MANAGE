@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -11,6 +11,8 @@ import { Search, Plus, Building2, Phone, ChevronRight } from 'lucide-react';
 import { Proprietaire } from '@/types';
 import { propertyImage } from '@/data/media';
 import { verifierDroit } from '@/utils/permissions';
+import { isApiConfigured } from '@/api/client';
+import { toast } from 'sonner';
 
 export const OwnerListPage: React.FC = () => {
   const {
@@ -19,6 +21,7 @@ export const OwnerListPage: React.FC = () => {
     addProprietaire,
     updateProprietaire,
     addMandat,
+    chargerProprietaires,
   } = useAppStore();
 
   const [search, setSearch] = useState('');
@@ -30,6 +33,13 @@ export const OwnerListPage: React.FC = () => {
   const [editingOwner, setEditingOwner] = useState<Proprietaire | null>(null);
   const [showAddProperty, setShowAddProperty] = useState(false);
   const [showAddMandat, setShowAddMandat] = useState(false);
+
+  useEffect(() => {
+    if (!isApiConfigured()) return;
+    void chargerProprietaires().catch((error: unknown) => {
+      toast.error(error instanceof Error ? error.message : 'Impossible de charger les propriétaires via l’API.');
+    });
+  }, [chargerProprietaires]);
 
   const peutModifierProprietaires = verifierDroit(
     state.currentUser,
@@ -311,12 +321,9 @@ export const OwnerListPage: React.FC = () => {
         <OwnerModalForm
           isOpen={showAddOwner}
           onClose={() => setShowAddOwner(false)}
-          onSubmit={(data) => {
-            if (editingOwner) {
-              updateProprietaire(editingOwner.id, data);
-            } else {
-              addProprietaire(data);
-            }
+          onSubmit={async (data) => {
+            if (editingOwner) await updateProprietaire(editingOwner.id, data);
+            else await addProprietaire(data);
           }}
           initialData={editingOwner}
         />
@@ -337,7 +344,9 @@ export const OwnerListPage: React.FC = () => {
         <MandatFormModal
           isOpen={showAddMandat}
           onClose={() => setShowAddMandat(false)}
-          onSubmit={(data) => addMandat(data)}
+          onSubmit={async (data) => {
+            await addMandat(data);
+          }}
           proprietaires={state.proprietaires}
           proprietes={state.proprietes}
         />

@@ -3,11 +3,12 @@ import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Proprietaire } from '@/types';
+import { toast } from 'sonner';
 
 interface OwnerModalFormProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (owner: Omit<Proprietaire, 'id' | 'code' | 'archive' | 'dateCreation'>) => void;
+  onSubmit: (owner: Omit<Proprietaire, 'id' | 'code' | 'archive' | 'dateCreation'>) => void | Promise<void>;
   initialData?: Proprietaire | null;
 }
 
@@ -27,19 +28,24 @@ export const OwnerModalForm: React.FC<OwnerModalFormProps> = ({
     initialData?.estRamiaGroup || false
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nom.trim() || !telephone.trim()) return;
 
-    onSubmit({
-      nom: nom.trim(),
-      prenom: prenom.trim() || undefined,
-      telephone: telephone.trim(),
-      telephoneSecondaire: telephoneSecondaire.trim() || undefined,
-      adresse: adresse.trim() || undefined,
-      coordonneesPaiement: coordonneesPaiement.trim() || undefined,
-      estRamiaGroup,
-    });
+    try {
+      await onSubmit({
+        nom: nom.trim(),
+        prenom: prenom.trim() || undefined,
+        telephone: telephone.trim(),
+        telephoneSecondaire: telephoneSecondaire.trim() || undefined,
+        adresse: adresse.trim() || undefined,
+        coordonneesPaiement: coordonneesPaiement.trim() || undefined,
+        estRamiaGroup,
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Impossible d’enregistrer le propriétaire.');
+      return;
+    }
     onClose();
   };
 
