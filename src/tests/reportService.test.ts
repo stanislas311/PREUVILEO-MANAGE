@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import {
   calculerRecapitulatifJournalier,
   creerClasseurExcel,
+  creerClasseurRapportEntreprise,
 } from '@/services/reportService';
 
 describe('Lot 5 — état journalier de caisse', () => {
@@ -61,5 +62,62 @@ describe('Lot 5 — état journalier de caisse', () => {
     ]);
     expect(typeof rows[0]['Montant (FCFA)']).toBe('number');
     expect(sheet.B2).toMatchObject({ t: 'n', v: 35000 });
+    expect(workbook.Sheets['Encaissements journaliers']['!cols']).toBeDefined();
+  });
+
+  it('génère un classeur entreprise structuré avec en-tête agence, KPIs, formule TOTAL et onglet Donnees', () => {
+    const workbook = creerClasseurRapportEntreprise({
+      key: 'daily',
+      title: 'Fiche de caisse journalière · État journalier des encaissements',
+      subtitle: 'Journée du 28/10/2026',
+      reference: 'RPT-CAISSE-20261028',
+      dateEdition: '28/10/2026',
+      auteur: 'Clarisse N’Guessan',
+      agence: {
+        nomAgence: 'RAMIA GROUP SARLU',
+        localite: 'Bonoua',
+        activitesAgence: 'Gestion Immobilière - Construction',
+        adresseAgence: 'SAMO (Bonoua)',
+        ccAgence: '2303126 Z',
+        rccmAgence: 'CI-GRDBSM-2023-B-6625',
+        telephoneAgence: '+225 07 58 87 46 96',
+        emailAgence: 'ramiagroup@gmail.com',
+      },
+      headers: ['Date', 'Payeur', 'Mode', 'Montant (FCFA)'],
+      columnTypes: ['date', 'text', 'text', 'currency'],
+      rows: [
+        ['28/10/2026', 'Aminata Kouassi', 'Mobile Money', 35000],
+        ['28/10/2026', 'Jean-Marc N’Guessan', 'Espèces', 60000],
+      ],
+      kpis: [
+        { label: 'Total du jour', value: 95000, isCurrency: true },
+        { label: 'Espèces', value: 60000, isCurrency: true },
+      ],
+    });
+
+    expect(workbook.Sheets.Rapport['!cols']?.length).toBeGreaterThanOrEqual(4);
+    expect(workbook.Sheets.Rapport['!merges']?.length).toBeGreaterThan(0);
+
+    const bytes = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' });
+    const reopened = XLSX.read(bytes, { type: 'array' });
+
+    expect(reopened.SheetNames).toEqual(['Rapport', 'Donnees']);
+    const rapport = reopened.Sheets.Rapport;
+    expect(String(rapport.A1?.v)).toContain('RAMIA GROUP SARLU');
+    expect(rapport['!merges']?.length).toBeGreaterThan(0);
+
+    // Vérifie la présence d'une vraie formule SUM et de la valeur totale calculée
+    const totalCellEntry = Object.entries(rapport).find(
+      ([, cell]) => cell && typeof cell === 'object' && 'f' in cell && String(cell.f).startsWith('SUM(')
+    );
+    expect(totalCellEntry).toBeDefined();
+    expect(totalCellEntry?.[1]).toMatchObject({ t: 'n', v: 95000 });
+
+    const rawRows = XLSX.utils.sheet_to_json<Record<string, string | number>>(
+      reopened.Sheets.Donnees,
+      { raw: true }
+    );
+    expect(rawRows).toHaveLength(2);
+    expect(rawRows[0]['Montant (FCFA)']).toBe(35000);
   });
 });

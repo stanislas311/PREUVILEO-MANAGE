@@ -1,53 +1,36 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
-import { Download, FileSpreadsheet, Printer, RotateCcw, Save } from 'lucide-react';
+import { Download, Eye, FileSpreadsheet, Printer, RotateCcw, Save, X } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Modal } from '@/components/ui/Modal';
 import { ChartTooltip } from '@/components/ui/ChartTooltip';
 import { formatFCFA } from '@/utils/currency';
-import { formatDateFR, estEnRetard } from '@/utils/dateUtils';
-import { computeOwnerStatement } from '@/services/disbursementService';
+import { formatDateFR } from '@/utils/dateUtils';
 import { useConfirmation } from '@/components/ui/confirmContext';
 import {
   calculerRecapitulatifJournalier,
-  creerClasseurExcel,
+  creerClasseurRapportEntreprise,
   formatModePaiement,
 } from '@/services/reportService';
+import { ReportPrintSheet } from '@/components/reports/ReportPrintSheet';
 import { estProprieteAutorisee, verifierDroit } from '@/utils/permissions';
 import type { NiveauDroit } from '@/types';
+import {
+  buildReportDatasets,
+  monthLabel,
+  type ExportDataset,
+  type ExportKey,
+} from './reportDatasets';
 
-type ExportKey =
-  | 'daily'
-  | 'owners'
-  | 'tenants'
-  | 'rents'
-  | 'arrears'
-  | 'disbursements'
-  | 'works'
-  | 'statements';
-
-interface ExportDataset {
-  key: ExportKey;
-  title: string;
-  headers: string[];
-  rows: (string | number)[][];
-  permission: string;
-  secondaryPermission?: string;
-}
 
 const DONUT_COLORS = ['#0071D7', '#FC5A0F'];
-
-function monthLabel(value: string) {
-  const [year, month] = value.split('-').map(Number);
-  return new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(
-    new Date(year, month - 1, 1)
-  );
-}
 
 export const ReportsPage: React.FC = () => {
   const {
@@ -62,6 +45,7 @@ export const ReportsPage: React.FC = () => {
   const [journalDate, setJournalDate] = useState('');
   const [journalAction, setJournalAction] = useState('');
   const [printSelection, setPrintSelection] = useState<ExportKey | null>(null);
+  const [previewSelection, setPreviewSelection] = useState<ExportKey | null>(null);
 
   const can = (functionName: string, level: NiveauDroit = 'LECTURE') =>
     verifierDroit(state.currentUser, functionName, level);
@@ -105,204 +89,17 @@ export const ReportsPage: React.FC = () => {
     [scopedDailyState, selectedDate]
   );
 
-  const datasets = useMemo<ExportDataset[]>(() => {
-    const refParts = state.config.dateReferenceSimulation.split('-').map(Number);
-    const month = refParts[1] || 1;
-    const year = refParts[0] || new Date().getFullYear();
-    const owners = state.proprietaires.filter(
-      (owner) =>
-        !owner.archive &&
-        state.proprietes.some(
-          (property) =>
-            property.proprietaireId === owner.id &&
-            allowedPropertyIds.has(property.id)
-        )
-    );
-    const activeTenants = state.locataires.filter((tenant) =>
-      state.baux.some(
-        (bail) => bail.locataireId === tenant.id && allowedBailIds.has(bail.id)
-      )
-    );
-    const rentRows = state.echeances.flatMap((echeance) => {
-      const bail = state.baux.find((item) => item.id === echeance.bailId);
-      if (!bail || !allowedBailIds.has(bail.id)) return [];
-      const tenant = state.locataires.find((item) => item.id === bail.locataireId);
-      const unit = state.logements.find((item) => item.id === bail.logementId);
-      const property = unit && state.proprietes.find((item) => item.id === unit.proprieteId);
-      return [[
-        tenant ? `${tenant.prenom} ${tenant.nom}` : '',
-        unit?.designation ?? '',
-        property?.nom ?? '',
-        `${String(echeance.mois).padStart(2, '0')}/${echeance.annee}`,
-        echeance.montant,
-        echeance.montantPaye,
-        echeance.resteDu,
-        echeance.statut,
-      ]];
-    });
-    const arrearsRows = state.echeances
-      .filter((echeance) => estEnRetard(echeance, state.config.dateReferenceSimulation))
-      .flatMap((echeance) => {
-        const bail = state.baux.find((item) => item.id === echeance.bailId);
-        if (!bail || !allowedBailIds.has(bail.id)) return [];
-        const tenant = state.locataires.find((item) => item.id === bail.locataireId);
-        const unit = state.logements.find((item) => item.id === bail.logementId);
-        const property = unit && state.proprietes.find((item) => item.id === unit.proprieteId);
-        return [[
-          tenant ? `${tenant.prenom} ${tenant.nom}` : '',
-          tenant?.telephone ?? '',
-          unit?.designation ?? '',
-          property?.nom ?? '',
-          formatDateFR(echeance.dateLimite),
-          echeance.resteDu,
-        ]];
-      });
-    const disbursementRows = state.versements
-      .filter((versement) => allowedPropertyIds.has(versement.proprieteId))
-      .map((versement) => {
-      const owner = state.proprietaires.find((item) => item.id === versement.proprietaireId);
-      const property = state.proprietes.find((item) => item.id === versement.proprieteId);
-      return [
-        owner ? `${owner.prenom ?? ''} ${owner.nom}`.trim() : '',
-        property?.nom ?? '',
-        `${String(versement.moisConcerne).padStart(2, '0')}/${versement.anneeConcernee}`,
-        versement.loyersEncaisses,
-        versement.tauxApplique,
-        versement.fraisAgence,
-        versement.montantTravaux,
-        versement.montantAVerser,
-        versement.statut,
-        versement.dateVersement ?? '',
-      ];
-      });
-    const workRows = state.travaux
-      .filter((work) => allowedPropertyIds.has(work.proprieteId))
-      .map((work) => {
-      const property = state.proprietes.find((item) => item.id === work.proprieteId);
-      const unit = state.logements.find((item) => item.id === work.logementId);
-      return [
-        property?.nom ?? '',
-        unit?.designation ?? '',
-        work.description,
-        work.date,
-        work.montant,
-        work.statut,
-        work.estRemiseEnEtat ? 'Oui' : 'Non',
-      ];
-      });
-    const statementRows = owners.flatMap((owner) =>
-      state.proprietes
-        .filter(
-          (property) =>
-            property.proprietaireId === owner.id &&
-            !property.archive &&
-            allowedPropertyIds.has(property.id)
-        )
-        .map((property) => {
-          const statement = computeOwnerStatement({
-            proprietaire: owner,
-            propriete: property,
-            mois: month,
-            annee: year,
-            logements: state.logements,
-            baux: state.baux,
-            echeances: state.echeances,
-            travaux: state.travaux,
-            mandats: state.mandats,
-            dateRef: state.config.dateReferenceSimulation,
-          });
-          return [
-            `${owner.prenom ?? ''} ${owner.nom}`.trim(),
-            property.nom,
-            `${String(month).padStart(2, '0')}/${year}`,
-            statement.loyersEncaisses,
-            statement.tauxApplique,
-            statement.fraisAgence,
-            statement.montantTravaux,
-            statement.montantAVerser,
-          ];
-        })
-    );
-    const dailyRows = daily.encaissements.map((entry) => [
-      formatDateFR(entry.date),
-      entry.nom,
-      entry.logement,
-      entry.origine === 'VISITE' ? 'Frais de visite' : 'Loyer',
-      formatModePaiement(entry.mode),
-      entry.montant,
-      entry.reference ?? '',
-    ]);
-
-    return [
-      {
-        key: 'daily',
-        title: 'Fiche de caisse journalière',
-        permission: 'PAIEMENTS',
-        headers: ['Date', 'Payeur', 'Logement', 'Origine', 'Mode', 'Montant (FCFA)', 'Référence'],
-        rows: dailyRows,
-      },
-      {
-        key: 'owners',
-        title: 'Propriétaires',
-        permission: 'PROPRIETAIRES',
-        headers: ['Nom', 'Téléphone', 'Adresse', 'Patrimoine agence'],
-        rows: owners.map((owner) => [
-          `${owner.prenom ?? ''} ${owner.nom}`.trim(),
-          owner.telephone,
-          owner.adresse ?? '',
-          owner.estRamiaGroup ? 'Oui' : 'Non',
-        ]),
-      },
-      {
-        key: 'tenants',
-        title: 'Locataires',
-        permission: 'LOCATAIRES',
-        headers: ['Nom', 'Téléphone', 'Identité', 'Profession'],
-        rows: activeTenants.map((tenant) => [
-          `${tenant.prenom} ${tenant.nom}`,
-          tenant.telephone,
-          tenant.typeIdentite,
-          tenant.profession ?? '',
-        ]),
-      },
-      {
-        key: 'rents',
-        title: 'Loyers et échéances',
-        permission: 'PAIEMENTS',
-        headers: ['Locataire', 'Logement', 'Propriété', 'Période', 'Dû (FCFA)', 'Payé (FCFA)', 'Reste (FCFA)', 'Statut'],
-        rows: rentRows,
-      },
-      {
-        key: 'arrears',
-        title: 'Impayés',
-        permission: 'IMPAYES',
-        headers: ['Locataire', 'Téléphone', 'Logement', 'Propriété', 'Échéance', 'Reste dû (FCFA)'],
-        rows: arrearsRows,
-      },
-      {
-        key: 'disbursements',
-        title: 'Versements',
-        permission: 'VERSEMENTS',
-        headers: ['Propriétaire', 'Propriété', 'Période', 'Loyers encaissés (FCFA)', 'Taux (%)', 'Frais agence (FCFA)', 'Travaux (FCFA)', 'À verser (FCFA)', 'Statut', 'Date de versement'],
-        rows: disbursementRows,
-      },
-      {
-        key: 'works',
-        title: 'Travaux',
-        permission: 'TRAVAUX',
-        headers: ['Propriété', 'Logement', 'Description', 'Date', 'Montant (FCFA)', 'Statut', 'Remise en état'],
-        rows: workRows,
-      },
-      {
-        key: 'statements',
-        title: `Relevés propriétaires · ${monthLabel(`${year}-${String(month).padStart(2, '0')}`)}`,
-        permission: 'PROPRIETAIRES',
-        secondaryPermission: 'VERSEMENTS',
-        headers: ['Propriétaire', 'Propriété', 'Période', 'Loyers encaissés (FCFA)', 'Taux agence (%)', 'Frais agence (FCFA)', 'Travaux (FCFA)', 'Net à verser (FCFA)'],
-        rows: statementRows,
-      },
-    ];
-  }, [state, daily, allowedPropertyIds, allowedBailIds]);
+  const datasets = useMemo(
+    () =>
+      buildReportDatasets({
+        state,
+        daily,
+        selectedDate,
+        allowedPropertyIds,
+        allowedBailIds,
+      }),
+    [state, daily, selectedDate, allowedPropertyIds, allowedBailIds]
+  );
 
   const visibleDatasets = datasets.filter(
     (dataset) =>
@@ -318,19 +115,33 @@ export const ReportsPage: React.FC = () => {
     return matchesUser && matchesDate && matchesAction;
   });
 
+  const currentAuthor = state.currentUser
+    ? `${state.currentUser.prenom} ${state.currentUser.nom}`.trim()
+    : state.config.nomAgence;
+  const editionDateLabel = formatDateFR(state.config.dateReferenceSimulation);
+
   const exportExcel = (dataset: ExportDataset) => {
     try {
-      const workbook = creerClasseurExcel(
-        dataset.headers,
-        dataset.rows,
-        dataset.key
-      );
+      const workbook = creerClasseurRapportEntreprise({
+        key: dataset.key,
+        title: dataset.title,
+        subtitle: dataset.subtitle,
+        reference: dataset.reference,
+        dateEdition: editionDateLabel,
+        auteur: currentAuthor,
+        agence: state.config,
+        headers: dataset.headers,
+        columnTypes: dataset.columnTypes,
+        rows: dataset.rows,
+        kpis: dataset.excelKpis,
+        includeTotalsRow: true,
+      });
       XLSX.writeFile(
         workbook,
         `preuvileo-${dataset.key}-${selectedDate}.xlsx`,
         { compression: true }
       );
-      toast.success(`Export Excel local créé : ${dataset.title}.`);
+      toast.success(`Export Excel structuré créé : ${dataset.title}.`);
     } catch (error) {
       console.error('Échec de création du classeur Excel :', error);
       toast.error('L’export Excel a échoué. Vérifiez le stockage local et réessayez.');
@@ -391,6 +202,7 @@ export const ReportsPage: React.FC = () => {
   };
 
   const printDatasetContent = datasets.find((dataset) => dataset.key === printSelection);
+  const previewDatasetContent = datasets.find((dataset) => dataset.key === previewSelection);
 
   return (
     <div className="rentila-page space-y-5">
@@ -414,9 +226,12 @@ export const ReportsPage: React.FC = () => {
                 className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-[13px] dark:border-slate-700 dark:bg-slate-900"
               />
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {can('PAIEMENTS') && (
                 <>
+                  <Button size="sm" variant="outline" iconLeft={<Eye size={15} />} onClick={() => setPreviewSelection('daily')}>
+                    Aperçu A4
+                  </Button>
                   <Button size="sm" variant="outline" iconLeft={<Printer size={15} />} onClick={() => printDataset('daily')}>
                     Imprimer fiche A4
                   </Button>
@@ -499,6 +314,9 @@ export const ReportsPage: React.FC = () => {
                 <Button size="sm" variant="outline" iconLeft={<Download size={14} />} onClick={() => exportExcel(dataset)}>
                   Excel
                 </Button>
+                <Button size="sm" variant="outline" iconLeft={<Eye size={14} />} onClick={() => setPreviewSelection(dataset.key)}>
+                  Aperçu
+                </Button>
                 <Button size="sm" variant="outline" iconLeft={<Printer size={14} />} onClick={() => printDataset(dataset.key)}>
                   PDF / Imprimer
                 </Button>
@@ -557,23 +375,99 @@ export const ReportsPage: React.FC = () => {
         </Card>
       )}
 
-      {printDatasetContent && (
-        <div id={`report-print-${printDatasetContent.key}`} data-print-root className="report-print-area report-print-active">
-          <h1>{printDatasetContent.title}</h1>
-          {printDatasetContent.key === 'daily' && (
-            <div className="report-print-summary">
-              <span>Date : {formatDateFR(selectedDate)}</span>
-              <span>Total du jour : {formatFCFA(daily.totalJour)}</span>
-              <span>Cumul du mois : {formatFCFA(daily.totalMois)}</span>
-              <span>Espèces : {formatFCFA(daily.especes)} · Mobile Money : {formatFCFA(daily.mobileMoney)}</span>
+      {previewDatasetContent && (
+        <Modal
+          isOpen
+          onClose={() => setPreviewSelection(null)}
+          title={`${previewDatasetContent.title} · Réf. ${previewDatasetContent.reference}`}
+          maxWidth="max-w-5xl"
+          showCloseButton={false}
+          confirmOnDirty={false}
+          bodyClassName="bg-slate-100/80 p-4 sm:p-6 md:p-8 dark:bg-slate-950/80 print:overflow-visible print:bg-white print:p-0"
+          header={
+            <div data-modal-header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900 print:hidden">
+              <div>
+                <h2 className="text-[16px] font-semibold text-slate-900 dark:text-white">
+                  {previewDatasetContent.title}
+                </h2>
+                <p className="text-[12px] text-slate-500">
+                  {previewDatasetContent.subtitle}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  iconLeft={<FileSpreadsheet size={14} />}
+                  onClick={() => exportExcel(previewDatasetContent)}
+                >
+                  Excel (.xlsx)
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  iconLeft={<Printer size={14} />}
+                  onClick={() => window.print()}
+                >
+                  Imprimer A4 / PDF
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setPreviewSelection(null)}
+                  aria-label="Fermer"
+                >
+                  <X size={18} />
+                </Button>
+              </div>
             </div>
-          )}
-          <table>
-            <thead><tr>{printDatasetContent.headers.map((header) => <th key={header}>{header}</th>)}</tr></thead>
-            <tbody>{printDatasetContent.rows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}</tbody>
-          </table>
-        </div>
+          }
+          footer={
+            <div className="flex items-center justify-end gap-3 print:hidden">
+              <Button variant="outline" size="sm" onClick={() => setPreviewSelection(null)}>
+                Fermer
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                iconLeft={<FileSpreadsheet size={14} />}
+                onClick={() => exportExcel(previewDatasetContent)}
+              >
+                Excel (.xlsx)
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                iconLeft={<Printer size={15} />}
+                onClick={() => window.print()}
+              >
+                Imprimer A4 / PDF
+              </Button>
+            </div>
+          }
+        >
+          <ReportPrintSheet
+            dataset={previewDatasetContent}
+            agence={state.config}
+            auteur={currentAuthor}
+            dateEdition={editionDateLabel}
+            withPrintId={!printDatasetContent}
+          />
+        </Modal>
       )}
+
+      {printDatasetContent &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <ReportPrintSheet
+            dataset={printDatasetContent}
+            agence={state.config}
+            auteur={currentAuthor}
+            dateEdition={editionDateLabel}
+            withPrintId
+          />,
+          document.body
+        )}
     </div>
   );
 };
