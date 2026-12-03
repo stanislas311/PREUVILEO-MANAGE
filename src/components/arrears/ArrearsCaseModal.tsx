@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type {
   DossierImpaye,
   EtapeImpaye,
@@ -27,6 +27,7 @@ import {
   FileDown,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { isApiConfigured } from '@/api/client';
 
 interface ArrearsCaseModalProps {
   isOpen: boolean;
@@ -88,8 +89,19 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
 
   const currentStepIndex = ETAPES_ORDRE.findIndex((e) => e.key === dossier.etapeActuelle);
 
-  const handleAvancer = () => {
-    const res = avancerEtapeImpaye(dossier.id, {
+  useEffect(() => {
+    const nextStep: Record<EtapeImpaye, EtapeImpaye> = {
+      RELANCE: 'SOMMATION',
+      SOMMATION: 'MISE_EN_DEMEURE',
+      MISE_EN_DEMEURE: 'HUISSIER',
+      HUISSIER: 'ISSUE',
+      ISSUE: 'ISSUE',
+    };
+    setProchaineEtape(nextStep[dossier.etapeActuelle]);
+  }, [dossier.etapeActuelle]);
+
+  const handleAvancer = async () => {
+    const res = await avancerEtapeImpaye(dossier.id, {
       etape: prochaineEtape,
       document: documentActe.trim() || undefined,
       frais: Number(fraisActe) || 0,
@@ -107,8 +119,8 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
     setCommentaireActe('');
   };
 
-  const handleCloturer = () => {
-    const res = cloturerDossierImpaye(dossier.id, {
+  const handleCloturer = async () => {
+    const res = await cloturerDossierImpaye(dossier.id, {
       issue: issueChoisie,
       commentaire: commentaireCloture.trim() || undefined,
     });
@@ -313,14 +325,20 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
                     { value: 'ISSUE', label: '5. Constat issue finale' },
                   ]}
                 />
-                <Input
-                  label="Frais de procédure engagés (FCFA)"
-                  type="number"
-                  placeholder="0 (débours huissier, etc.)"
-                  value={fraisActe}
-                  onChange={(e) => setFraisActe(e.target.value === '' ? '' : Number(e.target.value))}
-                  helper="Frais à la charge du propriétaire"
-                />
+                {isApiConfigured() ? (
+                  <p className="self-center text-[12px] text-amber-700 dark:text-amber-300">
+                    Les frais de procédure restent simulés et ne seront pas enregistrés par l’API.
+                  </p>
+                ) : (
+                  <Input
+                    label="Frais de procédure engagés (FCFA)"
+                    type="number"
+                    placeholder="0 (débours huissier, etc.)"
+                    value={fraisActe}
+                    onChange={(e) => setFraisActe(e.target.value === '' ? '' : Number(e.target.value))}
+                    helper="Frais à la charge du propriétaire"
+                  />
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

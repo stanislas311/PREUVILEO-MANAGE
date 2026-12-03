@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/hooks/useTheme';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -21,11 +21,23 @@ import { formatDateFR, estEnRetard, joursDeRetard } from '@/utils/dateUtils';
 import { Clock, FolderOpen, MessageSquare, ShieldAlert, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { montantEligiblePourDossier } from '@/services/arrearsService';
+import { isApiConfigured } from '@/api/client';
 
 export const ArrearsPage: React.FC = () => {
-  const { state, ouvrirDossierImpaye } = useAppStore();
+  const { state, ouvrirDossierImpaye, chargerDossiersImpayes } = useAppStore();
   const { isDark } = useTheme();
   const dateRef = state.config.dateReferenceSimulation;
+  const [apiLoaded, setApiLoaded] = useState(!isApiConfigured());
+
+  useEffect(() => {
+    if (!isApiConfigured()) return;
+    void chargerDossiersImpayes()
+      .then(() => setApiLoaded(true))
+      .catch((error: unknown) => {
+        setApiLoaded(true);
+        toast.error(error instanceof Error ? error.message : 'Chargement des dossiers impossible');
+      });
+  }, [chargerDossiersImpayes]);
 
   // Modales
   const [reminderTarget, setReminderTarget] = useState<{
@@ -80,6 +92,9 @@ export const ArrearsPage: React.FC = () => {
         state.config.toleranceRetardJours
       ) > 0
   );
+  const bauxPourOuverture = isApiConfigured()
+    ? state.baux.filter((bail) => bail.statut === 'ACTIF')
+    : bauxEligiblesPourDossier;
 
   // 2. Répartition par ancienneté avec codes couleurs de criticité professionnels
   const distributionParAnciennete = useMemo(
@@ -110,7 +125,7 @@ export const ArrearsPage: React.FC = () => {
     ? state.etapesImpayes.filter((et) => et.dossierId === selectedDossier.id)
     : [];
 
-  const handleOpenDossier = () => {
+  const handleOpenDossier = async () => {
     if (!selectedBailToOpen) return;
     const bail = state.baux.find((b) => b.id === Number(selectedBailToOpen));
     if (!bail) return;
@@ -118,7 +133,7 @@ export const ArrearsPage: React.FC = () => {
       .filter((e) => e.bailId === bail.id)
       .reduce((s, e) => s + e.resteDu, 0);
 
-    const res = ouvrirDossierImpaye({
+    const res = await ouvrirDossierImpaye({
       bailId: bail.id,
       locataireId: bail.locataireId,
       montantDu: arrieresBail || bail.loyerConvenu,
@@ -139,7 +154,11 @@ export const ArrearsPage: React.FC = () => {
     <div className="rentila-page space-y-6">
       <PageHeader
         title="Impayés & procédures"
-        subtitle={`Suivi dynamique des retards · ${echeancesEnRetard.length} échéance(s) en retard · ${dossiersEnCours.length} dossier(s) ouvert(s)`}
+        subtitle={isApiConfigured()
+          ? apiLoaded
+            ? `Suivi des procédures API · ${dossiersEnCours.length} dossier(s) ouvert(s)`
+            : 'Chargement des dossiers de procédure…'
+          : `Suivi dynamique des retards · ${echeancesEnRetard.length} échéance(s) en retard · ${dossiersEnCours.length} dossier(s) ouvert(s)`}
         actions={
           <Button
             variant="accent"
@@ -152,6 +171,12 @@ export const ArrearsPage: React.FC = () => {
         }
       />
 
+      {isApiConfigured() ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          Seuls les dossiers de procédure sont chargés depuis l’API. Les échéances en retard, pénalités, frais de procédure et historique détaillé ne sont pas fournis par les routes actuelles.
+        </div>
+      ) : (
+      <>
       {/* 1. Grille des 3 Cartes KPI Financières & Opérationnelles */}
       <ArrearsKpiGrid
         totalArrieres={totalArrieres}
@@ -296,6 +321,8 @@ export const ArrearsPage: React.FC = () => {
           )}
         </CardContent>
       </Card>
+      </>
+      )}
 
       {/* Tableau 2 : Dossiers de procédure légale */}
       <Card className="border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
@@ -309,11 +336,15 @@ export const ArrearsPage: React.FC = () => {
             </p>
           </div>
           <span className="text-[12px] font-medium text-slate-500 dark:text-slate-400">
-            {state.dossiersImpayes.length} dossier(s) au total
+            {apiLoaded ? state.dossiersImpayes.length : '…'} dossier(s) au total
           </span>
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
-          {state.dossiersImpayes.length === 0 ? (
+          {!apiLoaded ? (
+            <div className="py-12 text-center text-[13px] text-slate-400 dark:text-slate-500">
+              Chargement des dossiers…
+            </div>
+          ) : state.dossiersImpayes.length === 0 ? (
             <div className="py-12 text-center text-[13px] text-slate-400 dark:text-slate-500">
               Aucun dossier d’impayé ouvert pour le moment.
             </div>
@@ -423,7 +454,7 @@ export const ArrearsPage: React.FC = () => {
               <Button
                 variant="accent"
                 onClick={handleOpenDossier}
-                disabled={!selectedBailToOpen || !bauxEligiblesPourDossier.some((bail) => bail.id === Number(selectedBailToOpen))}
+                disabled={!selectedBailToOpen || !bauxPourOuverture.some((bail) => bail.id === Number(selectedBailToOpen))}
               >
                 Ouvrir le dossier
               </Button>
@@ -435,7 +466,7 @@ export const ArrearsPage: React.FC = () => {
               label="Sélectionner le bail / locataire concerné"
               value={selectedBailToOpen}
               onChange={(e) => setSelectedBailToOpen(Number(e.target.value))}
-              options={bauxEligiblesPourDossier
+              options={bauxPourOuverture
                 .map((b) => {
                   const loc = state.locataires.find((l) => l.id === b.locataireId);
                   const log = state.logements.find((l) => l.id === b.logementId);
@@ -449,18 +480,26 @@ export const ArrearsPage: React.FC = () => {
                   };
                 })}
             />
-            {!bauxEligiblesPourDossier.length && (
+            {!bauxPourOuverture.length && (
               <p className="text-[12px] text-slate-500 dark:text-slate-400">
-                Aucun bail actif ne dépasse la tolérance de {state.config.toleranceRetardJours} jours.
+                {isApiConfigured()
+                  ? 'Aucun bail actif disponible pour vérification par le serveur.'
+                  : `Aucun bail actif ne dépasse la tolérance de ${state.config.toleranceRetardJours} jours.`}
               </p>
             )}
 
-            <Input
-              label="Motif / Note d'ouverture"
-              placeholder="ex: Tolérance contractuelle de 30 jours dépassée sans retour locataire"
-              value={openComment}
-              onChange={(e) => setOpenComment(e.target.value)}
-            />
+            {isApiConfigured() ? (
+              <p className="text-[12px] text-amber-700 dark:text-amber-300">
+                La route API n’enregistre pas de note d’ouverture; le dossier est créé à partir du solde vérifié côté serveur.
+              </p>
+            ) : (
+              <Input
+                label="Motif / Note d'ouverture"
+                placeholder="ex: Tolérance contractuelle de 30 jours dépassée sans retour locataire"
+                value={openComment}
+                onChange={(e) => setOpenComment(e.target.value)}
+              />
+            )}
 
             <p className="text-[11.5px] text-slate-500 dark:text-slate-400">
               📌 L&apos;ouverture crée le dossier au statut initial « RELANCE » et consigne l&apos;opération dans le journal d&apos;audit.

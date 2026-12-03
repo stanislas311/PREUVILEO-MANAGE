@@ -6,16 +6,44 @@ import {
   ouvrirDossier,
 } from '@/services/arrearsService';
 import type { StoreContext } from '../storeContext';
+import { isApiConfigured } from '@/api/client';
+import {
+  avancerDossierImpayeApi,
+  chargerDossiersImpayesApi,
+  ouvrirDossierImpayeApi,
+} from '@/api/arrears';
 
 export function createArrearsActions(ctx: StoreContext) {
-  const ouvrirDossierImpaye = (data: {
+  const chargerDossiersImpayes = async () => {
+    if (!isApiConfigured()) return;
+    ctx.state.dossiersImpayes = await chargerDossiersImpayesApi();
+    ctx.state.etapesImpayes = [];
+    ctx.notify();
+  };
+
+  const ouvrirDossierImpaye = async (data: {
     bailId: number;
     locataireId: number;
     montantDu: number;
     responsableId?: number;
     commentaire?: string;
-  }): { success: boolean; message?: string; dossierId?: number } => {
-    const dateOuverture = ctx.state.config.dateReferenceSimulation;
+  }): Promise<{ success: boolean; message?: string; dossierId?: number }> => {
+    const dateOuverture = isApiConfigured()
+      ? new Date().toISOString().slice(0, 10)
+      : ctx.state.config.dateReferenceSimulation;
+    if (isApiConfigured()) {
+      try {
+        const dossier = await ouvrirDossierImpayeApi(data.bailId, dateOuverture);
+        ctx.state.dossiersImpayes = [dossier, ...ctx.state.dossiersImpayes];
+        ctx.notify();
+        return { success: true, dossierId: dossier.id };
+      } catch (error) {
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'L’ouverture API du dossier a échoué.',
+        };
+      }
+    }
     const montantEligible = montantEligiblePourDossier(
       ctx.state.echeances,
       data.bailId,
@@ -52,7 +80,7 @@ export function createArrearsActions(ctx: StoreContext) {
     return { success: true, dossierId: nextId };
   };
 
-  const avancerEtapeImpaye = (
+  const avancerEtapeImpaye = async (
     dossierId: number,
     data: {
       etape: EtapeImpaye;
@@ -61,14 +89,44 @@ export function createArrearsActions(ctx: StoreContext) {
       commentaire?: string;
       responsableId?: number;
     }
-  ): { success: boolean; message?: string } => {
+  ): Promise<{ success: boolean; message?: string }> => {
     if ((data.etape === 'SOMMATION' || data.etape === 'HUISSIER') && ctx.state.currentUser?.role.nom !== 'Administrateur') {
       return { success: false, message: 'Seule la directrice est habilitée à valider une Sommation ou transmission à l’Huissier.' };
     }
 
     const respId = data.responsableId ?? ctx.state.currentUser?.id ?? 1;
-    const dateActe = ctx.state.config.dateReferenceSimulation;
+    const dateActe = isApiConfigured()
+      ? new Date().toISOString().slice(0, 10)
+      : ctx.state.config.dateReferenceSimulation;
     const frais = Number(data.frais) || 0;
+    if (isApiConfigured()) {
+      if (frais > 0) {
+        return { success: false, message: 'Les frais de procédure ne sont pas pris en charge par la route API.' };
+      }
+      if (data.etape === 'ISSUE') {
+        return { success: false, message: 'Utilisez le formulaire de clôture pour enregistrer l’issue du dossier.' };
+      }
+      try {
+        const updated = await avancerDossierImpayeApi(dossierId, {
+          stage: data.etape,
+          stageDate: dateActe,
+          document: data.document,
+          comment: data.commentaire,
+        });
+        ctx.state.dossiersImpayes = ctx.state.dossiersImpayes.map((dossier) =>
+          dossier.id === dossierId
+            ? { ...dossier, etapeActuelle: updated.stage, clos: updated.closed }
+            : dossier
+        );
+        ctx.notify();
+        return { success: true };
+      } catch (error) {
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'La mise à jour API du dossier a échoué.',
+        };
+      }
+    }
 
     const nextEtapeId =
       ctx.state.etapesImpayes.reduce((m, e) => Math.max(m, e.id), 0) + 1;
@@ -95,11 +153,43 @@ export function createArrearsActions(ctx: StoreContext) {
     return { success: true };
   };
 
-  const cloturerDossierImpaye = (
+  const cloturerDossierImpaye = async (
     dossierId: number,
     data: { issue: IssueImpaye; commentaire?: string }
-  ): { success: boolean; message?: string } => {
-    const dateCloture = ctx.state.config.dateReferenceSimulation;
+  ): Promise<{ success: boolean; message?: string }> => {
+    const dateCloture = isApiConfigured()
+      ? new Date().toISOString().slice(0, 10)
+      : ctx.state.config.dateReferenceSimulation;
+    if (isApiConfigured()) {
+      try {
+        const updated = await avancerDossierImpayeApi(dossierId, {
+          stage: 'ISSUE',
+          stageDate: dateCloture,
+          issue: data.issue,
+          issueDate: dateCloture,
+          comment: data.commentaire,
+        });
+        ctx.state.dossiersImpayes = ctx.state.dossiersImpayes.map((dossier) =>
+          dossier.id === dossierId
+            ? {
+                ...dossier,
+                etapeActuelle: updated.stage,
+                clos: updated.closed,
+                issue: data.issue,
+                dateIssue: dateCloture,
+                commentaireIssue: data.commentaire,
+              }
+            : dossier
+        );
+        ctx.notify();
+        return { success: true };
+      } catch (error) {
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'La clôture API du dossier a échoué.',
+        };
+      }
+    }
     const result = cloturerDossier(
       ctx.state.dossiersImpayes,
       dossierId,
@@ -116,6 +206,7 @@ export function createArrearsActions(ctx: StoreContext) {
   };
 
   return {
+    chargerDossiersImpayes,
     ouvrirDossierImpaye,
     avancerEtapeImpaye,
     cloturerDossierImpaye,
