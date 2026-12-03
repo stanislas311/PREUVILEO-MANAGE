@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
 import * as XLSX from 'xlsx';
@@ -22,6 +22,8 @@ import {
 import { ReportPrintSheet } from '@/components/reports/ReportPrintSheet';
 import { estProprieteAutorisee, verifierDroit } from '@/utils/permissions';
 import type { NiveauDroit } from '@/types';
+import { isApiConfigured } from '@/api/client';
+import { chargerSyntheseFinanciereApi, type SyntheseFinanciereApi } from '@/api/reports';
 import {
   buildReportDatasets,
   monthLabel,
@@ -46,9 +48,32 @@ export const ReportsPage: React.FC = () => {
   const [journalAction, setJournalAction] = useState('');
   const [printSelection, setPrintSelection] = useState<ExportKey | null>(null);
   const [previewSelection, setPreviewSelection] = useState<ExportKey | null>(null);
+  const [apiSummary, setApiSummary] = useState<SyntheseFinanciereApi | null>(null);
+  const [apiSummaryLoading, setApiSummaryLoading] = useState(false);
+  const [apiSummaryError, setApiSummaryError] = useState<string | null>(null);
 
   const can = (functionName: string, level: NiveauDroit = 'LECTURE') =>
     verifierDroit(state.currentUser, functionName, level);
+
+  useEffect(() => {
+    if (!isApiConfigured() || !can('RAPPORTS')) return;
+    let active = true;
+    setApiSummaryLoading(true);
+    setApiSummaryError(null);
+    void chargerSyntheseFinanciereApi()
+      .then((summary) => {
+        if (active) setApiSummary(summary);
+      })
+      .catch((error: unknown) => {
+        if (active) setApiSummaryError(error instanceof Error ? error.message : 'Chargement du rapport API impossible.');
+      })
+      .finally(() => {
+        if (active) setApiSummaryLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [state.currentUser]);
 
   const allowedPropertyIds = useMemo(
     () =>
@@ -208,9 +233,32 @@ export const ReportsPage: React.FC = () => {
     <div className="rentila-page space-y-5">
       <PageHeader
         title="Rapports & sauvegardes"
-        subtitle="États de caisse, exports autorisés, relevés et journal local."
+        subtitle={isApiConfigured()
+          ? 'Synthèse financière API; exports détaillés, journal et sauvegardes restent locaux.'
+          : 'États de caisse, exports autorisés, relevés et journal local.'}
       />
 
+      {isApiConfigured() ? (
+        <Card>
+          <CardHeader><CardTitle>Synthèse financière API · cumul global</CardTitle></CardHeader>
+          <CardContent>
+            {apiSummaryLoading ? (
+              <p className="text-[13px] text-slate-500">Chargement de la synthèse…</p>
+            ) : apiSummaryError ? (
+              <p role="alert" className="text-[13px] text-red-600">{apiSummaryError}</p>
+            ) : apiSummary ? (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <MetricCard title="Loyers encaissés" value={formatFCFA(apiSummary.loyersEncaisses)} />
+                <MetricCard title="Cautions encaissées" value={formatFCFA(apiSummary.cautionsEncaissees)} />
+                <MetricCard title="Versements propriétaires" value={formatFCFA(apiSummary.versements)} />
+                <MetricCard title="Baux" value={String(apiSummary.nombreBaux)} />
+              </div>
+            ) : (
+              <p className="text-[13px] text-slate-500">Aucune synthèse API disponible.</p>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
       <Card>
         <CardHeader>
           <CardTitle>État journalier des encaissements</CardTitle>
@@ -303,8 +351,9 @@ export const ReportsPage: React.FC = () => {
           )}
         </CardContent>
       </Card>
+      )}
 
-      <Card>
+      {!isApiConfigured() ? <Card>
         <CardHeader><CardTitle>Exports des listes et relevés</CardTitle></CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {visibleDatasets.filter((dataset) => dataset.key !== 'daily').map((dataset) => (
@@ -330,8 +379,14 @@ export const ReportsPage: React.FC = () => {
           )}
         </CardContent>
       </Card>
+      : <Card>
+        <CardHeader><CardTitle>Exports détaillés</CardTitle></CardHeader>
+        <CardContent className="text-[13px] text-amber-700 dark:text-amber-300">
+          Les jeux de données détaillés utilisent encore des données locales; leur export, aperçu et impression sont désactivés en mode API pour éviter de produire des états incomplets.
+        </CardContent>
+      </Card>}
 
-      {can('JOURNAL') && (
+      {can('JOURNAL') && !isApiConfigured() && (
         <Card>
           <CardHeader><CardTitle>Journal des opérations</CardTitle></CardHeader>
           <CardContent className="space-y-3">
@@ -361,15 +416,17 @@ export const ReportsPage: React.FC = () => {
         <Card>
           <CardHeader><CardTitle>Sauvegarde et restauration locales</CardTitle></CardHeader>
           <CardContent className="flex flex-wrap items-center gap-3">
-            <Button size="sm" variant="primary" iconLeft={<Save size={15} />} onClick={downloadBackup}>
+            <Button size="sm" variant="primary" iconLeft={<Save size={15} />} onClick={downloadBackup} disabled={isApiConfigured()}>
               Télécharger une sauvegarde
             </Button>
-            <Button size="sm" variant="outline" iconLeft={<RotateCcw size={15} />} onClick={() => restoreInput.current?.click()}>
+            <Button size="sm" variant="outline" iconLeft={<RotateCcw size={15} />} onClick={() => restoreInput.current?.click()} disabled={isApiConfigured()}>
               Restaurer une sauvegarde
             </Button>
             <input ref={restoreInput} type="file" accept="application/json,.json" className="hidden" onChange={(event) => void restoreBackup(event.target.files?.[0])} />
             <p className="basis-full text-[12px] text-amber-700 dark:text-amber-400">
-              Le fichier local contient les données de l’agence et les comptes de démonstration ; conservez-le dans un emplacement protégé.
+              {isApiConfigured()
+                ? 'La sauvegarde/restauration API n’est pas branchée; les actions locales sont désactivées en mode API.'
+                : 'Le fichier local contient les données de l’agence et les comptes de démonstration ; conservez-le dans un emplacement protégé.'}
             </p>
           </CardContent>
         </Card>

@@ -12,7 +12,7 @@ L’API est utilisée uniquement lorsque `VITE_API_URL` est renseignée. Sans ce
 | Versements | Liste API, génération explicite des versements manquants et validation du versement. | Graphiques, synthèse et relevé imprimable détaillé restent locaux; clôture mensuelle n’est pas branchée. | Lecture des clôtures/corrections; relevé détaillé par logement (l’API fournit seulement les lignes agrégées par propriété). |
 | Impayés | Liste des dossiers, ouverture serveur, avancement d’étape et clôture par issue. | Échéances/retards, pénalités, historique détaillé, frais de procédure et relances restent locaux ou indisponibles. | Lecture de l’historique des étapes; stockage des frais et transitions de paiement qui clôturent automatiquement un dossier. |
 | Vacants et candidats | Liste des logements vacants et création de visites. | Liste des candidats après rechargement, statuts, frais, attribution/libération et conversion en bail restent locaux ou indisponibles. | Liste/modification des candidats; routes de statut de visite, frais de visite et conversion atomique en bail. |
-| Rapports | Non commencé. | Agrégats, filtres et exports côté navigateur. | Routes dédiées aux rapports détaillés et exports. |
+| Rapports | Synthèse financière API agrégée. | État journalier, exports, impressions, journal affiché et sauvegarde/restauration restent locaux ou désactivés. | Filtres/rapports détaillés, exports serveur, lecture du journal d’audit et sauvegarde/restauration. |
 | Import Excel | Non demandé dans l’ordre de phase 3. | Import prévisualisé et appliqué localement. | Import Excel en deux temps et annulation de lot. |
 | Sauvegarde | Non demandé dans l’ordre de phase 3. | Sauvegarde/restauration front locale. | Route/outil serveur de sauvegarde et restauration contrôlée. |
 
@@ -49,3 +49,7 @@ L’affichage local des échéances et la clôture mensuelle restent simulés fa
 ## Vacants et candidats — phase 3
 
 `GET /api/vacants` alimente les logements vacants et `POST /api/candidates` crée une visite. Le retour de création est visible dans la session courante, mais il n’existe pas de `GET /api/candidates`; les candidats ne peuvent pas être rechargés après navigation/reconnexion. Les modifications de statut, frais de visite, attribution/libération et conversion en locataire/bail sont désactivés/refusés en mode API plutôt que traités localement. Le backend manque de routes pour ces opérations.
+
+## Rapports — phase 3
+
+`GET /api/reports/financial-summary` alimente une synthèse globale des loyers encaissés, cautions encaissées, versements et nombre de baux, avec le périmètre de propriété appliqué par le serveur. Le contrat ne fournit pas les filtres détaillés ni assez de données pour les exports existants; l’état journalier, exports/impressions, journal et sauvegarde/restauration locaux sont masqués ou désactivés en mode API afin d’éviter des résultats issus des données de démonstration.
