@@ -9,16 +9,15 @@ Les polices sont pilotées par deux variables CSS uniques pour permettre un chan
 
 ```css
 :root {
-  --font-serif: 'Playfair Display', Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, sans-serif;
+  --font-amount: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', system-ui, sans-serif;
 }
 ```
 
-- **Titres & Identité (`--font-serif`)** : **`Playfair Display`** (Graisses 600 SemiBold, 700 Bold).
-  - Utilisée pour les titres d'ambiance et d'accroche : *« Des propriétaires bien accompagnés. »*, *« Chaque locataire, un suivi clair. »*, *« Une agence à votre mesure. »*, *« Les bons accès, pour chacun. »*, *« Résidence Les Palmiers »*.
-- **Interface & Données (`--font-sans`)** : **`Plus Jakarta Sans`** (Graisses 400 Regular, 500 Medium, 600 SemiBold, 700 Bold).
-  - Utilisée pour toute l'UI : navigation, formulaires, en-têtes de colonnes, chiffres financiers, boutons, badges.
+- **Interface (`--font-sans`)** : **`Inter Variable`** pour les textes, libellés, tableaux, boutons et badges.
+- **Montants (`--font-amount`)** : **`Plus Jakarta Sans Variable`** pour les valeurs numériques et financières. Cette police est conservée car elle fournit des chiffres tabulaires homogènes pour les montants FCFA ; elle est aussi référencée explicitement dans les logos SVG. Les classes `.font-amount`, `.amount`, `[data-amount]`, `.rent-kpi-amount` et `.quittance-amount-box` l'appliquent.
 - **Règle d'alignement numérique** : `font-variant-numeric: tabular-nums;` systématique sur tous les montants FCFA, téléphones, dates et codes d'identification.
+- **Impression A4** : les variables basculent sur `Arial, Helvetica, 'Liberation Sans', sans-serif` pour un rendu déterministe.
 
 ---
 
@@ -136,14 +135,15 @@ Le retard **n'est pas un statut stocké en base**. Il résulte d'une évaluation
 ## 4. Échelle Typographique & Espacements
 
 ### 4.1 Tailles et Hauteurs de Ligne
-- `display` : 32px / line-height 40px / Playfair Display Bold (Greeting, grands titres)
-- `h1` : 26px / line-height 34px / Playfair Display SemiBold (Titres de pages)
-- `h2` : 20px / line-height 28px / Playfair Display SemiBold (Titres de cartes/sections)
-- `h3` : 17px / line-height 24px / Plus Jakarta Sans SemiBold (Sous-titres de cartes)
-- `button` : **16px minimum** / line-height 24px / Plus Jakarta Sans **Bold (700)** (Boutons CTA)
-- `body` : 14px / line-height 20px / Plus Jakarta Sans Regular (Contenu, tableaux)
-- `caption` : 12px / line-height 16px / Plus Jakarta Sans Medium (En-têtes de colonnes, filtres, sous-labels)
-- `badge` : 12px / line-height 16px / Plus Jakarta Sans SemiBold (Pilules de statuts)
+- `display` : 32px / line-height 40px / Fraunces Bold (Greeting, grands titres)
+- `h1` : 26px / line-height 34px / Fraunces SemiBold (Titres de pages)
+- `h2` : 20px / line-height 28px / Fraunces SemiBold (Titres de cartes/sections)
+- `h3` : 17px / line-height 24px / Inter SemiBold (Sous-titres de cartes)
+- `button` : **16px minimum** / line-height 24px / Inter **Bold (700)** (Boutons CTA)
+- `body` : 14px / line-height 20px / Inter Regular (Contenu, tableaux)
+- `caption` : 12px / line-height 16px / Inter Medium (En-têtes de colonnes, filtres, sous-labels)
+- `badge` : 12px / line-height 16px / Inter SemiBold (Pilules de statuts)
+- `amount` : Plus Jakarta Sans, chiffres tabulaires (Montants FCFA)
 
 ### 4.2 Grille d'Espacements (Base 4px / 8px)
 - `space-1` : 4px

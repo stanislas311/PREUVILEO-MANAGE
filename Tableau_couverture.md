@@ -3,7 +3,9 @@
 Ce document référence l'intégralité des 66 user stories du Backlog produit (E1 à E11) réparties sur les 6 lots et le socle transversal.
 
 > [!NOTE]
-> Le tableau de statut ci-dessous décrit l'état réellement constaté dans le code au 2026-10-28, distinct de la présence d'un écran dans une maquette. Les éléments partiels ou sans preuve de test sont explicitement signalés.
+> Le tableau de statut ci-dessous décrit l'état réellement constaté dans le code au 2026-12-02, distinct de la présence d'un écran dans une maquette. Les éléments partiels ou sans preuve de test sont explicitement signalés.
+>
+> **Phase A — refactorisation (2026-12-02)** : découpage des fichiers de plus de 600 lignes sans changement de comportement (`PropertyDrawer`, `useAppStore`, `unitLifecycleService`, pages Loyers/Impayés/Locataire/Paramètres/Versements/Rapports, tiroir d'attribution). Vérifications : `npx tsc --noEmit` sans erreur, `npm test` 97/97, `npm run build` avec chunk principal sous 500 kB. La page Design System est exclue du build de production. Les chemins de preuve ci-dessous sont mis à jour vers les nouveaux fichiers lorsque le code a été déplacé.
 
 ---
 
