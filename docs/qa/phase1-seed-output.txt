@@ -1,0 +1,7 @@
+Target: role=preuvileo, database=preuvileo_essais
+> preuvileo-manage@1.0.0 backend:seed
+> tsx backend/src/db/seed.ts
+
+◇ injected env (6) from backend\.env
+Fictitious demo data seeded for admin.demo; set a unique PREUVILEO_SEED_PASSWORD.
+EXIT_CODE=0

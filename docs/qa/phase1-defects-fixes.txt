@@ -1,0 +1,8 @@
+Corrections realisees dans la phase 1:
+1. Comparaison des paiements en doublon normalisee pour nombre entier et date ISO; PostgreSQL peut renvoyer un Date et un BIGINT sous des representations differentes.
+2. Limite de blocage apres echecs de connexion typee explicitement avec $1::integer et $2::integer.
+3. Audit de reinitialisation du mot de passe utilise le client de transaction pour rester atomique avec la modification.
+4. Migration 002 ajoute deux declencheurs BEFORE UPDATE/DELETE sur audit_log pour rendre le journal en ajout seul.
+
+Correction de build trouvee pendant la validation:
+- Une premiere correction avait utilise client hors de sa portée dans authRoutes.ts/logout. Corrige avec pool dans la route logout.

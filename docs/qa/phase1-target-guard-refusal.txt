@@ -1,0 +1,48 @@
+﻿
+> preuvileo-manage@1.0.0 backend:test
+> vitest run --config backend/vitest.config.ts
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/DELL/Downloads/PREUVILIO/PREUVILEO-MANAGE[39m
+
+node.exe : ◇ injected env (7) from backend\.env
+Au caractère Ligne:1 : 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (◇ injected env (7) from backend\.env:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+[2m Test Files [22m [2mno tests[22m
+[2m      Tests [22m [2mno tests[22m
+[2m   Start at [22m 01:07:49
+[2m   Duration [22m 2.44s[2m (transform 2.09s, setup 0ms, collect 0ms, tests 0ms, environment 0ms, prepare 0ms)[22m
+
+
+[31m⎯⎯⎯⎯⎯⎯[1m[7m Unhandled Error [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+[31m[1mError[22m: Refus des tests PostgreSQL: seule la base preuvileo_essais avec le rôle preuvileo est 
+autorisée.[39m
+[36m [2m❯[22m assertTestDatabaseTarget backend/tests/databaseGuard.ts:[2m19:11[22m[39m
+    [90m 17| [39m  [35mconst[39m database [33m=[39m 
+url[33m.[39mpathname[33m.[39m[34mreplace[39m([36m/^\/+/[39m[33m,[39m [32m''[39m)[33m;[39m
+    [90m 18| [39m  [35mconst[39m user [33m=[39m [34mdecodeURIComponent[39m(url[33m.[39musername)[33m;[39m
+    [90m 19| [39m  [35mif[39m ([33m![39m[[32m'postgres:'[39m[33m,[39m 
+[32m'postgresql:'[39m][33m.[39m[34mincludes[39m(url[33m.[39mprotocol)
+    [90m   | [39m          [31m^[39m
+    [90m 20| [39m    [33m||[39m database [33m!==[39m [32m'preuvileo_essais'[39m
+    [90m 21| [39m    [33m||[39m user [33m!==[39m [32m'preuvileo'[39m) {
+[90m [2m❯[22m Object.databaseGuardSetup [as setup] backend/tests/databaseGuard.ts:[2m25:3[22m[39m
+[90m [2m❯[22m WorkspaceProject.initializeGlobalSetup 
+node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:[2m9926:53[22m[39m
+[90m [2m❯[22m Vitest.initializeGlobalSetup node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:[2m10794:7[22m[39m
+[90m [2m❯[22m node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:[2m10816:7[22m[39m
+[90m [2m❯[22m Vitest.runFiles node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:[2m10840:12[22m[39m
+[90m [2m❯[22m Vitest.start node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:[2m10682:7[22m[39m
+[90m [2m❯[22m startVitest node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:[2m11848:7[22m[39m
+[90m [2m❯[22m start node_modules/vitest/dist/chunks/cac.CB_9Zo9Q.js:[2m1506:17[22m[39m
+[90m [2m❯[22m CAC.run node_modules/vitest/dist/chunks/cac.CB_9Zo9Q.js:[2m1486:3[22m[39m
+
+
+
+
+EXIT_CODE=1

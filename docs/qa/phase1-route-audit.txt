@@ -1,0 +1,18 @@
+Audit backend/routes vs src/services and src/store/actions
+
+Routes existantes:
+- auth: POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me, POST /api/auth/change-password, POST /api/auth/reset-password, POST /api/auth/unlock
+- core: GET/POST /api/owners et /api/proprietaires; GET/POST /api/properties et /api/proprietes; GET/POST /api/units et /api/logements; GET/POST /api/tenants et /api/locataires; GET/POST /api/leases et /api/baux; POST renouvellement/cloture
+- payments: GET/POST /api/payments ou /api/paiements; POST preview; POST annulation; GET receipt; POST receipt/duplicate
+- admin: users, roles, permissions, activation, unlock
+- operations: mandats, logements vacants, travaux, impayes, dossiers/avancement/cloture, candidats, frais visite, versements, releves, clotures, parametres, journal
+- health, OpenAPI, Swagger UI
+
+Ecarts constates, sans correction fonctionnelle supplementaire:
+- Les services front de photos (photoStorage.ts), pieces d'identite (identityDocumentService.ts) et sauvegarde/restauration (backupService.ts) restent principalement locaux, sans route backend correspondante complete.
+- src/services/excelImportService.ts, importBatchService.ts et src/store/actions/importActions.ts n'ont pas de route HTTP complete dans backend/src/routes pour l'import Excel deux temps.
+- src/services/reportService.ts reste cote front/export Excel/PDF; aucune route d'export rapport n'est auditee dans le backend.
+- Les modifications/suppressions de proprietaires, proprietes, logements, locataires et baux ne sont pas exposees comme routes PUT/PATCH/DELETE completes dans les routes core.
+- Les routes de travaux, impayes, candidats, versements, relevés, cloture et parametres existent, mais plusieurs restent a valider bout en bout contre des donnees reelles.
+- Les pieces d'identite par type sont presentes dans le schema SQL et le front, mais les routes de stockage/televersement ne sont pas visibles dans les routes backend.
+- Les actions front de proprietes, paiement, cycle de vie, impayes, vacants, comptabilite et import sont locales ou alimentees par le store jusqu'a leur branchement API; elles ne sont pas toutes equivalentes aux routeurs backend.

@@ -96,3 +96,51 @@ Les sorties complètes des commandes et scénarios sont conservées dans [`docs/
 - Sécurité et provenance : `npm-audit-output.json`, `npm-audit-production-output.json`, `git-history-output.txt`.
 
 Les autres fichiers `playwright-*-output.txt` enregistrent aussi les premières tentatives et leurs erreurs; les journaux suffixés `verified` sont les exécutions finales réussies.
+
+## Mise à jour phase 1 — validation backend sur base d'essais
+
+### Cible et préconditions
+
+La migration, le seed et tous les tests PostgreSQL de cette phase ont ciblé exclusivement `preuvileo_essais` avec le rôle `preuvileo`. Aucun accès à la base réelle `preuvileo` n'a été lancé. Avant chaque opération, la base de départ a été vérifiée comme `preuvileo` puis transformée en adresse de test uniquement via la variable d'environnement de processus `DATABASE_URL`; `backend/.env` n'a été ni lu ni affiché pour ses secrets ni modifié.
+
+Pour les tests qui ont besoin d'une adresse indépendante, la variable attendue est **`DATABASE_URL`**. Dans ce tour, elle a été fournie au processus comme surcharge sans valeur secrète enregistrée ni affichée.
+
+### Migration et seed
+
+- Migration : succès, code de sortie 0.
+- Migration `001_initial_schema.sql` déjà appliquée; `002_append_only_audit.sql` appliquée.
+- Seed : succès, code de sortie 0, données fictives pour `admin.demo`.
+- Sorties brutes : [`qa/phase1-migration-output.txt`](./qa/phase1-migration-output.txt) et [`qa/phase1-seed-output.txt`](./qa/phase1-seed-output.txt).
+
+### Audit des routes
+
+La liste détaillée des routes et écarts par rapport à `src/services` et `src/store/actions` est conservée dans [`qa/phase1-route-audit.txt`](./qa/phase1-route-audit.txt). Les principaux écarts sont les photos/pièces d'identité, l'import Excel en deux temps, les sauvegardes/restaurations, les rapports/exports HTTP, les modifications/suppressions CRUD complètes des entités principales et plusieurs parcours opérationnels restant à valider bout en bout sur données réelles.
+
+### Défauts corrigés
+
+- Détection du paiement en doublon normalisée pour les montants et dates PostgreSQL.
+- Comparaison de blocage après échecs de connexion typée explicitement.
+- Réinitialisation du mot de passe rendue atomique avec son journal.
+- Journal `audit_log` rendu en ajout seul par déclencheurs PostgreSQL UPDATE/DELETE.
+
+Détail des corrections : [`qa/phase1-defects-fixes.txt`](./qa/phase1-defects-fixes.txt).
+
+### Résultats backend réels
+
+| Commande | Résultat | Sortie brute |
+|---|---|---|
+| `npx tsc -p backend/tsconfig.json --noEmit` | Réussi, code 0 | [`qa/phase1-backend-tsc.txt`](./qa/phase1-backend-tsc.txt) |
+| `npm run backend:build` | Réussi, code 0 | [`qa/phase1-backend-build.txt`](./qa/phase1-backend-build.txt) |
+| `npm run backend:test` | 3 fichiers, 13 tests réussis, code 0 | [`qa/phase1-backend-tests-final.txt`](./qa/phase1-backend-tests-final.txt) |
+
+La suite d'intégration sur `preuvileo_essais` couvre 20 paiements parallèles avec numéros de quittance uniques et consécutifs, paiement partiel puis complément, deux mois d'avance, avertissement doublon avec confirmation, annulation motivée, erreur volontaire dans une transaction sans écriture ni numéro consommé, refus de droits selon rôle, blocage après échecs de connexion et journal append-only.
+
+### État restant
+
+- Aucun test n'a été lancé sur la base réelle `preuvileo`.
+- Les données réelles/import Excel direction, les pièces d'identité réelles, la recette multi-postes, les sauvegardes/restaurations PostgreSQL, les exports de rapports complets et l'acceptation formelle restent **non réalisés** ou **à poursuivre hors base d'essais**.
+- Aucun commit, aucun push et aucune modification GitHub distante n'a été effectué.
+
+### Garde-fou de démarrage des tests DB
+
+`backend/vitest.config.ts` exécute `backend/tests/databaseGuard.ts` comme `globalSetup`, avant de charger les suites. La garde valide `DATABASE_URL` issue de l'environnement effectif ou de `backend/.env`, le protocole PostgreSQL, la base `preuvileo_essais` et le rôle `preuvileo`; le message de refus ne révèle aucune valeur de connexion. `db.integration.test.ts` répète la vérification avant construction du pool. Le lancement sans surcharge est archivé dans [`qa/phase1-target-guard-refusal.txt`](./qa/phase1-target-guard-refusal.txt) : Vitest indique « no tests », puis refuse au `globalSetup`; aucune suite ni requête PostgreSQL n'a démarré.

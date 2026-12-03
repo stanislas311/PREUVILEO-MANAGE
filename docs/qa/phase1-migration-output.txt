@@ -1,0 +1,8 @@
+Target: role=preuvileo, database=preuvileo_essais
+> preuvileo-manage@1.0.0 backend:migrate
+> tsx backend/src/db/migrate.ts
+
+◇ injected env (6) from backend\.env
+Applied migration: 001_initial_schema.sql
+Applied migration: 002_append_only_audit.sql
+EXIT_CODE=0

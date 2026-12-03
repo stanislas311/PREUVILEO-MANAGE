@@ -1,0 +1,5 @@
+﻿
+> preuvileo-manage@1.0.0 backend:build
+> tsc -p backend/tsconfig.json
+
+EXIT_CODE=0
