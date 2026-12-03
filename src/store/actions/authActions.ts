@@ -10,6 +10,38 @@ import { verifierDroit } from '@/utils/permissions';
 import { ensureEcheancesForMonth } from '@/services/leaseService';
 import { STORAGE_KEY, createDefaultState } from '../appState';
 import type { StoreContext } from '../storeContext';
+import {
+  clearApiSessionToken,
+  getApiSessionToken,
+  isApiConfigured,
+} from '@/api/client';
+import {
+  changerMotDePasseApi,
+  fermerSessionApi,
+  ouvrirSessionApi,
+  type ApiSessionUser,
+} from '@/api/auth';
+import { toast } from 'sonner';
+
+function toUtilisateur(user: ApiSessionUser): Utilisateur {
+  return {
+    id: user.id,
+    identifiant: user.identifiant,
+    nom: user.nom,
+    prenom: user.prenom,
+    motDePasse: '',
+    role: {
+      id: user.role.id,
+      nom: user.role.nom,
+      protege: user.role.protege,
+      droits: Object.entries(user.permissions).map(([fonction, niveau]) => ({ fonction, niveau })),
+    },
+    doitChangerMotDePasse: user.doitChangerMotDePasse,
+    actif: true,
+    echecsConnexion: 0,
+    bloque: false,
+  };
+}
 
 export function createAuthActions(
   ctx: StoreContext,
@@ -63,6 +95,23 @@ export function createAuthActions(
     identifiant: string,
     motDePasse: string
   ): Promise<{ success: boolean; message?: string; doitChangerMotDePasse?: boolean }> => {
+    if (isApiConfigured()) {
+      try {
+        const apiUser = await ouvrirSessionApi(identifiant.trim(), motDePasse);
+        const user = toUtilisateur(apiUser);
+        ctx.state.currentUser = user;
+        ctx.state.isLocked = false;
+        ctx.state.activeScreen = resolveLandingScreen(user);
+        ctx.notify();
+        return { success: true, doitChangerMotDePasse: Boolean(user.doitChangerMotDePasse) };
+      } catch (error) {
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'La connexion API a échoué.',
+        };
+      }
+    }
+
     await migrationMotsDePasse;
     const normalizedId = identifiant.trim().toLowerCase();
     const user = ctx.state.utilisateurs.find((u) => u.identifiant.toLowerCase() === normalizedId);
@@ -102,6 +151,9 @@ export function createAuthActions(
   const loginDemo = async (
     roleKey: 'directrice' | 'gestionnaire' | 'agent'
   ): Promise<{ success: boolean; message?: string; doitChangerMotDePasse?: boolean }> => {
+    if (isApiConfigured()) {
+      return { success: false, message: 'La connexion de démonstration est désactivée en mode API.' };
+    }
     await migrationMotsDePasse;
     const demoIdentifiers: Record<'directrice' | 'gestionnaire' | 'agent', string> = {
       directrice: 'direction.demo',
@@ -135,6 +187,20 @@ export function createAuthActions(
   };
 
   const logout = () => {
+    if (isApiConfigured()) {
+      const token = getApiSessionToken();
+      clearApiSessionToken();
+      ctx.state.currentUser = null;
+      ctx.state.isLocked = false;
+      ctx.state.activeScreen = 'login';
+      ctx.notify();
+      if (token) {
+        void fermerSessionApi(token).catch((error: unknown) => {
+          toast.error(error instanceof Error ? error.message : 'La déconnexion API a échoué.');
+        });
+      }
+      return;
+    }
     ctx.logAction('Déconnexion', 'Utilisateur', ctx.state.currentUser?.id || 0, 'Déconnexion manuelle');
     ctx.state.currentUser = null;
     ctx.state.activeScreen = 'login';
@@ -147,6 +213,20 @@ export function createAuthActions(
   };
 
   const unlockSession = async (motDePasse: string): Promise<boolean> => {
+    if (isApiConfigured()) {
+      const currentUser = ctx.state.currentUser;
+      if (!currentUser) return false;
+      try {
+        const apiUser = await ouvrirSessionApi(currentUser.identifiant, motDePasse);
+        ctx.state.currentUser = toUtilisateur(apiUser);
+        ctx.state.isLocked = false;
+        ctx.notify();
+        return true;
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Le déverrouillage API a échoué.');
+        return false;
+      }
+    }
     await migrationMotsDePasse;
     if (
       ctx.state.currentUser &&
@@ -300,6 +380,26 @@ export function createAuthActions(
     ancienMotDePasse: string,
     nouveauMotDePasse: string
   ): Promise<{ success: boolean; message?: string }> => {
+    if (isApiConfigured()) {
+      const currentUser = ctx.state.currentUser;
+      if (!currentUser || currentUser.id !== utilisateurId) {
+        return { success: false, message: 'Vous ne pouvez modifier que votre propre mot de passe.' };
+      }
+      const validation = validerNouveauMotDePasse(nouveauMotDePasse, ancienMotDePasse);
+      if (validation) return { success: false, message: validation };
+      try {
+        await changerMotDePasseApi(ancienMotDePasse, nouveauMotDePasse);
+        currentUser.doitChangerMotDePasse = false;
+        currentUser.motDePasse = '';
+        ctx.notify();
+        return { success: true };
+      } catch (error) {
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'Impossible de modifier le mot de passe via l’API.',
+        };
+      }
+    }
     await migrationMotsDePasse;
     if (!ctx.state.currentUser || ctx.state.currentUser.id !== utilisateurId) {
       return { success: false, message: 'Vous ne pouvez modifier que votre propre mot de passe.' };

@@ -20,16 +20,25 @@ import { createAccountingActions } from './actions/accountingActions';
 import { createArrearsActions } from './actions/arrearsActions';
 import { createImportActions } from './actions/importActions';
 import { createVacancyActions } from './actions/vacancyActions';
+import { isApiConfigured } from '@/api/client';
 
 export type { AppState, MoisCloture } from './appStateTypes';
 
 // Store singleton pour écoute réactive entre composants
 let globalState = getInitialState();
+if (isApiConfigured()) {
+  globalState.currentUser = null;
+  globalState.isLocked = false;
+  globalState.activeScreen = 'login';
+}
 const listeners = new Set<(state: AppState) => void>();
 
 function notify() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(globalState));
+    const stateToPersist = isApiConfigured()
+      ? { ...globalState, currentUser: null, isLocked: false, activeScreen: 'login' }
+      : globalState;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stateToPersist));
   } catch (e) {
     console.warn('Impossible de persister dans le localStorage :', e);
   }

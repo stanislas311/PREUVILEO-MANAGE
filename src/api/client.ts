@@ -1,4 +1,5 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL;
+const API_BASE_URL = import.meta.env.VITE_API_URL?.trim();
+const SESSION_TOKEN_KEY = 'preuvileo_api_session_token';
 
 export class ApiClientError extends Error {
   constructor(
@@ -17,6 +18,27 @@ export interface ApiRequestOptions extends Omit<RequestInit, 'headers'> {
   headers?: HeadersInit;
 }
 
+export function isApiConfigured(): boolean {
+  return Boolean(API_BASE_URL);
+}
+
+export function getApiSessionToken(): string | null {
+  if (!isApiConfigured() || typeof window === 'undefined') return null;
+  return window.sessionStorage.getItem(SESSION_TOKEN_KEY);
+}
+
+export function setApiSessionToken(token: string): void {
+  if (!isApiConfigured() || typeof window === 'undefined') {
+    throw new Error('Impossible de conserver une session API hors du navigateur.');
+  }
+  window.sessionStorage.setItem(SESSION_TOKEN_KEY, token);
+}
+
+export function clearApiSessionToken(): void {
+  if (!isApiConfigured() || typeof window === 'undefined') return;
+  window.sessionStorage.removeItem(SESSION_TOKEN_KEY);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
@@ -26,16 +48,18 @@ export async function apiRequest<T>(
   decode: (payload: unknown) => T,
   options: ApiRequestOptions = {},
 ): Promise<T | undefined> {
-  if (!API_BASE_URL) {
+  if (!isApiConfigured()) {
     throw new Error('VITE_API_URL is not configured; the API client remains disabled.');
   }
 
-  const headers = new Headers(options.headers);
-  if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  if (options.token) headers.set('Authorization', `Bearer ${options.token}`);
+  const { headers: suppliedHeaders, token, ...requestOptions } = options;
+  const headers = new Headers(suppliedHeaders);
+  if (requestOptions.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  const sessionToken = token ?? getApiSessionToken();
+  if (sessionToken) headers.set('Authorization', `Bearer ${sessionToken}`);
   const response = await fetch(
     `${API_BASE_URL.replace(/\/$/, '')}/${path.replace(/^\//, '')}`,
-    { ...options, headers },
+    { ...requestOptions, headers },
   );
   if (response.status === 204) return undefined;
 

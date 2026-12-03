@@ -7,11 +7,12 @@ import { User, Lock, Eye, EyeOff, Check } from 'lucide-react';
 import ramiaLogo from '@/assets/logo/ramia-logo.png';
 import { media } from '@/data/media';
 import { toast } from 'sonner';
+import { isApiConfigured } from '@/api/client';
 
 export const LoginPage: React.FC = () => {
   const { login, loginDemo } = useAppStore();
 
-  const [identifiant, setIdentifiant] = useState('direction.demo');
+  const [identifiant, setIdentifiant] = useState(isApiConfigured() ? '' : 'direction.demo');
   const [motDePasse, setMotDePasse] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -251,48 +252,52 @@ export const LoginPage: React.FC = () => {
                     : 'Se connecter'}
               </Button>
 
-              <div className="relative my-1 text-center">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-200 dark:border-slate-700" />
-                </div>
-                <span className="relative bg-white px-2 text-[12px] text-slate-400 dark:bg-slate-900">
-                  ou
-                </span>
-              </div>
-
-              <div className="relative">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  onClick={() => setShowDemoSelector(!showDemoSelector)}
-                >
-                  Mode démonstration
-                </Button>
-                {showDemoSelector && (
-                  <div className="absolute bottom-full left-0 right-0 z-20 mb-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-float dark:border-slate-700 dark:bg-slate-900">
-                    {(
-                      [
-                        ['directrice', 'Clarisse N’Guessan', 'Directrice'],
-                        ['gestionnaire', 'Armand Yapi', 'Gestionnaire'],
-                        ['agent', 'Aya Kouassi', 'Agent'],
-                      ] as const
-                    ).map(([key, name, role]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => handleSelectDemoRole(key)}
-                        className="flex w-full flex-col px-3.5 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
-                      >
-                        <span className="text-[13px] font-medium text-slate-900 dark:text-white">
-                          {name}
-                        </span>
-                        <span className="text-[12px] text-slate-500">{role}</span>
-                      </button>
-                    ))}
+              {!isApiConfigured() && (
+                <>
+                  <div className="relative my-1 text-center">
+                    <div className="absolute inset-0 flex items-center">
+                      <div className="w-full border-t border-slate-200 dark:border-slate-700" />
+                    </div>
+                    <span className="relative bg-white px-2 text-[12px] text-slate-400 dark:bg-slate-900">
+                      ou
+                    </span>
                   </div>
-                )}
-              </div>
+
+                  <div className="relative">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => setShowDemoSelector(!showDemoSelector)}
+                    >
+                      Mode démonstration
+                    </Button>
+                    {showDemoSelector && (
+                      <div className="absolute bottom-full left-0 right-0 z-20 mb-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-float dark:border-slate-700 dark:bg-slate-900">
+                        {(
+                          [
+                            ['directrice', 'Clarisse N’Guessan', 'Directrice'],
+                            ['gestionnaire', 'Armand Yapi', 'Gestionnaire'],
+                            ['agent', 'Aya Kouassi', 'Agent'],
+                          ] as const
+                        ).map(([key, name, role]) => (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => handleSelectDemoRole(key)}
+                            className="flex w-full flex-col px-3.5 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
+                          >
+                            <span className="text-[13px] font-medium text-slate-900 dark:text-white">
+                              {name}
+                            </span>
+                            <span className="text-[12px] text-slate-500">{role}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
             </form>
 
             <p className="mt-6 text-center text-[12px] text-slate-500">
