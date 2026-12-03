@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Locataire, Logement, Proprietaire, Bail, Echeance } from '@/types';
+import { useAppStore } from '@/store/useAppStore';
 import { formatFCFA } from '@/utils/currency';
 import { formatDateFR } from '@/utils/dateUtils';
 import { numberToFrenchWords } from '@/utils/numberToWords';
@@ -36,6 +37,8 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
   dateReference,
   onClose,
 }) => {
+  const { state } = useAppStore();
+  const agence = state.config;
   const handlePrint = () => window.print();
 
   const titreDocument =
@@ -107,33 +110,36 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
             className="print-sheet relative w-full max-w-[210mm] min-h-[297mm] bg-white p-8 sm:p-10 md:p-12 shadow-md border border-slate-200/80 rounded-sm text-slate-900 flex flex-col justify-between dark:bg-slate-900 dark:text-slate-100 dark:border-slate-800"
           >
             <div className="space-y-6">
-              {/* En-tête officiel RAMIA GROUP */}
-              <div className="flex items-start justify-between border-b border-slate-200 pb-5 dark:border-slate-700">
+              {/* En-tête officiel de l'agence */}
+              <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-700">
                 <div className="flex items-start gap-3.5">
                   <img
                     src={ramiaLogo}
-                    alt="RAMIA GROUP"
-                    className="h-12 w-auto object-contain"
+                    alt={agence.nomAgence}
+                    className="h-14 w-auto shrink-0 object-contain"
                   />
                   <div>
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-[#0071D7] dark:text-[#38A4F8]">
-                      Administration & Recouvrement
+                      Administration &amp; Recouvrement
                     </div>
                     <div className="text-[17px] font-semibold text-slate-900 dark:text-white">
-                      RAMIA GROUP SARLU
+                      {agence.nomAgence}
                     </div>
-                    <div className="text-[12px] text-slate-500 dark:text-slate-400">
-                      Gestion Locative & Contentieux · Bonoua, Côte d&apos;Ivoire
+                    <div className="text-[11.5px] text-slate-500 dark:text-slate-400">
+                      {agence.adresseAgence} · {agence.localite}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      CC N° {agence.ccAgence} · RCCM : {agence.rccmAgence} · Tél. {agence.telephoneAgence}
                     </div>
                   </div>
                 </div>
 
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <div className="text-[12px] font-semibold text-slate-900 dark:text-white">
                     Réf : {refCourrier}
                   </div>
                   <div className="text-[12px] text-slate-500 dark:text-slate-400">
-                    Fait à Bonoua, le {formatDateFR(dateReference)}
+                    Fait à {agence.localite}, le {formatDateFR(dateReference)}
                   </div>
                 </div>
               </div>
@@ -156,7 +162,7 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
                     {proprietaire.prenom || ''} {proprietaire.nom}
                   </div>
                   <div className="text-slate-500 text-[12px] dark:text-slate-400">
-                    Représenté par RAMIA GROUP SARLU
+                    Représenté par {agence.nomAgence}
                   </div>
                 </div>
 
@@ -250,7 +256,7 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
                 </div>
 
                 <p>
-                  Par la présente, nous vous prions de bien vouloir régulariser sans délai votre situation financière en procédant au paiement de cette somme auprès de l&apos;agence RAMIA GROUP SARLU à Bonoua, ou en prenant immédiatement attache avec notre service gestion.
+                  Par la présente, nous vous prions de bien vouloir régulariser sans délai votre situation financière en procédant au paiement de cette somme auprès de l&apos;agence {agence.nomAgence} à {agence.localite} ({agence.telephoneAgence}), ou en prenant immédiatement attache avec notre service gestion.
                 </p>
 
                 <p>
@@ -260,11 +266,11 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
             </div>
 
             {/* Zone de signature & cachet */}
-            <div className="mt-10 pt-6 border-t border-slate-200 text-[12px] text-slate-500 dark:border-slate-700 dark:text-slate-400 flex justify-between items-end">
+            <div className="report-footer-signature mt-10 pt-6 border-t border-slate-200 text-[12px] text-slate-500 dark:border-slate-700 dark:text-slate-400 flex justify-between items-end">
               <div>
-                <div className="text-slate-700 dark:text-slate-300">RAMIA GROUP SARLU · Agence de Bonoua</div>
+                <div className="text-slate-700 dark:text-slate-300">{agence.nomAgence} · Agence de {agence.localite}</div>
                 <div className="text-[11px] text-slate-400 dark:text-slate-500">
-                  Pour le compte du propriétaire bailleur
+                  Pour le compte du propriétaire bailleur · CC {agence.ccAgence} · RCCM {agence.rccmAgence}
                 </div>
               </div>
               <div className="text-right">
