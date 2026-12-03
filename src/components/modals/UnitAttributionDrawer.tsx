@@ -9,31 +9,28 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
-import { Badge } from '@/components/ui/Badge';
 import { QuittancePreview } from '@/components/rents/QuittancePreview';
 import { useAppStore } from '@/store/useAppStore';
 import { getStatutLogementDerive } from '@/services/unitLifecycleService';
-import {
-  CONFIG_PIECES_IDENTITE,
-  getConfigurationPieceIdentite,
-  validerPieceIdentite,
-} from '@/services/identityDocumentService';
+import { validerPieceIdentite } from '@/services/identityDocumentService';
 import { estProprieteAutorisee, verifierDroit } from '@/utils/permissions';
 import { formatFCFA } from '@/utils/currency';
 import { formatDateFR } from '@/utils/dateUtils';
 import { validerRepartitionFraisEntree } from '@/utils/financialCalculations';
-import type { Bail, Locataire, Logement, Quittance } from '@/types';
+import type { Quittance } from '@/types';
+import { ArrowRight, CheckCircle2, ExternalLink, Key } from 'lucide-react';
 import {
-  ArrowRight,
-  CheckCircle2,
-  ExternalLink,
-  Key,
-  Search,
-  UserPlus,
-  Users,
-} from 'lucide-react';
+  computeDateSortie,
+  emptyNouveauLocataire,
+  formatNom,
+  nextMonthStart,
+  STEPS,
+  type AttributionResult,
+  type NouveauLocataireForm,
+  type TenantMode,
+} from './unitAttribution/attributionModel';
+import { AttributionTenantStep } from './unitAttribution/AttributionTenantStep';
+import { AttributionLeaseStep } from './unitAttribution/AttributionLeaseStep';
 
 interface UnitAttributionDrawerProps {
   open: boolean;
@@ -42,39 +39,6 @@ interface UnitAttributionDrawerProps {
   defaultCandidatId?: number;
 }
 
-type TenantMode = 'CANDIDAT' | 'EXISTANT' | 'NOUVEAU';
-
-interface AttributionResult {
-  bail: Bail;
-  logement: Logement;
-  locataire: Locataire;
-  quittances: Quittance[];
-}
-
-const STEPS = [
-  { id: 1, label: 'Locataire' },
-  { id: 2, label: 'Bail' },
-  { id: 3, label: 'Confirmation' },
-];
-
-function nextMonthStart(date: string): string {
-  const [year, month] = date.split('-').map(Number);
-  const first = new Date(Date.UTC(year, month, 1));
-  return `${first.getUTCFullYear()}-${String(first.getUTCMonth() + 1).padStart(2, '0')}-01`;
-}
-
-function computeDateSortie(dateEntree: string, dureeMois: number): string | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateEntree) || dureeMois < 1) return undefined;
-  const [year, month] = dateEntree.split('-').map(Number);
-  const end = new Date(Date.UTC(year, month - 1 + dureeMois, 0));
-  return `${end.getUTCFullYear()}-${String(end.getUTCMonth() + 1).padStart(2, '0')}-${String(
-    end.getUTCDate()
-  ).padStart(2, '0')}`;
-}
-
-function formatNom(prenom: string, nom: string): string {
-  return `${prenom} ${nom}`.trim();
-}
 
 export const UnitAttributionDrawer: React.FC<UnitAttributionDrawerProps> = ({
   open,
@@ -91,17 +55,9 @@ export const UnitAttributionDrawer: React.FC<UnitAttributionDrawerProps> = ({
   const [candidatId, setCandidatId] = useState<number>(0);
   const [locataireId, setLocataireId] = useState<number>(0);
   const [rechercheLocataire, setRechercheLocataire] = useState('');
-  const [nouveauLocataire, setNouveauLocataire] = useState({
-    nom: '',
-    prenom: '',
-    telephone: '',
-    telephoneSecondaire: '',
-    typeIdentite: 'CNI',
-    numeroIdentite: '',
-    dateExpirationPiece: '',
-    dateDelivrancePiece: '',
-    profession: '',
-  });
+  const [nouveauLocataire, setNouveauLocataire] = useState<NouveauLocataireForm>(
+    emptyNouveauLocataire
+  );
   const [erreursPiece, setErreursPiece] = useState<Record<string, string>>({});
   const [dateEntree, setDateEntree] = useState(
     nextMonthStart(state.config.dateReferenceSimulation)
@@ -190,17 +146,7 @@ export const UnitAttributionDrawer: React.FC<UnitAttributionDrawerProps> = ({
     setTenantMode(initialCandidat ? 'CANDIDAT' : 'NOUVEAU');
     setLocataireId(0);
     setRechercheLocataire('');
-    setNouveauLocataire({
-      nom: '',
-      prenom: '',
-      telephone: '',
-      telephoneSecondaire: '',
-      typeIdentite: 'CNI',
-      numeroIdentite: '',
-      dateExpirationPiece: '',
-      dateDelivrancePiece: '',
-      profession: '',
-    });
+    setNouveauLocataire(emptyNouveauLocataire());
     setErreursPiece({});
     setDateEntree(nextMonthStart(state.config.dateReferenceSimulation));
     setDureeMois(12);
@@ -244,7 +190,6 @@ export const UnitAttributionDrawer: React.FC<UnitAttributionDrawerProps> = ({
     }
   }, [fraisEntree, nombreParties]);
 
-  const configPiece = getConfigurationPieceIdentite(nouveauLocataire.typeIdentite);
   const validationPiece = useMemo(
     () => validerPieceIdentite(nouveauLocataire),
     [nouveauLocataire]
@@ -469,386 +414,56 @@ export const UnitAttributionDrawer: React.FC<UnitAttributionDrawerProps> = ({
                 </div>
               </div>
             ) : step === 1 ? (
-              <div className="space-y-5">
-                <Select
-                  label="Logement vacant"
-                  value={logementId}
-                  onChange={(event) => setLogementId(Number(event.target.value))}
-                  options={vacantUnits.map((unit) => ({
-                    value: unit.id,
-                    label: `${unit.designation} · ${formatFCFA(unit.loyerMensuel)}`,
-                  }))}
-                  helper={
-                    selectedProprietaire
-                      ? `${selectedProprietaire.estRamiaGroup ? 'Propriété de RAMIA GROUP' : selectedProprietaire.nom} · ${selectedPropriete?.localite ?? ''}`
-                      : undefined
-                  }
-                />
-
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: 'CANDIDAT' as const, label: 'Candidat accepté', icon: <Users size={14} /> },
-                    { id: 'EXISTANT' as const, label: 'Locataire existant', icon: <Search size={14} /> },
-                    { id: 'NOUVEAU' as const, label: 'Nouveau locataire', icon: <UserPlus size={14} /> },
-                  ].map((mode) => (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      onClick={() => setTenantMode(mode.id)}
-                      className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[12px] font-medium ${
-                        tenantMode === mode.id
-                          ? 'border-[#0071D7] bg-[#0071D7] text-white'
-                          : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
-                      }`}
-                    >
-                      {mode.icon}
-                      {mode.label}
-                    </button>
-                  ))}
-                </div>
-
-                {tenantMode === 'CANDIDAT' && (
-                  <div className="space-y-2">
-                    {candidatsDisponibles.length ? (
-                      candidatsDisponibles.map((candidat) => (
-                        <label
-                          key={candidat.id}
-                          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-[13px] ${
-                            candidatId === candidat.id
-                              ? 'border-[#0071D7] bg-[#0071D7]/5'
-                              : 'border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="candidatAttribution"
-                            checked={candidatId === candidat.id}
-                            onChange={() => setCandidatId(candidat.id)}
-                            className="mt-0.5"
-                          />
-                          <span className="min-w-0 flex-1">
-                            <span className="flex flex-wrap items-center gap-2 font-semibold">
-                              {formatNom(candidat.prenom, candidat.nom)}
-                              <Badge variant="actif">Accord</Badge>
-                            </span>
-                            <span className="mt-0.5 block text-[12px] text-slate-500">
-                              {candidat.telephone} · visite {formatDateFR(candidat.dateVisite)} à {candidat.heureVisite}
-                            </span>
-                          </span>
-                        </label>
-                      ))
-                    ) : (
-                      <p className="rounded-xl border border-dashed border-slate-200 p-4 text-[13px] text-slate-500 dark:border-slate-700">
-                        Aucun candidat accepté pour ce logement. Choisissez un locataire existant ou créez-en un.
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {tenantMode === 'EXISTANT' && (
-                  <div className="space-y-3">
-                    <Input
-                      label="Rechercher un locataire"
-                      value={rechercheLocataire}
-                      onChange={(event) => setRechercheLocataire(event.target.value)}
-                      placeholder="Nom, code ou téléphone"
-                      prefixIcon={<Search size={14} />}
-                    />
-                    <div className="max-h-64 space-y-2 overflow-y-auto">
-                      {locatairesDisponibles.length ? (
-                        locatairesDisponibles.map((locataire) => (
-                          <label
-                            key={locataire.id}
-                            className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-[13px] ${
-                              locataireId === locataire.id
-                                ? 'border-[#0071D7] bg-[#0071D7]/5'
-                                : 'border-slate-200 dark:border-slate-700'
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="locataireAttribution"
-                              checked={locataireId === locataire.id}
-                              onChange={() => setLocataireId(locataire.id)}
-                              className="mt-0.5"
-                            />
-                            <span>
-                              <span className="block font-semibold">
-                                {formatNom(locataire.prenom, locataire.nom)}
-                              </span>
-                              <span className="text-[12px] text-slate-500">
-                                {locataire.code} · {locataire.telephone}
-                              </span>
-                            </span>
-                          </label>
-                        ))
-                      ) : (
-                        <p className="rounded-xl border border-dashed border-slate-200 p-4 text-[13px] text-slate-500 dark:border-slate-700">
-                          Aucun locataire sans bail actif ne correspond à la recherche.
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {tenantMode === 'NOUVEAU' && (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Input
-                      label="Nom"
-                      value={nouveauLocataire.nom}
-                      onChange={(event) =>
-                        setNouveauLocataire({ ...nouveauLocataire, nom: event.target.value })
-                      }
-                      required
-                    />
-                    <Input
-                      label="Prénom"
-                      value={nouveauLocataire.prenom}
-                      onChange={(event) =>
-                        setNouveauLocataire({ ...nouveauLocataire, prenom: event.target.value })
-                      }
-                      required
-                    />
-                    <Input
-                      label="Téléphone"
-                      type="tel"
-                      value={nouveauLocataire.telephone}
-                      onChange={(event) =>
-                        setNouveauLocataire({ ...nouveauLocataire, telephone: event.target.value })
-                      }
-                      required
-                    />
-                    <Input
-                      label="Téléphone secondaire"
-                      value={nouveauLocataire.telephoneSecondaire}
-                      onChange={(event) =>
-                        setNouveauLocataire({
-                          ...nouveauLocataire,
-                          telephoneSecondaire: event.target.value,
-                        })
-                      }
-                    />
-                    <Select
-                      label="Type de pièce d'identité"
-                      value={nouveauLocataire.typeIdentite}
-                      onChange={(event) => {
-                        setNouveauLocataire({
-                          ...nouveauLocataire,
-                          typeIdentite: event.target.value,
-                        });
-                        setErreursPiece({});
-                      }}
-                      options={[
-                        { value: 'CNI', label: CONFIG_PIECES_IDENTITE.CNI.label },
-                        { value: 'Passeport', label: CONFIG_PIECES_IDENTITE.Passeport.label },
-                        {
-                          value: 'Attestation',
-                          label: CONFIG_PIECES_IDENTITE.Attestation.label,
-                        },
-                      ]}
-                      error={erreursPiece.typeIdentite}
-                    />
-                    <Input
-                      label={configPiece.numeroLabel}
-                      value={nouveauLocataire.numeroIdentite}
-                      onChange={(event) => {
-                        setNouveauLocataire({
-                          ...nouveauLocataire,
-                          numeroIdentite: event.target.value,
-                        });
-                        setErreursPiece((precedent) => ({ ...precedent, numeroIdentite: '' }));
-                      }}
-                      placeholder={configPiece.numeroPlaceholder}
-                      helper={configPiece.numeroHelper}
-                      error={erreursPiece.numeroIdentite}
-                    />
-                    {configPiece.dateField === 'dateExpirationPiece' && (
-                      <Input
-                        label={configPiece.dateLabel}
-                        type="date"
-                        value={nouveauLocataire.dateExpirationPiece}
-                        onChange={(event) => {
-                          setNouveauLocataire({
-                            ...nouveauLocataire,
-                            dateExpirationPiece: event.target.value,
-                          });
-                          setErreursPiece((precedent) => ({
-                            ...precedent,
-                            dateExpirationPiece: '',
-                          }));
-                        }}
-                        helper={configPiece.dateHelper}
-                        error={erreursPiece.dateExpirationPiece}
-                      />
-                    )}
-                    {configPiece.dateField === 'dateDelivrancePiece' && (
-                      <Input
-                        label={configPiece.dateLabel}
-                        type="date"
-                        value={nouveauLocataire.dateDelivrancePiece}
-                        onChange={(event) => {
-                          setNouveauLocataire({
-                            ...nouveauLocataire,
-                            dateDelivrancePiece: event.target.value,
-                          });
-                          setErreursPiece((precedent) => ({
-                            ...precedent,
-                            dateDelivrancePiece: '',
-                          }));
-                        }}
-                        helper={configPiece.dateHelper}
-                        error={erreursPiece.dateDelivrancePiece}
-                      />
-                    )}
-                    <Input
-                      label="Profession"
-                      value={nouveauLocataire.profession}
-                      onChange={(event) =>
-                        setNouveauLocataire({ ...nouveauLocataire, profession: event.target.value })
-                      }
-                    />
-                  </div>
-                )}
-              </div>
+              <AttributionTenantStep
+                vacantUnits={vacantUnits}
+                logementId={logementId}
+                setLogementId={setLogementId}
+                selectedProprietaire={selectedProprietaire}
+                selectedPropriete={selectedPropriete}
+                tenantMode={tenantMode}
+                setTenantMode={setTenantMode}
+                candidatsDisponibles={candidatsDisponibles}
+                candidatId={candidatId}
+                setCandidatId={setCandidatId}
+                locatairesDisponibles={locatairesDisponibles}
+                rechercheLocataire={rechercheLocataire}
+                setRechercheLocataire={setRechercheLocataire}
+                locataireId={locataireId}
+                setLocataireId={setLocataireId}
+                nouveauLocataire={nouveauLocataire}
+                setNouveauLocataire={setNouveauLocataire}
+                erreursPiece={erreursPiece}
+                setErreursPiece={setErreursPiece}
+              />
             ) : step === 2 ? (
-              <div className="space-y-4">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Input
-                    label="Date d'entrée"
-                    type="date"
-                    value={dateEntree}
-                    onChange={(event) => setDateEntree(event.target.value)}
-                    required
-                  />
-                  <Input
-                    label="Durée (mois)"
-                    type="number"
-                    min={1}
-                    max={120}
-                    value={dureeMois}
-                    onChange={(event) => setDureeMois(Number(event.target.value))}
-                    helper={dateSortie ? `Fin prévue : ${formatDateFR(dateSortie)}` : undefined}
-                  />
-                  <Input
-                    label="Loyer mensuel (FCFA)"
-                    type="number"
-                    min={1}
-                    step={1000}
-                    value={loyerConvenu}
-                    onChange={(event) => setLoyerConvenu(Number(event.target.value))}
-                    required
-                  />
-                  <Input
-                    label="Frais d'entrée (FCFA)"
-                    type="number"
-                    min={0}
-                    step={1000}
-                    value={fraisEntree}
-                    onChange={(event) => setFraisEntree(Number(event.target.value))}
-                  />
-                  <Input
-                    label="Mois de caution"
-                    type="number"
-                    min={0}
-                    max={12}
-                    value={moisCaution}
-                    onChange={(event) => setMoisCaution(Number(event.target.value))}
-                    helper={`Montant : ${formatFCFA(montantCaution)}`}
-                  />
-                  <Input
-                    label="Mois d'avance"
-                    type="number"
-                    min={0}
-                    max={12}
-                    value={moisAvance}
-                    onChange={(event) => setMoisAvance(Number(event.target.value))}
-                    helper={`Montant : ${formatFCFA(montantAvance)}`}
-                  />
-                </div>
-
-                <fieldset className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                  <legend className="px-1 text-[12px] font-medium text-slate-700 dark:text-slate-300">
-                    Versement à l&apos;entrée
-                  </legend>
-                  <div className="space-y-2">
-                    <label className="flex items-start gap-2 text-[12px] text-slate-600 dark:text-slate-300">
-                      <input
-                        type="radio"
-                        name="modeVersementAttribution"
-                        checked={modeVersementEntree === 'COMBINE'}
-                        onChange={() => setModeVersementEntree('COMBINE')}
-                      />
-                      Un seul versement caution + avance (une quittance)
-                    </label>
-                    <label className="flex items-start gap-2 text-[12px] text-slate-600 dark:text-slate-300">
-                      <input
-                        type="radio"
-                        name="modeVersementAttribution"
-                        checked={modeVersementEntree === 'SEPARE'}
-                        onChange={() => setModeVersementEntree('SEPARE')}
-                      />
-                      Versements séparés (une quittance par versement)
-                    </label>
-                  </div>
-                </fieldset>
-
-                <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-[13px] font-semibold">Répartition des frais d&apos;entrée</div>
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setNombreParties(2)}
-                        className={`rounded-lg border px-2.5 py-1 text-[12px] font-medium ${
-                          nombreParties === 2
-                            ? 'border-[#0071D7] bg-[#0071D7] text-white'
-                            : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900'
-                        }`}
-                      >
-                        2 parties
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setNombreParties(3)}
-                        className={`rounded-lg border px-2.5 py-1 text-[12px] font-medium ${
-                          nombreParties === 3
-                            ? 'border-[#0071D7] bg-[#0071D7] text-white'
-                            : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900'
-                        }`}
-                      >
-                        3 parties
-                      </button>
-                    </div>
-                  </div>
-                  <div className={`mt-3 grid gap-3 ${nombreParties === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
-                    <Input
-                      label="Part démarcheur"
-                      type="number"
-                      value={partDemarcheur}
-                      onChange={(event) => setPartDemarcheur(Number(event.target.value))}
-                    />
-                    <Input
-                      label="Part propriétaire"
-                      type="number"
-                      value={partProprietaire}
-                      onChange={(event) => setPartProprietaire(Number(event.target.value))}
-                    />
-                    {nombreParties === 3 && (
-                      <Input
-                        label="Part entreprise"
-                        type="number"
-                        value={partEntreprise}
-                        onChange={(event) => setPartEntreprise(Number(event.target.value))}
-                      />
-                    )}
-                  </div>
-                  <p className={`mt-2 text-[12px] font-medium ${validationFrais.valide ? 'text-emerald-700' : 'text-red-600'}`}>
-                    {validationFrais.valide
-                      ? `Répartition conforme (${formatFCFA(fraisEntree)}).`
-                      : validationFrais.message}
-                  </p>
-                </div>
-              </div>
+              <AttributionLeaseStep
+                dateEntree={dateEntree}
+                setDateEntree={setDateEntree}
+                dureeMois={dureeMois}
+                setDureeMois={setDureeMois}
+                loyerConvenu={loyerConvenu}
+                setLoyerConvenu={setLoyerConvenu}
+                fraisEntree={fraisEntree}
+                setFraisEntree={setFraisEntree}
+                moisCaution={moisCaution}
+                setMoisCaution={setMoisCaution}
+                moisAvance={moisAvance}
+                setMoisAvance={setMoisAvance}
+                dateSortie={dateSortie}
+                montantCaution={montantCaution}
+                montantAvance={montantAvance}
+                modeVersementEntree={modeVersementEntree}
+                setModeVersementEntree={setModeVersementEntree}
+                nombreParties={nombreParties}
+                setNombreParties={setNombreParties}
+                partDemarcheur={partDemarcheur}
+                setPartDemarcheur={setPartDemarcheur}
+                partProprietaire={partProprietaire}
+                setPartProprietaire={setPartProprietaire}
+                partEntreprise={partEntreprise}
+                setPartEntreprise={setPartEntreprise}
+                validationFrais={validationFrais}
+              />
             ) : (
               <div className="space-y-4">
                 <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
