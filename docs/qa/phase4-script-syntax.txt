@@ -1,0 +1,2 @@
+node --check scripts/clear-demo-data.mjs: exit code 0
+node --check scripts/backup-preuvileo.mjs: exit code 0

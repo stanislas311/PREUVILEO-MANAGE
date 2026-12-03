@@ -76,8 +76,8 @@ Une partie du code, des tests et de la documentation a été produite avec l'ass
 
 ## Limites connues
 
-- Le front reste en mode local : l'état est conservé dans `localStorage`, sans comptes distants ni synchronisation multi-postes.
-- Le serveur Express/PostgreSQL est désormais présent comme fondation, mais le client React n'est pas branché dessus; les migrations et scénarios nécessitant une connexion PostgreSQL doivent être exécutés avec un rôle de base configuré.
+- Sans `VITE_API_URL`, le front reste en mode local : l'état est conservé dans `localStorage` et IndexedDB, sans synchronisation multi-postes. En mode API, l’authentification et certains modules sont branchés; consulter [`docs/Front_API.md`](./docs/Front_API.md) pour les limites module par module.
+- Le serveur Express/PostgreSQL fournit les routes et migrations décrites par le contrat API; les migrations et scénarios nécessitant PostgreSQL doivent être exécutés avec un rôle de base configuré.
 - Les fichiers justificatifs de travaux et de procédure sont des références locales saisies, pas des fichiers téléversés vers un stockage central.
 - Les relances sont proposées/copier-coller; aucun SMS, WhatsApp ou courriel n'est envoyé automatiquement.
 - La récupération de mot de passe est une simulation locale. Les comptes de démonstration et leurs mots de passe ne constituent pas une configuration de production.
@@ -88,7 +88,7 @@ Une partie du code, des tests et de la documentation a été produite avec l'ass
 
 ## Back-end et documentation API
 
-Le contrat OpenAPI est dans [`docs/openapi.yaml`](./docs/openapi.yaml); Swagger UI est servi localement sur `/api/docs` et le rendu Redoc est généré dans [`docs/api.html`](./docs/api.html). Les services locaux restent le comportement par défaut : `src/api/client.ts` n'est pas importé par l'application et ne sera utilisable qu'après configuration de `VITE_API_URL`.
+Le contrat OpenAPI est dans [`docs/openapi.yaml`](./docs/openapi.yaml); Swagger UI est servi localement sur `/api/docs` et le rendu Redoc est généré dans [`docs/api.html`](./docs/api.html). Le front utilise le stockage local par défaut; l’authentification et les modules actuellement branchés passent à l’API lorsque `VITE_API_URL` est renseignée.
 
 Pour démarrer le serveur, créer `backend/.env` depuis `backend/.env.example` et configurer `DATABASE_URL` avec un rôle PostgreSQL déjà provisionné. Pour le front, créer `.env` depuis `.env.example`. Puis :
 
@@ -101,10 +101,12 @@ Pour démarrer le serveur, créer `backend/.env` depuis `backend/.env.example` e
 | `npm run backend:test` | Exécute les tests Vitest du serveur. |
 | `npm run test:coverage` | Exécute les tests front avec couverture V8 dans `docs/qa/coverage-frontend/`. |
 | `npm run backend:test:coverage` | Exécute les tests serveur avec couverture V8 dans `docs/qa/coverage-backend/`. |
+| `npm run db:clear-demo` | Affiche l’avertissement et n’effectue aucune connexion sans les options de confirmation explicites. |
+| `npm run db:backup` | Produit avec `pg_dump` une sauvegarde personnalisée de `preuvileo`, hors du dépôt par défaut. |
 | `npm run qa:performance:500` | Mesure le rendu local d'une propriété de 500 logements synthétiques; nécessite le front lancé et Chrome. |
 | `npm run api:lint` | Valide `docs/openapi.yaml` avec Redocly. |
 | `npm run api:docs` | Génère la documentation Redoc autonome dans `docs/api.html`. |
 
 Le rapport qualité et les sorties brutes des recettes sont conservés dans [`docs/Rapport_QA.md`](./docs/Rapport_QA.md) et [`docs/qa/`](./docs/qa/). Le benchmark de 500 logements utilise des données synthétiques dans un navigateur isolé; il ne mesure ni la recherche fonctionnelle ni les parcours de paiement et de relevé.
 
-Les scripts PostgreSQL ne créent pas le rôle ni la base de données. Le compte de démonstration serveur est distinct des comptes de démonstration du front local. La couche `src/services/` demeure la frontière du front; brancher l'API reste une évolution séparée qui nécessite une recette contre PostgreSQL.
+Les scripts PostgreSQL ne créent pas le rôle ni la base de données. Le compte de démonstration serveur est distinct des comptes de démonstration du front local. `npm run db:clear-demo -- --execute --confirm=EFFACER_DEMO_PREUVILEO` ne supprime que les marqueurs seed `PROP-DEMO`, `BIEN-DEMO` et `DEMO-01`; le script refuse toute autre base et s’arrête si les données sont référencées. Il conserve tous les rôles, comptes, permissions, sessions et journaux, et exige qu’un compte Administrateur actif existe. Ne l’exécutez qu’après une confirmation explicite et une sauvegarde vérifiée. `npm run db:backup` exige `pg_dump`, cible uniquement `preuvileo` et refuse un dossier de sauvegarde situé dans le dépôt; `PREUVILEO_BACKUP_DIR` peut choisir un autre dossier hors dépôt.

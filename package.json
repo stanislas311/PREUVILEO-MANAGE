@@ -18,6 +18,8 @@
     "backend:seed": "tsx backend/src/db/seed.ts",
     "backend:test": "vitest run --config backend/vitest.config.ts",
     "backend:test:coverage": "vitest run --config backend/vitest.config.ts --coverage --coverage.reporter=text --coverage.reporter=json-summary --coverage.reportsDirectory=docs/qa/coverage-backend --coverage.include=backend/src/**/*.ts",
+    "db:clear-demo": "node scripts/clear-demo-data.mjs",
+    "db:backup": "node scripts/backup-preuvileo.mjs",
     "api:lint": "npx @redocly/cli lint docs/openapi.yaml",
     "api:docs": "npx @redocly/cli build-docs docs/openapi.yaml -o docs/api.html"
   },

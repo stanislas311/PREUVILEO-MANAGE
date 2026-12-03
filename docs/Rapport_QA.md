@@ -1,10 +1,10 @@
 # Rapport qualité — PREUVILEO-MANAGE
 
-**État au 2 décembre 2026.** Ce rapport décrit les vérifications réellement exécutées. Les résultats du front de démonstration, les tests HTTP avec base simulée et les essais sur PostgreSQL sont distingués; aucun résultat non mesuré n'est présenté comme validé. Aucun commit, push ni changement GitHub n'a été effectué.
+**Mise à jour après les phases 2 à 4.** Ce rapport distingue les résultats du front local, les tests HTTP avec base simulée et les essais PostgreSQL sur `preuvileo_essais`. Les commits locaux des modules sont listés plus bas; aucun push ni changement GitHub n'a été effectué. Les scripts de nettoyage et de sauvegarde sont écrits, mais n'ont pas été exécutés.
 
 ## Stratégie et périmètre
 
-La recette combine les tests Vitest du front, les tests Vitest/Supertest de l'API, des scénarios Playwright sur le front local, l'extraction de texte des PDF générés, la validation OpenAPI Redocly et un benchmark navigateur sur un jeu synthétique de 500 logements. Les tests de l'API utilisent un pool PostgreSQL simulé. Le front conserve son stockage local et `src/api/client.ts` reste désactivé.
+La recette combine les tests Vitest du front, les tests Vitest/Supertest de l'API, des scénarios Playwright sur le front local, l'extraction de texte des PDF générés, la validation OpenAPI Redocly et un benchmark navigateur sur un jeu synthétique de 500 logements. Les tests API unitaires utilisent un pool PostgreSQL simulé; les tests d'intégration PostgreSQL ont ciblé `preuvileo_essais`. Le stockage local reste le défaut; lorsque `VITE_API_URL` est défini, l'authentification et plusieurs modules utilisent les routes API existantes, selon les limites détaillées dans [`Front_API.md`](./Front_API.md).
 
 Les critères de réception ont été extraits de la section 11 du cahier des charges; les seuils de performance proviennent de sa section 7.1. Les extractions brutes sont conservées dans [`qa/acceptance-criteria-extraction.txt`](./qa/acceptance-criteria-extraction.txt) et [`qa/performance-threshold-extraction.txt`](./qa/performance-threshold-extraction.txt).
 
@@ -12,23 +12,24 @@ Les critères de réception ont été extraits de la section 11 du cahier des ch
 
 | Vérification | Résultat observé |
 |---|---|
-| `npm test` | 20 fichiers, 97 tests réussis. |
-| `npm run build` | Réussi; TypeScript et Vite terminent sans erreur. Plus gros chunk JavaScript : `xlsx`, 424,72 kB (gzip 141,75 kB); l'entrée principale fait 144,72 kB. |
+| `npx tsc --noEmit` | Réussi, code 0; sortie brute [`final-tsc.txt`](./qa/final-tsc.txt). |
+| `npm test` | 29 fichiers, 109 tests réussis, code 0; sortie brute [`final-frontend-tests.txt`](./qa/final-frontend-tests.txt). |
+| `npm run build` | Réussi, code 0; sortie brute [`final-frontend-build.txt`](./qa/final-frontend-build.txt). L'entrée applicative `index` fait 178,60 kB et le plus gros chunk (`xlsx`) 424,72 kB (gzip 141,75 kB). |
 | `npm run backend:build` | Réussi. |
-| `npm run backend:test` | 2 fichiers, 8 tests réussis; tests HTTP avec Pool simulé. |
-| `npm run test:coverage` | 97 tests réussis; lignes 22,47 %, fonctions 49,44 %, branches 73,42 %. |
-| `npm run backend:test:coverage` | 8 tests réussis; lignes 26,80 %, fonctions 54,05 %, branches 62,50 %. |
+| `npm run backend:test` | Phase 1 : 3 fichiers, 13 tests réussis sur `preuvileo_essais`; sortie brute [`phase1-backend-tests-final.txt`](./qa/phase1-backend-tests-final.txt). |
+| `npm run test:coverage` | 29 fichiers, 109 tests; lignes 24,15 %, fonctions 53,88 %, branches 70,05 %. Sortie brute [`final-frontend-coverage.txt`](./qa/final-frontend-coverage.txt). |
+| `npm run backend:test:coverage` | Mesure antérieure : 8 tests; lignes 26,80 %, fonctions 54,05 %, branches 62,50 %. Elle précède la campagne d'intégration à 13 tests; non recalculée pendant cette mise à jour. |
 | `npm run test:print` | 5/5 documents ont le texte attendu : quittance, relevé propriétaire, courrier d'impayé, fiche de caisse et liste exportée. MiKTeX affiche un avertissement de compatibilité, mais la commande se termine avec succès. |
 | `node scripts/recette-playwright.mjs` | Tous les 12 scénarios finaux réussissent : accès par rôle, entrée locataire/bail/caution/avance, paiement partiel, doublon, annulation, relevé/versement, clôture/correction auditée, impayés, import, sauvegarde/restauration, candidat et cycle logement. |
 | `node scripts/capture-lots5-6.mjs` | Réussi aux échelles 1x et 2x; exports Excel numériques, fiche A4, sauvegarde/restauration locale et captures clair/sombre vérifiés. |
 | `npm run api:lint` | `docs/openapi.yaml` validé par Redocly; Swagger UI est servi par le back-end sur `/api/docs`. |
 | `npm run api:docs` | Documentation autonome générée dans `docs/api.html` (420 KiB). |
 | `psql --version` / `pg_isready` | PostgreSQL client 17.7; le serveur local accepte les connexions sur `127.0.0.1:5432`. |
-| Connexion à la base `postgres` | Échec : `FATAL: le rôle « DELL » n'existe pas`. Aucun rôle/base n'a été créé et aucune migration/seed n'a été lancée. |
+| Précontrôle initial de la base `postgres` | Échec : `FATAL: le rôle « DELL » n'existe pas`; aucune migration/seed n'a été lancée lors de ce précontrôle. Les opérations autorisées ultérieurement sur `preuvileo_essais` et `preuvileo` sont documentées séparément ci-dessous. |
 
 ### Couverture
 
-La couverture est mesurée par `@vitest/coverage-v8` (dépendance de développement), avec des périmètres séparés : `src/**/*.ts(x)` pour le front et `backend/src/**/*.ts` pour le back-end. Les résumés JSON et les sorties texte sont dans [`qa/coverage-frontend/`](./qa/coverage-frontend/) et [`qa/coverage-backend/`](./qa/coverage-backend/). Les pourcentages faibles de lignes indiquent que les tests actuels ne couvrent pas encore une grande partie des composants et services; les branches testées sont plus nombreuses que les lignes.
+La couverture est mesurée par `@vitest/coverage-v8` (dépendance de développement), avec des périmètres séparés : `src/**/*.ts(x)` pour le front et `backend/src/**/*.ts` pour le back-end. Les chiffres front ci-dessus sont ceux du run final de 109 tests; les chiffres backend restent ceux de la mesure antérieure à l'intégration PostgreSQL. Les résumés JSON et les sorties texte sont dans [`qa/coverage-frontend/`](./qa/coverage-frontend/) et [`qa/coverage-backend/`](./qa/coverage-backend/). La couverture globale de lignes reste basse, notamment parce que de nombreux composants React ne sont pas montés par les tests.
 
 ## Matrice des 66 user stories
 
@@ -39,16 +40,16 @@ La matrice détaillée, avec identifiant, statut, preuve dans le code et référ
 | Test demandé | Résultat fondé sur les preuves | État |
 |---|---|---|
 | Rejouer un mois réel du fichier Excel | Un scénario d'import de démonstration passe, mais aucun mois du fichier réel ni calcul de contrôle de la direction n'a été rejoué. | **Non réalisé** |
-| Paiement partiel puis complément le mois suivant | Playwright vérifie le passage partiel → soldé; les deux saisies utilisent la même date de simulation, pas le mois suivant. | **Partiel** |
-| Paiement de deux mois de loyer d'avance | La logique d'allocation est testée au niveau service; le parcours d'acceptation de deux échéances futures et de la quittance n'a pas été validé de bout en bout contre PostgreSQL. | **Partiel** |
+| Paiement partiel puis complément le mois suivant | Playwright vérifie le passage partiel → soldé à la même date de simulation; le test PostgreSQL vérifie le complément, mais pas un mois calendaire suivant. | **Partiel** |
+| Paiement de deux mois de loyer d'avance | Le test d'intégration PostgreSQL de phase 1 couvre l'avance de deux mois sur `preuvileo_essais`; aucune recette métier n'a été faite contre `preuvileo`. | **Réussi sur la base d'essais** |
 | Avertissement de paiement en doublon | Playwright vérifie l'avertissement et l'absence d'écriture avant confirmation explicite. | **Réussi sur le front local** |
-| Quittances simultanées depuis deux postes | Pas d'essai concurrent contre une base réelle; l'unicité SQL et le verrou du compteur ne sont donc pas validés en concurrence. | **Non réalisé** |
+| Quittances simultanées depuis deux postes | 20 paiements concurrents ont été testés sur PostgreSQL `preuvileo_essais`, avec numéros uniques et consécutifs; deux postes physiques/session clients indépendants n'ont pas été simulés et `preuvileo` n'a pas été testée. | **Partiel** |
 | Coupure d'Internet, fonctions utilisables | Le front local est autonome, mais aucune coupure réseau n'a été injectée pendant une recette. | **Non réalisé** |
 | Changement du taux de frais d'un mandat | Aucun scénario mesurant le gel des anciens relevés et le nouveau calcul. | **Non réalisé** |
 | Entrée et sortie d'un locataire | L'entrée, le bail, la caution, l'avance et la quittance combinée passent; la restitution de caution après travaux n'a pas été testée. | **Partiel** |
 | Impayé simulé jusqu'à l'issue | Le scénario Playwright de retard, relance et dossier simulé passe sur l'état local. | **Réussi sur le front local** |
 | Import du fichier Excel fourni | Le scénario de détection d'anomalies et d'annulation d'un lot de démonstration passe; le classeur fourni par l'entreprise et une reprise validée ne sont pas disponibles ici. | **Partiel** |
-| Utilisateurs, rôles et limites | Les scénarios de rôles du front passent et l'API simulée vérifie l'absence de session et les droits. Les comptes de démonstration front sont multiples et l'authentification DB n'a pas été éprouvée. | **Partiel** |
+| Utilisateurs, rôles et limites | Les scénarios de rôles du front passent; les tests API couvrent les refus sans session/de droits et l'intégration PostgreSQL vérifie les droits et le blocage après échecs sur `preuvileo_essais`. | **Réussi sur le front local et la base d'essais** |
 | Sauvegarde et restauration après perte simulée | Les scénarios locaux vérifient le retour de l'état sans rechargement; aucune restauration d'une base PostgreSQL n'a eu lieu. | **Réussi pour le front local uniquement** |
 | Performance sur 500 logements | Le rendu du détail d'une propriété avec 500 logements synthétiques est mesuré trois fois (voir ci-dessous); recherche, paiement, relevé et historique de dix ans ne sont pas mesurés. | **Partiel** |
 | Relevé propriétaire imprimé/exporté en PDF | Génération PDF A4 et présence du texte vérifiées; le modèle final et la zone de signature ne sont pas approuvés par la direction. | **Partiel** |
@@ -63,9 +64,9 @@ Cette mesure concerne uniquement le rendu local d'une liste synthétique. Le tab
 
 ## Sécurité et intégrité
 
-- **Mots de passe :** le front de démonstration stocke des empreintes PBKDF2 et ses tests dédiés réussissent. Le back-end utilise `bcryptjs` et le hachage/vérification de mot de passe; le code a été compilé, mais les opérations DB n'ont pas été exercées.
-- **Sessions et droits :** le back-end stocke le hash d'un jeton de session opaque, applique des droits par module et vérifie le périmètre utilisateur. Les routes/API de test vérifient les cas sans session et les refus de droits avec une base simulée.
-- **Journal :** les opérations sensibles du back-end écrivent dans `audit_log`; les flux frontaux de correction et de restauration ont des scénarios qui contrôlent les traces locales. L'écriture transactionnelle réelle du journal n'est pas vérifiée tant que PostgreSQL n'est pas accessible.
+- **Mots de passe :** le front de démonstration stocke des empreintes PBKDF2 et ses tests dédiés réussissent. Le back-end utilise `bcryptjs`; l'authentification et le verrouillage après échecs sont couverts par l'intégration sur `preuvileo_essais`.
+- **Sessions et droits :** le back-end stocke le hash d'un jeton de session opaque, applique des droits par module et vérifie le périmètre utilisateur. Les tests couvrent les refus sans session/de droits; le contrôle des rôles et le blocage de connexion sont également exercés sur la base d'essais.
+- **Journal :** les opérations sensibles du back-end écrivent dans `audit_log`; l'intégration PostgreSQL vérifie le comportement append-only. Les flux frontaux de correction et de restauration contrôlent séparément les traces locales.
 - **Dépendances :** `npm audit` retourne un code de sortie non nul et **11 avis** (6 modérés, 2 élevés, 3 critiques). `npm audit --omit=dev` retourne **1 avis élevé**, relatif à la dépendance de production `xlsx`; l'audit indique qu'aucune mise à jour automatique n'est disponible. Les avis critiques/modérés restants concernent notamment la chaîne Vitest/Vite et la couverture. Aucun `npm audit fix` n'a été exécuté.
 - **Conformité / données :** pas de données réelles ou de copies de pièces d'identité utilisées dans la recette; la sécurité d'un stockage serveur et les sauvegardes multi-support ne sont pas démontrées.
 
@@ -79,9 +80,9 @@ La police **Plus Jakarta Sans** apparaît dans le build car `main.tsx`/`globals.
 
 ## Limites et risques de livraison
 
-1. Le client PostgreSQL 17.7 et le serveur répondent, mais le rôle local implicite `DELL` est absent. Schéma, migrations, seed, transactions et tests d'intégration PostgreSQL restent **non réalisés**; les tests API avec Pool simulé ne prouvent pas le comportement SQL, notamment la numérotation atomique en parallèle.
-2. Le back-end est une fondation compilée et testée en mémoire, pas une livraison prête pour la production. Plusieurs parcours de la spécification OpenAPI restent incomplets ou non éprouvés (notamment documents/photos, import, sauvegarde et certaines opérations de cautions/candidats).
-3. Le front fonctionne encore avec stockage local et données de démonstration. La connexion à l'API n'est pas activée; la synchronisation multi-postes, le hors-ligne multi-utilisateur, les sauvegardes sur second support, le déploiement et la validation juridique restent à réceptionner.
+1. Les migrations, le seed et les tests d'intégration ont été exécutés sur `preuvileo_essais`; aucun test n'a été lancé contre `preuvileo`. Les tests intégrés couvrent notamment les quittances concurrentes, les paiements partiels/avances, doublons, annulations, rollback, droits, verrouillage de connexion et audit append-only. Les opérations du script de nettoyage et la sauvegarde `pg_dump` restent non réalisées.
+2. Le back-end est compilé et ses parcours ciblés ont été testés sur la base d'essais, mais plusieurs routes de la spécification restent incomplètes ou non éprouvées (notamment documents/photos, import, exports, sauvegarde et certaines opérations de cautions/candidats).
+3. Le front fonctionne localement par défaut, et l'authentification ainsi que certains modules passent à l'API quand `VITE_API_URL` est configurée. Les limites module par module, le hors-ligne multi-utilisateur, les sauvegardes sur second support, le déploiement et la validation juridique restent à réceptionner.
 4. L'avis npm élevé sur `xlsx` est présent dans une dépendance de production; le rapport d'audit complet doit être examiné avant mise en production.
 5. Les simulations n'utilisent ni le fichier Excel original ni des données métier anonymisées. Aucun seuil non mesuré n'est réputé conforme.
 
@@ -93,6 +94,7 @@ Les sorties complètes des commandes et scénarios sont conservées dans [`docs/
 - Couverture : `frontend-coverage-output.txt`, `backend-coverage-output.txt`, `coverage-frontend/coverage-summary.json`, `coverage-backend/coverage-summary.json`.
 - Recettes navigateur/PDF : `playwright-print-output.txt`, `playwright-recette-verified-output.txt`, `playwright-lots5-6-verified-output.txt`.
 - Performance, PostgreSQL, contrat/doc API : `performance-500-output.txt`, `postgres-precheck-final.txt`, `openapi-lint-final.txt`, `redoc-build-final.txt`.
+- Validations finales front et scripts de phase 4 : `final-tsc.txt`, `final-frontend-tests.txt`, `final-frontend-build.txt`, `final-frontend-coverage.txt`, `phase4-script-syntax.txt`, `phase4-preuvileo-migration-seed-output.txt`.
 - Sécurité et provenance : `npm-audit-output.json`, `npm-audit-production-output.json`, `git-history-output.txt`.
 
 Les autres fichiers `playwright-*-output.txt` enregistrent aussi les premières tentatives et leurs erreurs; les journaux suffixés `verified` sont les exécutions finales réussies.
@@ -139,8 +141,24 @@ La suite d'intégration sur `preuvileo_essais` couvre 20 paiements parallèles a
 
 - Aucun test n'a été lancé sur la base réelle `preuvileo`.
 - Les données réelles/import Excel direction, les pièces d'identité réelles, la recette multi-postes, les sauvegardes/restaurations PostgreSQL, les exports de rapports complets et l'acceptation formelle restent **non réalisés** ou **à poursuivre hors base d'essais**.
-- Aucun commit, aucun push et aucune modification GitHub distante n'a été effectué.
+- Aucun commit ni push n'a été effectué pendant cette phase 1; les commits des phases 2 et 3 sont listés dans la mise à jour finale ci-dessous.
 
 ### Garde-fou de démarrage des tests DB
 
 `backend/vitest.config.ts` exécute `backend/tests/databaseGuard.ts` comme `globalSetup`, avant de charger les suites. La garde valide `DATABASE_URL` issue de l'environnement effectif ou de `backend/.env`, le protocole PostgreSQL, la base `preuvileo_essais` et le rôle `preuvileo`; le message de refus ne révèle aucune valeur de connexion. `db.integration.test.ts` répète la vérification avant construction du pool. Le lancement sans surcharge est archivé dans [`qa/phase1-target-guard-refusal.txt`](./qa/phase1-target-guard-refusal.txt) : Vitest indique « no tests », puis refuse au `globalSetup`; aucune suite ni requête PostgreSQL n'a démarré.
+
+## Mise à jour finale — branchement progressif et phase 4
+
+### Phase 2 — authentification
+
+Le client API reste désactivé si `VITE_API_URL` est vide; l'authentification API (connexion, déconnexion, changement forcé du mot de passe et jeton de session) a été intégrée. Commit local : `dd3df04` (`Branchement de l'authentification API`). Les validations finales postérieures aux modules sont archivées dans `qa/final-tsc.txt`, `qa/final-frontend-tests.txt` et `qa/final-frontend-build.txt`.
+
+### Phase 3 — modules API
+
+Les commits locaux sont : `6921cf0` propriétaires; `49e0a29` propriétés/logements; `a40f999` locataires; `2d864ac` baux; `ed6789f` paiements/quittances; `03342f0` versements; `050bb77` impayés; `43251b1` vacants/candidats; `1838461` rapports. Les fonctions branchées et les parties qui restent simulées ou absentes côté back-end sont décrites module par module dans [`Front_API.md`](./Front_API.md). La synthèse financière API a un test unitaire dédié inclus dans la suite finale de 109 tests.
+
+### Phase 4 — scripts de données
+
+`scripts/clear-demo-data.mjs` supprime uniquement les marqueurs seed `PROP-DEMO`, `BIEN-DEMO` et `DEMO-01`, et s'arrête si ces entités ont des références métier; il refuse toute base autre que `preuvileo`, exige deux options explicites et vérifie qu'un Administrateur actif est préservé. Les rôles, permissions, comptes, sessions et audit ne sont pas supprimés. `scripts/backup-preuvileo.mjs` produit un dump `pg_dump` personnalisé hors du dépôt par défaut, refuse une base autre que `preuvileo` et exige `pg_dump`.
+
+Les deux scripts ont été vérifiés avec `node --check` (code 0; sortie dans `qa/phase4-script-syntax.txt`), mais **ni le nettoyage ni le script de sauvegarde n'ont été exécutés**. Aucun accès à la base n'a eu lieu pendant cette phase 4. La migration et le seed ont été exécutés séparément sur `preuvileo` à la demande explicite antérieure; leurs sorties brutes sans code de sortie capturé sont archivées dans [`qa/phase4-preuvileo-migration-seed-output.txt`](./qa/phase4-preuvileo-migration-seed-output.txt). Aucun test PostgreSQL n'a été lancé sur cette base.

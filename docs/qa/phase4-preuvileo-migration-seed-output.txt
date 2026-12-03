@@ -1,0 +1,11 @@
+> npm run backend:migrate
+> tsx backend/src/db/migrate.ts
+
+◇ injected env (7) from backend\.env
+Applied migration: 001_initial_schema.sql
+
+> npm run backend:seed
+> tsx backend/src/db/seed.ts
+
+◇ injected env (7) from backend\.env
+Fictitious demo data seeded for admin.demo; set a unique PREUVILEO_SEED_PASSWORD.
