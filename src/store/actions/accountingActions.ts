@@ -1,4 +1,4 @@
-import type { ModePaiement, Travaux } from '@/types';
+import type { ModePaiement, Travaux, Versement } from '@/types';
 import {
   computeOwnerStatement,
   statementToVersement,
@@ -13,9 +13,37 @@ import {
   type FrozenMonthTotals,
 } from '@/services/lot3AccountingService';
 import type { StoreContext } from '../storeContext';
+import { isApiConfigured } from '@/api/client';
+import {
+  chargerVersementsApi,
+  genererVersementApi,
+  validerVersementApi,
+} from '@/api/disbursements';
 
 export function createAccountingActions(ctx: StoreContext) {
-  const genererVersementsMois = (mois: number, annee: number) => {
+  const actualiserVersementsMois = async (mois: number, annee: number): Promise<Versement[]> => {
+    if (isApiConfigured()) {
+      ctx.state.versements = await chargerVersementsApi();
+      ctx.notify();
+      return ctx.state.versements.filter(
+        (versement) => versement.moisConcerne === mois && versement.anneeConcernee === annee
+      );
+    }
+    return genererVersementsMois(mois, annee);
+  };
+
+  const genererVersementsMois = async (mois: number, annee: number): Promise<Versement[]> => {
+    if (isApiConfigured()) {
+      const current = await actualiserVersementsMois(mois, annee);
+      const existingProperties = new Set(current.map((versement) => versement.proprieteId));
+      for (const property of ctx.state.proprietes.filter((item) => !item.archive)) {
+        const owner = ctx.state.proprietaires.find((item) => item.id === property.proprietaireId);
+        if (owner?.estRamiaGroup || existingProperties.has(property.id)) continue;
+        const generated = await genererVersementApi(property.id, mois, annee);
+        existingProperties.add(generated.proprieteId);
+      }
+      return actualiserVersementsMois(mois, annee);
+    }
     const dateRef = ctx.state.config.dateReferenceSimulation;
     let nextId = ctx.state.versements.reduce((m, v) => Math.max(m, v.id), 0) + 1;
     const isClosed = ctx.state.moisClotures.some((c) => c.mois === mois && c.annee === annee);
@@ -90,10 +118,25 @@ export function createAccountingActions(ctx: StoreContext) {
     );
   };
 
-  const validerVersement = (
+  const validerVersement = async (
     versementId: number,
     data: { dateVersement: string; mode: ModePaiement | 'VIREMENT' | 'CHEQUE'; reference?: string }
-  ): { success: boolean; message?: string } => {
+  ): Promise<{ success: boolean; message?: string }> => {
+    if (isApiConfigured()) {
+      try {
+        const updated = await validerVersementApi(versementId, data);
+        ctx.state.versements = ctx.state.versements.map((item) =>
+          item.id === versementId ? updated : item
+        );
+        ctx.notify();
+        return { success: true };
+      } catch (error) {
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'La validation API du versement a échoué.',
+        };
+      }
+    }
     const result = validerVersementAutorise(
       ctx.state.versements,
       versementId,
@@ -177,6 +220,9 @@ export function createAccountingActions(ctx: StoreContext) {
   };
 
   const cloturerMois = (mois: number, annee: number): { success: boolean; message?: string } => {
+    if (isApiConfigured()) {
+      return { success: false, message: 'La clôture API n’est pas branchée à un endpoint de lecture compatible.' };
+    }
     if (ctx.state.moisClotures.some((c) => c.mois === mois && c.annee === annee)) {
       return { success: false, message: 'Mois déjà clôturé.' };
     }
@@ -208,6 +254,9 @@ export function createAccountingActions(ctx: StoreContext) {
     motif: string,
     totaux: FrozenMonthTotals
   ): { success: boolean; message?: string } => {
+    if (isApiConfigured()) {
+      return { success: false, message: 'La correction d’une clôture n’est pas disponible en mode API.' };
+    }
     const index = ctx.state.moisClotures.findIndex(
       (closure) => closure.mois === mois && closure.annee === annee
     );
@@ -228,6 +277,7 @@ export function createAccountingActions(ctx: StoreContext) {
 
   return {
     genererVersementsMois,
+    actualiserVersementsMois,
     validerVersement,
     controlerAccordTravaux,
     addTravaux,

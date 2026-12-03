@@ -25,11 +25,13 @@ import { cn } from '@/lib/utils';
 import type { ModePaiement } from '@/types';
 import { getVersementReminder } from '@/services/lot3AccountingService';
 import { computeMonthlyDisbursementSummary } from '@/services/disbursementService';
+import { isApiConfigured } from '@/api/client';
 
 export const DisbursementsPage: React.FC = () => {
   const {
     state,
     genererVersementsMois,
+    actualiserVersementsMois,
     validerVersement,
     cloturerMois,
     corrigerMoisCloture,
@@ -52,8 +54,10 @@ export const DisbursementsPage: React.FC = () => {
   const [correctReste, setCorrectReste] = useState('');
 
   useEffect(() => {
-    genererVersementsMois(mois, annee);
-  }, [mois, annee]);
+    void actualiserVersementsMois(mois, annee).catch((error: unknown) =>
+      toast.error(error instanceof Error ? error.message : 'Chargement des versements impossible')
+    );
+  }, [mois, annee, actualiserVersementsMois]);
 
   const versements = state.versements.filter(
     (v) => v.moisConcerne === mois && v.anneeConcernee === annee
@@ -61,7 +65,9 @@ export const DisbursementsPage: React.FC = () => {
   const aVerser = versements.filter((v) => v.statut === 'A_VERSER');
   const verses = versements.filter((v) => v.statut === 'VERSE');
   const isDirectrice = state.currentUser?.role.nom === 'Administrateur';
-  const cloture = state.moisClotures.find((c) => c.mois === mois && c.annee === annee);
+  const cloture = isApiConfigured()
+    ? undefined
+    : state.moisClotures.find((c) => c.mois === mois && c.annee === annee);
   const reminder = aVerser.length
     ? getVersementReminder(
         aVerser[0].statut,
@@ -125,9 +131,9 @@ export const DisbursementsPage: React.FC = () => {
     return Array.from(map.values());
   }, [versements, state.proprietaires]);
 
-  const handleValidate = () => {
+  const handleValidate = async () => {
     if (validateId == null) return;
-    const res = validerVersement(validateId, {
+    const res = await validerVersement(validateId, {
       dateVersement,
       mode,
       reference: reference || undefined,
@@ -207,25 +213,58 @@ export const DisbursementsPage: React.FC = () => {
             size="sm"
             iconLeft={<Lock size={14} className={cloture ? 'text-emerald-500' : ''} />}
             onClick={() => setIsClotureModalOpen(true)}
-            disabled={Boolean(cloture) || !isDirectrice}
-            title={!isDirectrice ? 'Réservé à la directrice' : undefined}
+            disabled={Boolean(cloture) || !isDirectrice || isApiConfigured()}
+            title={
+              isApiConfigured()
+                ? 'La lecture et la correction des clôtures API ne sont pas intégrées'
+                : !isDirectrice
+                  ? 'Réservé à la directrice'
+                  : undefined
+            }
           >
             {cloture ? 'Mois clôturé' : 'Clôturer le mois'}
           </Button>
+
+          {isApiConfigured() && (
+            <Button
+              variant="accent"
+              size="sm"
+              disabled={!isDirectrice}
+              title={!isDirectrice ? 'Réservé à la directrice' : undefined}
+              onClick={() => {
+                void genererVersementsMois(mois, annee)
+                  .then(() => toast.success('Génération des versements terminée'))
+                  .catch((error: unknown) =>
+                    toast.error(error instanceof Error ? error.message : 'Génération des versements impossible')
+                  );
+              }}
+            >
+              Générer les versements
+            </Button>
+          )}
 
           <Button
             variant="secondary"
             size="sm"
             iconLeft={<RotateCcw size={14} />}
             onClick={() => {
-              genererVersementsMois(mois, annee);
-              toast.success('Données des versements actualisées');
+              void actualiserVersementsMois(mois, annee)
+                .then(() => toast.success('Données des versements actualisées'))
+                .catch((error: unknown) =>
+                  toast.error(error instanceof Error ? error.message : 'Actualisation impossible')
+                );
             }}
           >
             Actualiser
           </Button>
         </div>
       </div>
+
+      {isApiConfigured() && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          Les versements du tableau proviennent de l’API. Les graphiques, les relevés détaillés et la clôture mensuelle restent locaux ou indisponibles.
+        </div>
+      )}
 
       {/* 2. Bandeau d'information sur les versements & échéance */}
       {aVerser.length > 0 ? (
