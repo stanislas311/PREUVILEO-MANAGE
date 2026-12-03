@@ -3,6 +3,7 @@ import type { StoreContext } from '../storeContext';
 import { isApiConfigured } from '@/api/client';
 import { chargerProprietairesApi, creerMandatApi, creerProprietaireApi } from '@/api/owners';
 import { creerLogementApi } from '@/api/properties';
+import { chargerLocatairesApi, creerLocataireApi } from '@/api/tenants';
 
 export function createReferenceActions(ctx: StoreContext) {
   const chargerProprietaires = async () => {
@@ -111,7 +112,19 @@ export function createReferenceActions(ctx: StoreContext) {
     return newLog;
   };
 
-  const addLocataire = (loc: Omit<Locataire, 'id' | 'code' | 'dateCreation'>) => {
+  const chargerLocataires = async () => {
+    if (!isApiConfigured()) return;
+    ctx.state.locataires = await chargerLocatairesApi();
+    ctx.notify();
+  };
+
+  const addLocataire = async (loc: Omit<Locataire, 'id' | 'code' | 'dateCreation'>) => {
+    if (isApiConfigured()) {
+      const created = await creerLocataireApi(loc);
+      ctx.state.locataires = [...ctx.state.locataires, created];
+      ctx.notify();
+      return created;
+    }
     const nextNum = ctx.state.locataires.length + 1;
     const code = `LOC-${nextNum.toString().padStart(4, '0')}`;
     const newLoc: Locataire = {
@@ -126,7 +139,10 @@ export function createReferenceActions(ctx: StoreContext) {
     return newLoc;
   };
 
-  const updateLocataire = (id: number, modifs: Partial<Locataire>) => {
+  const updateLocataire = async (id: number, modifs: Partial<Locataire>) => {
+    if (isApiConfigured()) {
+      throw new Error('La modification des locataires n’est pas encore disponible dans l’API.');
+    }
     ctx.state.locataires = ctx.state.locataires.map((l) =>
       l.id === id ? { ...l, ...modifs } : l
     );
@@ -143,6 +159,7 @@ export function createReferenceActions(ctx: StoreContext) {
     addPropriete,
     addLogement,
     addLocataire,
+    chargerLocataires,
     updateLocataire,
   };
 }

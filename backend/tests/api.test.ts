@@ -80,4 +80,34 @@ describe('API authentication and access control', () => {
     expect(query).toHaveBeenCalledTimes(3);
     await pool.end();
   });
+
+  it('limits tenant reads to the authenticated user property scope', async () => {
+    vi.stubEnv('DATABASE_URL', 'postgres://test:test@localhost:5432/test');
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    const query = vi.spyOn(pool, 'query');
+    query.mockResolvedValueOnce({
+      rows: [{ ...authenticatedUser, allowed_property_ids: [99] }],
+      rowCount: 1,
+    } as never);
+    query.mockResolvedValueOnce({
+      rows: [{ module: 'LOCATAIRES', level: 'LECTURE' }],
+      rowCount: 1,
+    } as never);
+    query.mockResolvedValueOnce({
+      rows: [{ id: 12, name: 'Tenant' }],
+      rowCount: 1,
+    } as never);
+
+    const response = await request(createApp(pool))
+      .get('/api/tenants')
+      .set('Authorization', 'Bearer test-token');
+
+    expect(response.status).toBe(200);
+    expect(query).toHaveBeenNthCalledWith(
+      3,
+      expect.stringContaining('u.property_id = ANY($1::bigint[])'),
+      [[99], 50, 0],
+    );
+    await pool.end();
+  });
 });

@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { Locataire } from '@/types';
+import { toast } from 'sonner';
 import {
   CONFIG_PIECES_IDENTITE,
   getConfigurationPieceIdentite,
@@ -13,7 +14,7 @@ import {
 interface TenantModalFormProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (tenant: Omit<Locataire, 'id' | 'code' | 'dateCreation'>) => void;
+  onSubmit: (tenant: Omit<Locataire, 'id' | 'code' | 'dateCreation'>) => void | Promise<void>;
   initialData?: Locataire | null;
 }
 
@@ -48,7 +49,7 @@ export const TenantModalForm: React.FC<TenantModalFormProps> = ({
     setErreurs((precedent) => ({ ...precedent, [champ]: '' }));
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const suivantes: Record<string, string> = {};
     if (!nom.trim()) suivantes.nom = 'Le nom de famille est obligatoire.';
     if (!prenom.trim()) suivantes.prenom = 'Le ou les prénoms sont obligatoires.';
@@ -70,17 +71,22 @@ export const TenantModalForm: React.FC<TenantModalFormProps> = ({
     }
     if (!resultatPiece.ok) return;
 
-    onSubmit({
-      nom: nom.trim(),
-      prenom: prenom.trim(),
-      telephone: telephone.trim(),
-      telephoneSecondaire: telephoneSecondaire.trim() || undefined,
-      typeIdentite: resultatPiece.data.typeIdentite,
-      numeroIdentite: resultatPiece.data.numeroIdentite,
-      dateExpirationPiece: resultatPiece.data.dateExpirationPiece,
-      dateDelivrancePiece: resultatPiece.data.dateDelivrancePiece,
-      profession: profession.trim() || undefined,
-    });
+    try {
+      await onSubmit({
+        nom: nom.trim(),
+        prenom: prenom.trim(),
+        telephone: telephone.trim(),
+        telephoneSecondaire: telephoneSecondaire.trim() || undefined,
+        typeIdentite: resultatPiece.data.typeIdentite,
+        numeroIdentite: resultatPiece.data.numeroIdentite,
+        dateExpirationPiece: resultatPiece.data.dateExpirationPiece,
+        dateDelivrancePiece: resultatPiece.data.dateDelivrancePiece,
+        profession: profession.trim() || undefined,
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Impossible d’enregistrer le locataire.');
+      return;
+    }
     onClose();
   };
 

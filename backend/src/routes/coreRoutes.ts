@@ -273,8 +273,13 @@ export function createCoreRouter(pool: DatabasePool): Router {
   router.get(['/tenants', '/locataires'], requirePermission('LOCATAIRES', 'LECTURE'), async (request, response) => {
     const { page, limit } = PageSchema.parse(request.query);
     const { rows } = await pool.query(
-      'SELECT * FROM tenants ORDER BY id DESC LIMIT $1 OFFSET $2',
-      [limit, (page - 1) * limit],
+      `SELECT t.* FROM tenants t
+       WHERE cardinality($1::bigint[]) = 0 OR EXISTS (
+         SELECT 1 FROM leases l JOIN units u ON u.id = l.unit_id
+         WHERE l.tenant_id = t.id AND u.property_id = ANY($1::bigint[])
+       )
+       ORDER BY t.id DESC LIMIT $2 OFFSET $3`,
+      [request.auth!.allowedPropertyIds, limit, (page - 1) * limit],
     );
     response.json({ data: rows, pagination: { page, limit } });
   });

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -10,9 +10,17 @@ import { formatFCFA } from '@/utils/currency';
 import { estEnRetard, joursDeRetard, formatMoisAnnee } from '@/utils/dateUtils';
 import { Search, Plus, Phone, ExternalLink, ShieldCheck } from 'lucide-react';
 import { Locataire } from '@/types';
+import { isApiConfigured } from '@/api/client';
+import { toast } from 'sonner';
 
 export const TenantListPage: React.FC = () => {
-  const { state, setActiveScreen, addLocataire, updateLocataire, addBail } = useAppStore();
+  const { state, setActiveScreen, addLocataire, updateLocataire, addBail, chargerLocataires } = useAppStore();
+  useEffect(() => {
+    if (!isApiConfigured()) return;
+    void chargerLocataires().catch((error: unknown) => {
+      toast.error(error instanceof Error ? error.message : 'Impossible de charger les locataires via l’API.');
+    });
+  }, [chargerLocataires]);
   const dateRef = state.config.dateReferenceSimulation;
   const dateParts = dateRef.split('-');
   const moisRef = parseInt(dateParts[1], 10);
@@ -277,12 +285,9 @@ export const TenantListPage: React.FC = () => {
         <TenantModalForm
           isOpen={showAddTenant}
           onClose={() => setShowAddTenant(false)}
-          onSubmit={(data) => {
-            if (editingTenant) {
-              updateLocataire(editingTenant.id, data);
-            } else {
-              addLocataire(data);
-            }
+          onSubmit={async (data) => {
+            if (editingTenant) await updateLocataire(editingTenant.id, data);
+            else await addLocataire(data);
           }}
           initialData={editingTenant}
         />
