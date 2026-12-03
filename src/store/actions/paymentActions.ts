@@ -9,6 +9,14 @@ import { isMonthClosed, travauxImputesSurCaution } from '@/services/lot3Accounti
 import { cloturerDossiersRegles } from '@/services/arrearsService';
 import { calculerRestitutionCaution } from '@/utils/financialCalculations';
 import type { StoreContext } from '../storeContext';
+import { isApiConfigured, ApiClientError } from '@/api/client';
+import {
+  annulerPaiementApi,
+  chargerPaiementsApi,
+  creerPaiementApi,
+  dupliquerQuittanceApi,
+} from '@/api/payments';
+import { formatNumeroQuittance } from '@/services/quittanceNumberService';
 
 export function createPaymentActions(ctx: StoreContext) {
   const toPaymentSnapshot = () => ({
@@ -24,6 +32,14 @@ export function createPaymentActions(ctx: StoreContext) {
     prochainNumeroQuittance: ctx.state.config.prochainNumeroQuittance,
     journal: ctx.state.journal,
   });
+
+  const chargerPaiements = async () => {
+    if (!isApiConfigured()) return;
+    const result = await chargerPaiementsApi();
+    ctx.state.paiements = result.payments;
+    ctx.state.quittances = result.receipts;
+    ctx.notify();
+  };
 
   const applyPaymentSnapshot = (
     snap: ReturnType<typeof toPaymentSnapshot> & {
@@ -42,14 +58,48 @@ export function createPaymentActions(ctx: StoreContext) {
     };
   };
 
-  const enregistrerPaiement = (
+  const enregistrerPaiement = async (
     input: Omit<PaymentInput, 'utilisateurSaisieId'> & { utilisateurSaisieId?: number }
-  ): { success: boolean; message?: string; quittanceId?: number; numero?: string } => {
-    if (isMonthClosed(ctx.state.moisClotures, input.datePaiement)) {
+  ): Promise<{ success: boolean; message?: string; quittanceId?: number; numero?: string; duplicate?: boolean }> => {
+    if (!isApiConfigured() && isMonthClosed(ctx.state.moisClotures, input.datePaiement)) {
       return {
         success: false,
         message: 'Ce mois est clôturé. Utilisez la correction contrôlée avec un motif.',
       };
+    }
+    if (isApiConfigured()) {
+      const activeLeases = ctx.state.baux.filter((lease) =>
+        lease.locataireId === input.locataireId && lease.statut === 'ACTIF'
+      );
+      if (activeLeases.length !== 1) {
+        return { success: false, message: 'Un seul bail actif doit être associé au locataire pour enregistrer le paiement.' };
+      }
+      try {
+        const result = await creerPaiementApi({
+          leaseId: activeLeases[0].id,
+          tenantId: input.locataireId,
+          amount: input.montant,
+          paidOn: input.datePaiement,
+          mode: input.mode,
+          referenceMM: input.referenceMM,
+          confirmerDoublon: Boolean(input.confirmeDoublon),
+          utilisateurSaisieId: input.utilisateurSaisieId ?? ctx.state.currentUser?.id ?? 0,
+        });
+        ctx.state.paiements = [...ctx.state.paiements, result.payment];
+        ctx.state.quittances = [...ctx.state.quittances, result.receipt];
+        ctx.notify();
+        return {
+          success: true,
+          quittanceId: result.receipt.id,
+          numero: formatNumeroQuittance(result.receipt.numero),
+        };
+      } catch (error) {
+        return {
+          success: false,
+          duplicate: error instanceof ApiClientError && error.code === 'PAYMENT_DUPLICATE',
+          message: error instanceof Error ? error.message : 'L’enregistrement du paiement API a échoué.',
+        };
+      }
     }
     const result = commitPaymentAtomic(toPaymentSnapshot(), {
       ...input,
@@ -83,16 +133,44 @@ export function createPaymentActions(ctx: StoreContext) {
     };
   };
 
-  const annulerPaiement = (
+  const annulerPaiement = async (
     paiementId: number,
     motif: string
-  ): { success: boolean; message?: string } => {
+  ): Promise<{ success: boolean; message?: string }> => {
     const paiement = ctx.state.paiements.find((item) => item.id === paiementId);
-    if (paiement && isMonthClosed(ctx.state.moisClotures, paiement.datePaiement)) {
+    if (!isApiConfigured() && paiement && isMonthClosed(ctx.state.moisClotures, paiement.datePaiement)) {
       return {
         success: false,
         message: 'Ce mois est clôturé. Utilisez la correction contrôlée avec un motif.',
       };
+    }
+    if (isApiConfigured()) {
+      try {
+        await annulerPaiementApi(paiementId, motif);
+        ctx.state.paiements = ctx.state.paiements.map((item) =>
+          item.id === paiementId
+            ? {
+                ...item,
+                annule: true,
+                motifAnnulation: motif,
+                dateAnnulation: new Date().toISOString(),
+                utilisateurAnnulationId: ctx.state.currentUser?.id,
+              }
+            : item
+        );
+        ctx.state.quittances = ctx.state.quittances.map((receipt) =>
+          receipt.paiementId === paiementId
+            ? { ...receipt, annulee: true, motifAnnulation: motif }
+            : receipt
+        );
+        ctx.notify();
+        return { success: true };
+      } catch (error) {
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'L’annulation API du paiement a échoué.',
+        };
+      }
     }
     const result = cancelPaymentAtomic(
       toPaymentSnapshot(),
@@ -108,10 +186,15 @@ export function createPaymentActions(ctx: StoreContext) {
     return { success: true };
   };
 
-  const annulerQuittance = (
+  const annulerQuittance = async (
     quittanceId: number,
     motif: string
-  ): { success: boolean; message?: string } => {
+  ): Promise<{ success: boolean; message?: string }> => {
+    if (isApiConfigured()) {
+      const receipt = ctx.state.quittances.find((item) => item.id === quittanceId);
+      if (!receipt) return { success: false, message: 'Quittance introuvable.' };
+      return annulerPaiement(receipt.paiementId, motif);
+    }
     const res = cancelQuittance(ctx.state.quittances, quittanceId, motif);
     if (!res.ok) return { success: false, message: res.error };
     ctx.state.quittances = res.quittances;
@@ -120,7 +203,17 @@ export function createPaymentActions(ctx: StoreContext) {
     return { success: true };
   };
 
-  const genererDuplicataQuittance = (quittanceId: number) => {
+  const genererDuplicataQuittance = async (quittanceId: number) => {
+    if (isApiConfigured()) {
+      const receipt = ctx.state.quittances.find((item) => item.id === quittanceId);
+      if (!receipt) throw new Error('Quittance introuvable.');
+      const duplicated = await dupliquerQuittanceApi(receipt.paiementId);
+      ctx.state.quittances = ctx.state.quittances.map((item) =>
+        item.id === duplicated.id ? duplicated : item
+      );
+      ctx.notify();
+      return;
+    }
     ctx.state.quittances = ctx.state.quittances.map((q) =>
       q.id === quittanceId ? markQuittanceDuplicata(q) : q
     );
@@ -164,6 +257,7 @@ export function createPaymentActions(ctx: StoreContext) {
   return {
     toPaymentSnapshot,
     applyPaymentSnapshot,
+    chargerPaiements,
     enregistrerPaiement,
     annulerPaiement,
     annulerQuittance,

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { useAppStore } from '@/store/useAppStore';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -33,6 +33,7 @@ export const RentsPage: React.FC = () => {
     annulerPaiement,
     annulerQuittance,
     genererDuplicataQuittance,
+    chargerPaiements,
   } = useAppStore();
 
   const dateRef = state.config.dateReferenceSimulation;
@@ -47,6 +48,12 @@ export const RentsPage: React.FC = () => {
   const [cancelMotif, setCancelMotif] = useState('');
   const [cancelQuittanceId, setCancelQuittanceId] = useState<number | null>(null);
   const [cancelQMotif, setCancelQMotif] = useState('');
+
+  useEffect(() => {
+    void chargerPaiements().catch((error: unknown) =>
+      toast.error(error instanceof Error ? error.message : 'Chargement des paiements impossible')
+    );
+  }, [chargerPaiements]);
 
   const echeancesMois = useMemo(
     () => state.echeances.filter((e) => e.mois === mois && e.annee === annee),
@@ -116,21 +123,21 @@ export const RentsPage: React.FC = () => {
     setAnnee(next.annee);
   };
 
-  const handleCancelPayment = () => {
+  const handleCancelPayment = async () => {
     if (cancelPaymentId == null) return;
-    const res = annulerPaiement(cancelPaymentId, cancelMotif);
+    const res = await annulerPaiement(cancelPaymentId, cancelMotif);
     if (!res.success) {
       toast.error(res.message || 'Annulation impossible');
       return;
     }
-    toast.success('Paiement annulé · échéances restaurées');
+    toast.success('Paiement annulé');
     setCancelPaymentId(null);
     setCancelMotif('');
   };
 
-  const handleCancelQuittance = () => {
+  const handleCancelQuittance = async () => {
     if (cancelQuittanceId == null) return;
-    const res = annulerQuittance(cancelQuittanceId, cancelQMotif);
+    const res = await annulerQuittance(cancelQuittanceId, cancelQMotif);
     if (!res.success) {
       toast.error(res.message || 'Annulation impossible');
       return;
@@ -504,9 +511,14 @@ export const RentsPage: React.FC = () => {
               }, ${logement?.designation ?? ''}`;
             })()}
             onDuplicata={() => {
-              genererDuplicataQuittance(selectedQuittance.id);
-              setSelectedQuittance({ ...selectedQuittance, estDuplicata: true });
-              toast.success('Duplicata marqué');
+              void genererDuplicataQuittance(selectedQuittance.id)
+                .then(() => {
+                  setSelectedQuittance({ ...selectedQuittance, estDuplicata: true });
+                  toast.success('Duplicata enregistré');
+                })
+                .catch((error: unknown) =>
+                  toast.error(error instanceof Error ? error.message : 'Génération du duplicata impossible')
+                );
             }}
             onAnnuler={() => {
               setQuittanceToCancel(selectedQuittance);

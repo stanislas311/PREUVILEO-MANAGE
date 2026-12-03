@@ -8,7 +8,7 @@ L’API est utilisée uniquement lorsque `VITE_API_URL` est renseignée. Sans ce
 | Propriétés et logements | Liste et création de propriétés/logements via l’API. | Photos IndexedDB, données détaillées et mandat restent locaux; transitions attribution/libération continuent par les actions locales. | Modification/archivage de propriété, modification et suppression logique de logement, photos sur disque et endpoints dédiés d’attribution/libération. |
 | Locataires | Liste et création de fiches via l’API. | Modifications et pièces jointes restent locales; seules les métadonnées des pièces sont envoyées. | Modification/suppression logique et endpoints d’upload/lecture des pièces d’identité stockées sur disque. |
 | Baux | Liste, création, renouvellement et clôture utilisent les routes API existantes. | Échéances et détails financiers affichés localement; création de bail ne crée pas les paiements/quittances d’entrée. | Lecture d’échéances et création atomique complète avec paiements, quittances, avance et ventilation des frais. |
-| Paiements et quittances | Non commencé. | Encaissement, répartition, annulation et impression restent locales. | Dépôts d’entrée/intégration API des flux d’encaissement dans l’interface. |
+| Paiements et quittances | Liste des paiements/quittances, aperçu FIFO serveur, encaissement avec confirmation de doublon, annulation motivée et duplicata. | Échéances affichées et clôture mensuelle restent locales; rechargement des échéances après un paiement/annulation n’est pas possible. | Lecture des échéances; versements d’entrée/caution et quittances imprimables depuis une route dédiée. |
 | Versements | Non commencé. | Calculs de relevé et clôture locale restent simulés. | Aucun manque initial de routes identifié pour génération, validation, relevés et clôture; l’intégration front reste à faire. |
 | Impayés | Non commencé. | Calcul d’éligibilité, frais et historique détaillé restent locaux. | Route de lecture de l’historique des étapes et gestion des frais de procédure. |
 | Vacants et candidats | Non commencé. | Statuts, frais de visite et conversion en locataire restent locaux. | Liste/modification des candidats, mise à jour des visites, frais et conversion atomique en bail. |
@@ -31,3 +31,9 @@ Les appels `GET /api/owners` et `POST /api/owners` alimentent la liste et la cr�
 ## Baux — phase 3
 
 `GET /api/leases`, `POST /api/leases`, `POST /api/leases/:id/renew` et `POST /api/leases/:id/close` sont disponibles dans l’adaptateur/store. La création enregistre le bail et ses échéances côté serveur, mais l’endpoint backend ne crée pas les paiements, quittances, avance ou ventilation des frais d’entrée gérés par le flux local; l’interface affiche un avertissement. Les échéances ne sont pas encore chargées par un endpoint front.
+
+## Paiements et quittances — phase 3
+
+`GET /api/payments` et `GET /api/payments/:id/receipt` chargent l’historique; `POST /api/payments/preview` fournit la répartition serveur et `POST /api/payments` enregistre le paiement avec sa quittance atomique. Le serveur décide d’un doublon et requiert `confirmerDoublon`; `POST /api/payments/:id/cancel` annule avec motif et `POST /api/payments/:id/receipt/duplicate` marque le duplicata. Les mutations attendent une réponse réussie avant d’annoncer un succès.
+
+L’affichage local des échéances et la clôture mensuelle restent simulés faute d’endpoint de lecture/clôture; les échéances ne sont donc pas rafraîchies après encaissement ou annulation. Les paiements de caution/frais d’entrée et l’impression ou le téléchargement d’une quittance côté API restent non branchés.

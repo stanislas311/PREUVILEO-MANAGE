@@ -19,6 +19,7 @@ import {
 import type { ModePaiement } from '@/types';
 import { AlertTriangle, Search, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
+import { isApiConfigured } from '@/api/client';
 
 interface PaymentDrawerProps {
   open: boolean;
@@ -44,6 +45,7 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
   const [referenceMM, setReferenceMM] = useState('');
   const [motifOverride, setMotifOverride] = useState('');
   const [confirmeDoublon, setConfirmeDoublon] = useState(false);
+  const [serverDuplicate, setServerDuplicate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,6 +58,7 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
       setReferenceMM('');
       setMotifOverride('');
       setConfirmeDoublon(false);
+      setServerDuplicate(false);
       setError(null);
       setSearch('');
     }
@@ -85,7 +88,7 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
   const montantNum = Math.round(Number(montant) || 0);
 
   const preview = useMemo(() => {
-    if (!bail || montantNum <= 0) return null;
+    if (isApiConfigured() || !bail || montantNum <= 0) return null;
     const echeances = state.echeances.filter((e) => e.bailId === bail.id);
     return previewAllocation(echeances, montantNum);
   }, [bail, montantNum, state.echeances]);
@@ -104,6 +107,8 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
 
   useEffect(() => {
     setMotifOverride('');
+    setServerDuplicate(false);
+    setConfirmeDoublon(false);
   }, [locataireId, montantNum, datePaiement]);
 
   const dup =
@@ -111,7 +116,7 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
       ? checkDuplicatePayment(state.paiements, locataireId, montantNum, datePaiement)
       : { isDuplicate: false };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setError(null);
     if (!locataireId) {
       setError('Sélectionnez un locataire.');
@@ -121,28 +126,38 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
       setError('Saisissez un montant entier en FCFA.');
       return;
     }
-    if (dup.isDuplicate && !confirmeDoublon) {
+    if (!isApiConfigured() && dup.isDuplicate && !confirmeDoublon) {
       setError('Confirmez qu’il ne s’agit pas d’un doublon.');
       return;
     }
     setSaving(true);
-    const res = enregistrerPaiement({
-      locataireId,
-      montant: montantNum,
-      datePaiement,
-      mode,
-      referenceMM: mode === 'MOBILE_MONEY' ? referenceMM : undefined,
-      motif: motifOverride.trim() || motifSuggere,
-      confirmeDoublon,
-    });
-    setSaving(false);
-    if (!res.success) {
-      setError(res.message || 'Échec de l’enregistrement.');
-      return;
+    try {
+      const res = await enregistrerPaiement({
+        locataireId,
+        montant: montantNum,
+        datePaiement,
+        mode,
+        referenceMM: mode === 'MOBILE_MONEY' ? referenceMM : undefined,
+        motif: motifOverride.trim() || motifSuggere,
+        confirmeDoublon,
+      });
+      if (!res.success) {
+        if (res.duplicate) setServerDuplicate(true);
+        setError(res.message || 'Échec de l’enregistrement.');
+        return;
+      }
+      toast.success(`Paiement enregistré · Quittance N° ${res.numero}`);
+      onOpenChange(false);
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Échec de l’enregistrement.');
+    } finally {
+      setSaving(false);
     }
-    toast.success(`Paiement enregistré · Quittance N° ${res.numero}`);
-    onOpenChange(false);
   };
+
+  const duplicateWarning = isApiConfigured()
+    ? serverDuplicate
+    : dup.isDuplicate;
 
   // 5 champs max : Locataire, Montant, Date, Mode, (+ Réf. MM si besoin)
   return (
@@ -341,11 +356,11 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
             </div>
           )}
 
-          {dup.isDuplicate && (
+          {duplicateWarning && (
             <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[13px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
               <AlertTriangle size={16} className="mt-0.5 shrink-0" />
               <div className="space-y-2">
-                <p>{dup.message}</p>
+                <p>{isApiConfigured() ? 'Un paiement similaire existe déjà. Confirmez si vous souhaitez continuer.' : dup.message}</p>
                 <label className="flex items-center gap-2">
                   <input
                     type="checkbox"
