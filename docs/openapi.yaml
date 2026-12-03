@@ -1,0 +1,4960 @@
+openapi: 3.1.0
+info:
+  title: PREUVILEO-MANAGE API
+  version: 1.0.0
+  summary: Contrat cible de l'API de gestion immobilière PREUVILEO-MANAGE
+  description: |
+    Contrat préparatoire fondé sur `docs/Contrats_services.md`, `src/types/`
+    et les règles de gestion du projet. Il ne décrit pas un serveur déjà livré.
+    Les réponses de collection sont paginées; une ressource unitaire est
+    renvoyée directement. Tous les montants sont des entiers en FCFA, les
+    dates métier au format ISO 8601 `date` et les horodatages en `date-time`.
+    Une attribution, un bail, un paiement, une annulation, une clôture ou un
+    import validé doit être atomique et produire les événements d'audit requis.
+  contact:
+    name: PREUVILEO-MANAGE
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: /api
+    description: Préfixe relatif prévu pour le futur serveur.
+tags:
+  - name: Authentification
+    description: Ouverture, consultation et révocation des sessions ainsi que gestion des mots de passe.
+  - name: Administration
+    description: Gestion des utilisateurs, rôles, droits et périmètres d'accès.
+  - name: Propriétaires
+    description: Fiches propriétaires et mandats de gestion.
+  - name: Propriétés et logements
+    description: Propriétés, logements, photos et cycle d'occupation.
+  - name: Locataires et baux
+    description: Locataires, pièces d'identité, baux et états des lieux.
+  - name: Paiements et quittances
+    description: Échéances, paiements FIFO, annulations et reçus numérotés.
+  - name: Cautions et avances
+    description: Dépôts de garantie et soldes de loyers payés d'avance.
+  - name: Versements et clôtures
+    description: Relevés propriétaires, versements et clôtures mensuelles.
+  - name: Travaux
+    description: Travaux, justificatifs et imputations financières.
+  - name: Impayés
+    description: Retards, dossiers de recouvrement, étapes et issues.
+  - name: Vacants et candidats
+    description: Logements vacants, visites, candidats et frais de visite.
+  - name: Rapports
+    description: Données de reporting et exports filtrés par droits.
+  - name: Sauvegardes
+    description: Export et restauration contrôlée des données.
+  - name: Journal d'audit
+    description: Consultation en lecture seule des opérations sensibles.
+  - name: Paramètres
+    description: Configuration métier et sécurité de l'application.
+  - name: Import Excel
+    description: "Import en deux temps: analyse sans écriture, puis validation et exécution."
+security:
+  - bearerAuth: []
+paths:
+  /auth/login:
+    post:
+      tags: [Authentification]
+      operationId: login
+      summary: Ouvrir une session
+      description: |
+        Vérifie l'identifiant et le mot de passe. Chaque échec incrémente
+        `echecsConnexion`; au seuil configuré `maxEchecsConnexion`, le compte
+        est bloqué jusqu'à son déblocage par un administrateur. Les secrets ne
+        sont jamais renvoyés.
+      security: []
+      x-required-permission: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [identifiant, motDePasse]
+              properties:
+                identifiant:
+                  type: string
+                  minLength: 1
+                motDePasse:
+                  type: string
+                  minLength: 1
+      responses:
+        '200':
+          description: Session ouverte.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /auth/logout:
+    post:
+      tags: [Authentification]
+      operationId: logout
+      summary: Fermer la session courante
+      x-required-permission: authenticated
+      responses:
+        '204':
+          description: Session révoquée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /auth/me:
+    get:
+      tags: [Authentification]
+      operationId: getCurrentUser
+      summary: Lire l'utilisateur et ses droits effectifs
+      x-required-permission: authenticated
+      responses:
+        '200':
+          description: Utilisateur courant, rôle, droits effectifs et périmètre.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /auth/change-password:
+    post:
+      tags: [Authentification]
+      operationId: changePassword
+      summary: Changer le mot de passe
+      x-required-permission: authenticated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ancienMotDePasse, nouveauMotDePasse]
+              properties:
+                ancienMotDePasse:
+                  type: string
+                  minLength: 1
+                nouveauMotDePasse:
+                  $ref: '#/components/schemas/Password'
+      responses:
+        '204':
+          description: Mot de passe changé.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /auth/reset-password:
+    post:
+      tags: [Authentification]
+      operationId: resetUserPassword
+      summary: Réinitialiser le mot de passe d'un utilisateur
+      description: Génère un mot de passe temporaire, exige la réauthentification de l'administrateur et impose son changement à la prochaine connexion.
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [utilisateurId, motDePasseAdministrateur]
+              properties:
+                utilisateurId:
+                  type: integer
+                  minimum: 1
+                motDePasseAdministrateur:
+                  type: string
+                  minLength: 1
+      responses:
+        '200':
+          description: Mot de passe temporaire généré; il n'est présenté qu'à l'administrateur.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [motDePasseTemporaire]
+                properties:
+                  motDePasseTemporaire:
+                    type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /auth/unlock:
+    post:
+      tags: [Authentification, Administration]
+      operationId: unlockUser
+      summary: Débloquer un compte utilisateur
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [utilisateurId, motDePasseAdministrateur]
+              properties:
+                utilisateurId:
+                  type: integer
+                  minimum: 1
+                motDePasseAdministrateur:
+                  type: string
+                  minLength: 1
+      responses:
+        '204':
+          description: Compte débloqué et compteur d'échecs remis à zéro.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /utilisateurs:
+    get:
+      tags: [Administration]
+      operationId: listUsers
+      summary: Lister les utilisateurs
+      x-required-permission: ADMINISTRATION:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: actif
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Page d'utilisateurs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Administration]
+      operationId: createUser
+      summary: Créer un utilisateur
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      requestBody:
+        $ref: '#/components/requestBodies/UserCreate'
+      responses:
+        '201':
+          description: Utilisateur créé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /utilisateurs/{utilisateurId}:
+    parameters:
+      - $ref: '#/components/parameters/UtilisateurId'
+    get:
+      tags: [Administration]
+      operationId: getUser
+      summary: Lire un utilisateur
+      x-required-permission: ADMINISTRATION:LECTURE
+      responses:
+        '200':
+          description: Utilisateur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    patch:
+      tags: [Administration]
+      operationId: updateUser
+      summary: Modifier, désactiver ou restreindre un utilisateur
+      description: Le compte Administrateur protégé ne peut être désactivé, rétrogradé ou restreint.
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      requestBody:
+        $ref: '#/components/requestBodies/UserUpdate'
+      responses:
+        '200':
+          description: Utilisateur modifié.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /roles:
+    get:
+      tags: [Administration]
+      operationId: listRoles
+      summary: Lister les rôles et leurs droits par module
+      x-required-permission: ADMINISTRATION:LECTURE
+      responses:
+        '200':
+          description: Rôles avec la matrice complète des modules.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Role'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Administration]
+      operationId: createRole
+      summary: Créer un rôle
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleInput'
+      responses:
+        '201':
+          description: Rôle créé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /roles/{roleId}:
+    parameters:
+      - $ref: '#/components/parameters/RoleId'
+    put:
+      tags: [Administration]
+      operationId: updateRole
+      summary: Remplacer les droits d'un rôle
+      description: Le rôle Administrateur protégé ne peut pas être rétrogradé ni supprimé.
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleInput'
+      responses:
+        '200':
+          description: Rôle mis à jour.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /proprietaires:
+    get:
+      tags: [Propriétaires]
+      operationId: listOwners
+      summary: Lister les propriétaires
+      x-required-permission: PROPRIETAIRES:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: archive
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Page de propriétaires.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Propriétaires]
+      operationId: createOwner
+      summary: Créer un propriétaire
+      x-required-permission: PROPRIETAIRES:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnerInput'
+      responses:
+        '201':
+          description: Propriétaire créé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Owner'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /proprietaires/{proprietaireId}:
+    parameters:
+      - $ref: '#/components/parameters/ProprietaireId'
+    get:
+      tags: [Propriétaires]
+      operationId: getOwner
+      summary: Lire un propriétaire
+      x-required-permission: PROPRIETAIRES:LECTURE
+      responses:
+        '200':
+          description: Propriétaire.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Owner'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    patch:
+      tags: [Propriétaires]
+      operationId: updateOwner
+      summary: Modifier un propriétaire
+      x-required-permission: PROPRIETAIRES:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnerInput'
+      responses:
+        '200':
+          description: Propriétaire modifié.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Owner'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /proprietaires/{proprietaireId}/archive:
+    post:
+      tags: [Propriétaires]
+      operationId: archiveOwner
+      summary: Archiver un propriétaire
+      x-required-permission: PROPRIETAIRES:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/ProprietaireId'
+      responses:
+        '204':
+          description: Propriétaire archivé sans suppression de son historique.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /mandats:
+    get:
+      tags: [Propriétaires]
+      operationId: listMandates
+      summary: Lister les mandats
+      x-required-permission: PROPRIETAIRES:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: proprietaireId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: proprieteId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Page de mandats.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MandatePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Propriétaires]
+      operationId: createMandate
+      summary: Enregistrer un mandat de gestion
+      description: Les biens RAMIA GROUP ne peuvent avoir ni mandat ni frais de gestion.
+      x-required-permission: PROPRIETAIRES:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MandateInput'
+      responses:
+        '201':
+          description: Mandat créé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mandate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /mandats/{mandatId}:
+    put:
+      tags: [Propriétaires]
+      operationId: updateMandate
+      summary: Remplacer un mandat
+      x-required-permission: PROPRIETAIRES:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/MandatId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MandateInput'
+      responses:
+        '200':
+          description: Mandat modifié.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mandate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /proprietes:
+    get:
+      tags: [Propriétés et logements]
+      operationId: listProperties
+      summary: Lister les propriétés autorisées
+      x-required-permission: LOGEMENTS:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: proprietaireId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: archive
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Page filtrée par droits et périmètre de propriétés.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertyPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Propriétés et logements]
+      operationId: createProperty
+      summary: Créer une propriété avec ses logements initiaux
+      x-required-permission: LOGEMENTS:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PropertyCreateInput'
+      responses:
+        '201':
+          description: Propriété et logements créés atomiquement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Property'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /proprietes/{proprieteId}:
+    parameters:
+      - $ref: '#/components/parameters/ProprieteId'
+    get:
+      tags: [Propriétés et logements]
+      operationId: getProperty
+      summary: Lire une propriété et ses logements
+      x-required-permission: LOGEMENTS:LECTURE
+      responses:
+        '200':
+          description: Propriété.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Property'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [Propriétés et logements]
+      operationId: updateProperty
+      summary: Modifier une propriété et ses logements
+      description: La mise à jour conserve les baux et l'historique financier existants.
+      x-required-permission: LOGEMENTS:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PropertyUpdateInput'
+      responses:
+        '200':
+          description: Propriété modifiée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Property'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /proprietes/{proprieteId}/photos:
+    parameters:
+      - $ref: '#/components/parameters/ProprieteId'
+    get:
+      tags: [Propriétés et logements]
+      operationId: listPropertyPhotos
+      summary: Lister les photos d'une propriété
+      x-required-permission: LOGEMENTS:LECTURE
+      responses:
+        '200':
+          description: Photos ordonnées.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PropertyPhoto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Propriétés et logements]
+      operationId: addPropertyPhoto
+      summary: Ajouter une photo à une propriété
+      description: Le stockage réel est à définir en phase C; le contrat accepte le contenu binaire.
+      x-required-permission: LOGEMENTS:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [fichier]
+              properties:
+                fichier:
+                  type: string
+                  format: binary
+                nomFichier:
+                  type: string
+                estCouverture:
+                  type: boolean
+      responses:
+        '201':
+          description: Photo ajoutée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertyPhoto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: Fichier trop volumineux.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /proprietes/{proprieteId}/photos/{photoId}:
+    parameters:
+      - $ref: '#/components/parameters/ProprieteId'
+      - name: photoId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [Propriétés et logements]
+      operationId: deletePropertyPhoto
+      summary: Supprimer une photo
+      x-required-permission: LOGEMENTS:MODIFICATION
+      responses:
+        '204':
+          description: Photo supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /proprietes/{proprieteId}/photos/ordre:
+    put:
+      tags: [Propriétés et logements]
+      operationId: reorderPropertyPhotos
+      summary: Réordonner les photos d'une propriété
+      x-required-permission: LOGEMENTS:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/ProprieteId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idsOrdonnes]
+              properties:
+                idsOrdonnes:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Photos réordonnées.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PropertyPhoto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /logements:
+    get:
+      tags: [Propriétés et logements]
+      operationId: listUnits
+      summary: Lister les logements autorisés
+      x-required-permission: LOGEMENTS:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: proprieteId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: statut
+          in: query
+          schema:
+            $ref: '#/components/schemas/UnitStatus'
+      responses:
+        '200':
+          description: Page de logements.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Propriétés et logements]
+      operationId: createUnit
+      summary: Créer un logement
+      x-required-permission: LOGEMENTS:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnitInput'
+      responses:
+        '201':
+          description: Logement créé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unit'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /logements/{logementId}:
+    parameters:
+      - $ref: '#/components/parameters/LogementId'
+    put:
+      tags: [Propriétés et logements]
+      operationId: updateUnit
+      summary: Remplacer un logement
+      description: Les modifications du loyer ne réécrivent pas les échéances passées.
+      x-required-permission: LOGEMENTS:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnitUpdateInput'
+      responses:
+        '200':
+          description: Logement modifié.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unit'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /logements/{logementId}/attribution:
+    post:
+      tags: [Locataires et baux]
+      operationId: assignUnit
+      summary: Attribuer atomiquement un logement vacant
+      description: Crée ou rattache le locataire, active le bail et génère échéances, caution, avance, frais d'entrée et quittances dans une transaction.
+      x-required-permission: LOCATAIRES:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/LogementId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnitAssignmentInput'
+      responses:
+        '201':
+          description: Attribution, bail et écritures d'entrée créés.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitAssignmentResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /logements/{logementId}/liberation:
+    post:
+      tags: [Locataires et baux]
+      operationId: releaseUnit
+      summary: Libérer un logement et clôturer son bail
+      description: Clôture le bail, calcule la caution restituée et les retenues, conserve l'alerte sur les impayés et journalise l'opération.
+      x-required-permission: LOCATAIRES:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/LogementId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnitReleaseInput'
+      responses:
+        '200':
+          description: Bail clôturé et logement libéré.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitReleaseResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /locataires:
+    get:
+      tags: [Locataires et baux]
+      operationId: listTenants
+      summary: Lister les locataires
+      x-required-permission: LOCATAIRES:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Page de locataires.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Locataires et baux]
+      operationId: createTenant
+      summary: Créer un locataire
+      x-required-permission: LOCATAIRES:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantInput'
+      responses:
+        '201':
+          description: Locataire créé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /locataires/{locataireId}:
+    parameters:
+      - $ref: '#/components/parameters/LocataireId'
+    get:
+      tags: [Locataires et baux]
+      operationId: getTenant
+      summary: Lire un locataire et son dossier
+      x-required-permission: LOCATAIRES:LECTURE
+      responses:
+        '200':
+          description: Locataire.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [Locataires et baux]
+      operationId: updateTenant
+      summary: Remplacer un locataire
+      x-required-permission: LOCATAIRES:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantInput'
+      responses:
+        '200':
+          description: Locataire modifié.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /baux:
+    get:
+      tags: [Locataires et baux]
+      operationId: listLeases
+      summary: Lister les baux
+      x-required-permission: LOCATAIRES:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: statut
+          in: query
+          schema:
+            $ref: '#/components/schemas/LeaseStatus'
+        - name: logementId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Page de baux.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeasePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Locataires et baux]
+      operationId: activateLease
+      summary: Créer et activer un bail
+      description: Génère les échéances, caution, avance et quittances d'entrée de façon atomique.
+      x-required-permission: LOCATAIRES:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaseCreateInput'
+      responses:
+        '201':
+          description: Bail activé avec ses écritures liées.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaseActivationResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /baux/{bailId}:
+    parameters:
+      - $ref: '#/components/parameters/BailId'
+    get:
+      tags: [Locataires et baux]
+      operationId: getLease
+      summary: Lire un bail
+      x-required-permission: LOCATAIRES:LECTURE
+      responses:
+        '200':
+          description: Bail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lease'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /baux/{bailId}/renouvellement:
+    post:
+      tags: [Locataires et baux]
+      operationId: renewLease
+      summary: Renouveler un bail
+      description: Préserve l'historique et ne modifie pas les échéances passées.
+      x-required-permission: LOCATAIRES:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/BailId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaseRenewalInput'
+      responses:
+        '200':
+          description: Bail renouvelé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lease'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /baux/{bailId}/cloture:
+    post:
+      tags: [Locataires et baux]
+      operationId: closeLease
+      summary: Clôturer un bail
+      x-required-permission: LOCATAIRES:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/BailId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dateSortie]
+              properties:
+                dateSortie:
+                  $ref: '#/components/schemas/Date'
+                etatDesLieuxSortie:
+                  $ref: '#/components/schemas/InspectionInput'
+                travauxRemiseEnEtat:
+                  $ref: '#/components/schemas/WorkDeductionInput'
+      responses:
+        '200':
+          description: Bail clôturé; détail de la caution et des impayés inclus.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitReleaseResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /baux/{bailId}/etats-des-lieux:
+    post:
+      tags: [Locataires et baux]
+      operationId: createInspection
+      summary: Enregistrer un état des lieux
+      x-required-permission: LOCATAIRES:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/BailId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InspectionInput'
+      responses:
+        '201':
+          description: État des lieux enregistré.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inspection'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /echeances:
+    get:
+      tags: [Paiements et quittances]
+      operationId: listDueDates
+      summary: Lister les échéances
+      x-required-permission: PAIEMENTS:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: bailId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: mois
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+        - name: annee
+          in: query
+          schema:
+            type: integer
+            minimum: 2000
+        - name: statut
+          in: query
+          schema:
+            $ref: '#/components/schemas/DueDateStatus'
+      responses:
+        '200':
+          description: Page d'échéances (date limite au 10; retard calculé, non stocké comme statut).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DueDatePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /echeances/ouverture-mois:
+    post:
+      tags: [Paiements et quittances]
+      operationId: ensureMonthlyDueDates
+      summary: Assurer la génération des échéances du mois
+      x-required-permission: PAIEMENTS:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mois, annee]
+              properties:
+                mois:
+                  type: integer
+                  minimum: 1
+                  maximum: 12
+                annee:
+                  type: integer
+                  minimum: 2000
+      responses:
+        '200':
+          description: Échéances nouvellement ajoutées; aucun doublon de mois/bail.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ajoutees]
+                properties:
+                  ajoutees:
+                    type: integer
+                    minimum: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /paiements:
+    get:
+      tags: [Paiements et quittances]
+      operationId: listPayments
+      summary: Lister les paiements
+      x-required-permission: PAIEMENTS:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: bailId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: locataireId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: dateDebut
+          in: query
+          schema:
+            $ref: '#/components/schemas/Date'
+        - name: dateFin
+          in: query
+          schema:
+            $ref: '#/components/schemas/Date'
+      responses:
+        '200':
+          description: Page de paiements.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Paiements et quittances]
+      operationId: createPayment
+      summary: Enregistrer un paiement et sa quittance
+      description: |
+        Affecte le paiement en FIFO aux échéances ouvertes. Un surplus devient
+        une avance. En cas de doublon probable (même locataire, montant et
+        date), répond `409 PAYMENT_DUPLICATE`; le client doit faire confirmer
+        explicitement `confirmerDoublon: true` avant de réessayer. Paiement,
+        affectations, quittance, compteur et audit sont atomiques.
+      x-required-permission: PAIEMENTS:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentCreateInput'
+      responses:
+        '201':
+          description: Paiement enregistré avec les affectations FIFO et la quittance émise.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /paiements/preview:
+    post:
+      tags: [Paiements et quittances]
+      operationId: previewPaymentAllocation
+      summary: Prévisualiser l'affectation FIFO d'un paiement
+      x-required-permission: PAIEMENTS:LECTURE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bailId, montant]
+              properties:
+                bailId:
+                  type: integer
+                  minimum: 1
+                montant:
+                  $ref: '#/components/schemas/PositiveMoney'
+      responses:
+        '200':
+          description: Affectations prévisionnelles et éventuel surplus en avance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAllocationPreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /paiements/{paiementId}/annulation:
+    post:
+      tags: [Paiements et quittances]
+      operationId: cancelPayment
+      summary: Annuler un paiement avec motif
+      description: Restaure les échéances à partir des affectations; conserve le numéro de quittance et écrit l'audit dans la même transaction.
+      x-required-permission: PAIEMENTS:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/PaiementId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [motif]
+              properties:
+                motif:
+                  type: string
+                  minLength: 1
+      responses:
+        '200':
+          description: Paiement annulé et échéances restaurées.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /quittances:
+    get:
+      tags: [Paiements et quittances]
+      operationId: listReceipts
+      summary: Lister les quittances
+      x-required-permission: PAIEMENTS:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: paiementId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: locataireId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: annulee
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Page de quittances.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /quittances/{quittanceId}:
+    parameters:
+      - $ref: '#/components/parameters/QuittanceId'
+    get:
+      tags: [Paiements et quittances]
+      operationId: getReceipt
+      summary: Lire une quittance
+      x-required-permission: PAIEMENTS:LECTURE
+      responses:
+        '200':
+          description: Quittance; le numéro séquentiel est conservé même après annulation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /quittances/{quittanceId}/duplicata:
+    post:
+      tags: [Paiements et quittances]
+      operationId: markReceiptDuplicate
+      summary: Marquer une quittance comme duplicata
+      x-required-permission: PAIEMENTS:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/QuittanceId'
+      responses:
+        '200':
+          description: Quittance marquée duplicata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /quittances/{quittanceId}/annulation:
+    post:
+      tags: [Paiements et quittances]
+      operationId: cancelReceipt
+      summary: Annuler une quittance avec motif
+      x-required-permission: PAIEMENTS:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/QuittanceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [motif]
+              properties:
+                motif:
+                  type: string
+                  minLength: 1
+      responses:
+        '200':
+          description: Quittance annulée; son numéro reste attribué.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cautions:
+    get:
+      tags: [Cautions et avances]
+      operationId: listDeposits
+      summary: Lister les cautions
+      x-required-permission: LOCATAIRES:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: bailId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: statut
+          in: query
+          schema:
+            $ref: '#/components/schemas/DepositStatus'
+      responses:
+        '200':
+          description: Page de cautions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepositPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cautions/{cautionId}/restitution:
+    post:
+      tags: [Cautions et avances]
+      operationId: refundDeposit
+      summary: Enregistrer la restitution totale ou partielle d'une caution
+      description: Le montant restitué est plafonné au montant versé diminué des travaux de remise en état imputés.
+      x-required-permission: LOCATAIRES:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/CautionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [montantRestitue, dateRestitution]
+              properties:
+                montantRestitue:
+                  $ref: '#/components/schemas/NonNegativeMoney'
+                montantTravauxDeduits:
+                  $ref: '#/components/schemas/NonNegativeMoney'
+                dateRestitution:
+                  $ref: '#/components/schemas/Date'
+                motif:
+                  type: string
+      responses:
+        '200':
+          description: Caution restituée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deposit'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /avances:
+    get:
+      tags: [Cautions et avances]
+      operationId: listRentAdvances
+      summary: Lister les avances de loyer
+      x-required-permission: PAIEMENTS:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: bailId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Page d'avances.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdvancePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /versements:
+    get:
+      tags: [Versements et clôtures]
+      operationId: listDisbursements
+      summary: Lister les versements par propriétaire et période
+      x-required-permission: VERSEMENTS:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: proprietaireId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: mois
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+        - name: annee
+          in: query
+          schema:
+            type: integer
+            minimum: 2000
+      responses:
+        '200':
+          description: Page de versements.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisbursementPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Versements et clôtures]
+      operationId: generateDisbursements
+      summary: Générer les versements d'une période
+      x-required-permission: VERSEMENTS:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mois, annee]
+              properties:
+                mois:
+                  type: integer
+                  minimum: 1
+                  maximum: 12
+                annee:
+                  type: integer
+                  minimum: 2000
+      responses:
+        '200':
+          description: Versements calculés avec taux de commission figé.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Disbursement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /versements/releve:
+    get:
+      tags: [Versements et clôtures]
+      operationId: getOwnerStatement
+      summary: Générer un relevé de propriétaire
+      x-required-permission: VERSEMENTS:LECTURE
+      parameters:
+        - name: proprietaireId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: dateDebut
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Date'
+        - name: dateFin
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Date'
+      responses:
+        '200':
+          description: Relevé calculé sur la période.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerStatement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /versements/{versementId}/validation:
+    post:
+      tags: [Versements et clôtures]
+      operationId: validateDisbursement
+      summary: Valider un versement effectué
+      description: Cette opération est réservée au rôle Administrateur (directrice).
+      x-required-permission: VERSEMENTS:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/VersementId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dateVersement, mode]
+              properties:
+                dateVersement:
+                  $ref: '#/components/schemas/Date'
+                mode:
+                  $ref: '#/components/schemas/DisbursementPaymentMode'
+                reference:
+                  type: string
+      responses:
+        '200':
+          description: Versement marqué comme effectué.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Disbursement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /mois/{annee}/{mois}/cloture:
+    parameters:
+      - name: annee
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 2000
+      - name: mois
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 12
+    get:
+      tags: [Versements et clôtures]
+      operationId: getMonthClosure
+      summary: Lire la clôture d'un mois
+      x-required-permission: VERSEMENTS:LECTURE
+      responses:
+        '200':
+          description: Totaux figés de la clôture.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthClosure'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Versements et clôtures]
+      operationId: closeMonth
+      summary: Clôturer un mois
+      description: Figera les totaux et écrit l'audit; une clôture existante ne peut pas être créée une seconde fois.
+      x-required-permission: VERSEMENTS:MODIFICATION
+      responses:
+        '201':
+          description: Mois clôturé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthClosure'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    patch:
+      tags: [Versements et clôtures]
+      operationId: correctMonthClosure
+      summary: Corriger une clôture avec motif
+      description: Correction réservée à l'administrateur; les totaux avant/après et le motif sont tracés.
+      x-required-permission: VERSEMENTS:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motif]
+              properties:
+                totaux:
+                  $ref: '#/components/schemas/MonthTotals'
+                motif:
+                  type: string
+                  minLength: 1
+      responses:
+        '200':
+          description: Clôture corrigée et correction auditée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthClosure'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /travaux:
+    get:
+      tags: [Travaux]
+      operationId: listWorks
+      summary: Lister les travaux
+      x-required-permission: TRAVAUX:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: proprieteId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: logementId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Page de travaux.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Travaux]
+      operationId: createWork
+      summary: Enregistrer des travaux
+      x-required-permission: TRAVAUX:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkInput'
+      responses:
+        '201':
+          description: Travaux enregistrés et journalisés.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Work'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /travaux/{travauxId}:
+    put:
+      tags: [Travaux]
+      operationId: updateWork
+      summary: Remplacer un ordre de travaux
+      x-required-permission: TRAVAUX:MODIFICATION
+      parameters:
+        - name: travauxId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkInput'
+      responses:
+        '200':
+          description: Travaux modifiés.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Work'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /impayes:
+    get:
+      tags: [Impayés]
+      operationId: listArrears
+      summary: Lister les retards et dossiers d'impayés
+      description: Le retard est calculé à partir de la date limite de l'échéance (le 10); ce n'est pas un statut persistant.
+      x-required-permission: IMPAYES:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: clos
+          in: query
+          schema:
+            type: boolean
+        - name: locataireId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Page de dossiers d'impayés.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArrearsPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Impayés]
+      operationId: openArrearsCase
+      summary: Ouvrir un dossier d'impayé
+      description: L'ouverture respecte la tolérance de retard paramétrée et est journalisée.
+      x-required-permission: IMPAYES:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bailId, dateOuverture]
+              properties:
+                bailId:
+                  type: integer
+                  minimum: 1
+                dateOuverture:
+                  $ref: '#/components/schemas/Date'
+      responses:
+        '201':
+          description: Dossier créé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArrearsCase'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /impayes/{dossierId}/etapes:
+    post:
+      tags: [Impayés]
+      operationId: advanceArrearsCase
+      summary: Ajouter une étape à un dossier
+      description: Chaque étape est historisée avec responsable, date et commentaire; la progression disponible suit le modèle.
+      x-required-permission: IMPAYES:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/DossierId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [etape, date]
+              properties:
+                etape:
+                  $ref: '#/components/schemas/ArrearsStage'
+                date:
+                  $ref: '#/components/schemas/Date'
+                document:
+                  type: string
+                commentaire:
+                  type: string
+      responses:
+        '201':
+          description: Étape historisée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArrearsHistory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /impayes/{dossierId}/historique:
+    get:
+      tags: [Impayés]
+      operationId: getArrearsHistory
+      summary: Consulter l'historique d'un dossier
+      x-required-permission: IMPAYES:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/DossierId'
+      responses:
+        '200':
+          description: Historique des étapes.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ArrearsHistory'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /impayes/{dossierId}/cloture:
+    post:
+      tags: [Impayés]
+      operationId: closeArrearsCase
+      summary: Clôturer un dossier avec une issue
+      x-required-permission: IMPAYES:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/DossierId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [issue, dateIssue]
+              properties:
+                issue:
+                  $ref: '#/components/schemas/ArrearsIssue'
+                dateIssue:
+                  $ref: '#/components/schemas/Date'
+                commentaireIssue:
+                  type: string
+      responses:
+        '200':
+          description: Dossier clôturé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArrearsCase'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /vacants:
+    get:
+      tags: [Vacants et candidats]
+      operationId: listVacantUnits
+      summary: Lister les logements vacants
+      x-required-permission: VACANTS:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: proprieteId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Page de logements vacants visibles par l'utilisateur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /candidats:
+    get:
+      tags: [Vacants et candidats]
+      operationId: listCandidates
+      summary: Lister les candidats et visites
+      x-required-permission: VACANTS:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: statutVisite
+          in: query
+          schema:
+            $ref: '#/components/schemas/VisitStatus'
+        - name: logementViseId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Page de candidats.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidatePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Vacants et candidats]
+      operationId: createCandidate
+      summary: Enregistrer une demande de visite
+      x-required-permission: VACANTS:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateInput'
+      responses:
+        '201':
+          description: Demande enregistrée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Candidate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /candidats/{candidatId}:
+    patch:
+      tags: [Vacants et candidats]
+      operationId: updateCandidate
+      summary: Modifier le statut ou les informations d'un candidat
+      x-required-permission: VACANTS:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/CandidatId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateUpdateInput'
+      responses:
+        '200':
+          description: Candidat modifié.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Candidate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /candidats/{candidatId}/frais-visite:
+    post:
+      tags: [Vacants et candidats]
+      operationId: collectVisitFee
+      summary: Encaisser les frais d'une visite acceptée
+      description: Exige un candidat au statut ACCEPTEE, sans encaissement antérieur, et un montant entier positif.
+      x-required-permission: VACANTS:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/CandidatId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [montant, mode, date]
+              properties:
+                montant:
+                  $ref: '#/components/schemas/PositiveMoney'
+                mode:
+                  $ref: '#/components/schemas/CashPaymentMode'
+                date:
+                  $ref: '#/components/schemas/Date'
+      responses:
+        '201':
+          description: Frais encaissés.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitPayment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /candidats/{candidatId}/transformation:
+    post:
+      tags: [Vacants et candidats, Locataires et baux]
+      operationId: convertCandidate
+      summary: Transformer un candidat accepté en locataire et bail
+      description: Le candidat doit avoir accepté la visite et réglé les frais; l'attribution et l'activation du bail sont atomiques.
+      x-required-permission: VACANTS:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/CandidatId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateConversionInput'
+      responses:
+        '201':
+          description: Locataire et bail créés.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaseActivationResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /rapports/{type}:
+    get:
+      tags: [Rapports]
+      operationId: getReport
+      summary: Obtenir les données d'un rapport
+      x-required-permission: RAPPORTS:LECTURE
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [journalier, loyers, versements, impayes, vacants]
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: dateDebut
+          in: query
+          schema:
+            $ref: '#/components/schemas/Date'
+        - name: dateFin
+          in: query
+          schema:
+            $ref: '#/components/schemas/Date'
+      responses:
+        '200':
+          description: Données de rapport filtrées par les droits et le périmètre de l'utilisateur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /rapports/{type}/export:
+    get:
+      tags: [Rapports]
+      operationId: exportReport
+      summary: Exporter un rapport
+      description: Export XLSX; les PDF restent générés par l'impression navigateur dans la version locale.
+      x-required-permission: RAPPORTS:LECTURE
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [journalier, loyers, versements, impayes, vacants]
+        - name: format
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [xlsx]
+      responses:
+        '200':
+          description: Fichier XLSX généré selon les droits effectifs.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /sauvegardes/export:
+    get:
+      tags: [Sauvegardes]
+      operationId: exportBackup
+      summary: Télécharger une sauvegarde
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      responses:
+        '200':
+          description: Sauvegarde JSON complète incluant les photos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupDocument'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /sauvegardes/restauration:
+    post:
+      tags: [Sauvegardes]
+      operationId: restoreBackup
+      summary: Valider et restaurer une sauvegarde
+      description: La restauration valide le format, les types et les références avant remplacement, puis écrit le journal d'audit.
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackupDocument'
+      responses:
+        '200':
+          description: Sauvegarde restaurée.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [restauree]
+                properties:
+                  restauree:
+                    type: boolean
+                    const: true
+                  dateRestauration:
+                    $ref: '#/components/schemas/DateTime'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /journal:
+    get:
+      tags: [Journal d'audit]
+      operationId: listAuditEntries
+      summary: Consulter le journal des opérations
+      x-required-permission: ADMINISTRATION:LECTURE
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: utilisateurId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: entite
+          in: query
+          schema:
+            type: string
+        - name: dateDebut
+          in: query
+          schema:
+            $ref: '#/components/schemas/DateTime'
+        - name: dateFin
+          in: query
+          schema:
+            $ref: '#/components/schemas/DateTime'
+      responses:
+        '200':
+          description: Page d'entrées d'audit; consultation seule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /parametres:
+    get:
+      tags: [Paramètres]
+      operationId: getSettings
+      summary: Lire la configuration de l'application
+      x-required-permission: PARAMETRES:LECTURE
+      responses:
+        '200':
+          description: Configuration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [Paramètres]
+      operationId: updateSettings
+      summary: Remplacer la configuration
+      x-required-permission: PARAMETRES:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingsUpdateInput'
+      responses:
+        '200':
+          description: Configuration mise à jour.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /import/analyse:
+    post:
+      tags: [Import Excel]
+      operationId: analyzeImport
+      summary: Analyser un classeur sans écrire de données
+      description: Étape 1 du flux en deux temps. Renvoie un identifiant d'analyse temporaire, les lignes et les anomalies à arbitrer; aucune donnée métier n'est créée.
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [fichier]
+              properties:
+                fichier:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Analyse sans écriture.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportAnalysis'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          description: Fichier trop volumineux.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /import/execution:
+    post:
+      tags: [Import Excel]
+      operationId: executeImport
+      summary: Valider les arbitrages et exécuter l'import
+      description: Étape 2; écrit les entités dans une transaction et crée un lot annulable. Toute anomalie requérant un arbitrage doit avoir une résolution explicite.
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [analyseId, resolutions]
+              properties:
+                analyseId:
+                  type: string
+                  minLength: 1
+                resolutions:
+                  type: object
+                  additionalProperties:
+                    type: string
+      responses:
+        '201':
+          description: Import appliqué et lot créé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatch'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /import/lots/{batchId}/annulation:
+    post:
+      tags: [Import Excel]
+      operationId: rollbackImportBatch
+      summary: Annuler un lot d'import
+      description: Annule les insertions du lot sans suppression physique d'écritures financières existantes.
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      parameters:
+        - name: batchId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lot marqué ANNULE_ROLLBACK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: OpaqueSessionToken
+      description: Jeton de session révocable; une session absente, expirée ou verrouillée répond 401.
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: Numéro de page, à partir de 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      description: Nombre d'éléments; maximum 100.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    UtilisateurId:
+      name: utilisateurId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    RoleId:
+      name: roleId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    ProprietaireId:
+      name: proprietaireId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    MandatId:
+      name: mandatId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    ProprieteId:
+      name: proprieteId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    LogementId:
+      name: logementId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    LocataireId:
+      name: locataireId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    BailId:
+      name: bailId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    PaiementId:
+      name: paiementId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    QuittanceId:
+      name: quittanceId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    CautionId:
+      name: cautionId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    VersementId:
+      name: versementId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    DossierId:
+      name: dossierId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    CandidatId:
+      name: candidatId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+  requestBodies:
+    UserCreate:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UserCreateInput'
+    UserUpdate:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UserUpdateInput'
+  responses:
+    BadRequest:
+      description: Requête invalide ou schéma d'entrée non conforme.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Session absente, invalide, expirée ou compte bloqué; code HTTP 401.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Authentifié mais droit de module insuffisant ou propriété hors périmètre; code HTTP 403.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Ressource inexistante ou non visible dans le périmètre autorisé.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Conflit métier, doublon probable, état déjà modifié ou contrainte d'unicité.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BusinessRuleViolation:
+      description: Règle métier violée (HTTP 422).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnexpectedError:
+      description: Erreur serveur inattendue; aucun détail interne sensible n'est exposé.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Date:
+      type: string
+      format: date
+      examples: ['2026-10-28']
+    DateTime:
+      type: string
+      format: date-time
+      examples: ['2026-10-28T08:30:00Z']
+    NonNegativeMoney:
+      type: integer
+      minimum: 0
+      description: Montant en FCFA entiers, sans décimale.
+    PositiveMoney:
+      type: integer
+      minimum: 1
+      description: Montant strictement positif en FCFA entiers.
+    Password:
+      type: string
+      minLength: 10
+      description: Mot de passe conforme aux règles de robustesse validées par le serveur; jamais retourné ni journalisé.
+    Module:
+      type: string
+      enum:
+        - DASHBOARD
+        - PROPRIETAIRES
+        - LOGEMENTS
+        - LOCATAIRES
+        - PAIEMENTS
+        - VERSEMENTS
+        - TRAVAUX
+        - IMPAYES
+        - VACANTS
+        - RAPPORTS
+        - ADMINISTRATION
+        - PARAMETRES
+    PermissionLevel:
+      type: string
+      enum: [AUCUN, LECTURE, MODIFICATION]
+    Permission:
+      type: object
+      required: [fonction, niveau]
+      properties:
+        fonction:
+          $ref: '#/components/schemas/Module'
+        niveau:
+          $ref: '#/components/schemas/PermissionLevel'
+    Role:
+      type: object
+      required: [id, nom, droits]
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+          description: Nom du rôle (les rôles standards sont Administrateur, Gestionnaire et Agent).
+        droits:
+          type: array
+          description: Matrice contenant un droit par module.
+          items:
+            $ref: '#/components/schemas/Permission'
+        protege:
+          type: boolean
+          default: false
+    RoleInput:
+      type: object
+      required: [nom, droits]
+      properties:
+        nom:
+          type: string
+          minLength: 1
+        droits:
+          type: array
+          minItems: 12
+          maxItems: 12
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Permission'
+    User:
+      type: object
+      required: [id, nom, prenom, identifiant, role, actif, echecsConnexion, bloque]
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        prenom:
+          type: string
+        identifiant:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        droitsPersonnalises:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+        doitChangerMotDePasse:
+          type: boolean
+        actif:
+          type: boolean
+        echecsConnexion:
+          type: integer
+          minimum: 0
+        bloque:
+          type: boolean
+        derniereConnexion:
+          $ref: '#/components/schemas/DateTime'
+        proprietesAutorisees:
+          type: array
+          items:
+            type: integer
+    UserCreateInput:
+      type: object
+      required: [nom, prenom, identifiant, motDePasseInitial, roleId]
+      properties:
+        nom:
+          type: string
+          minLength: 1
+        prenom:
+          type: string
+          minLength: 1
+        identifiant:
+          type: string
+          minLength: 1
+        motDePasseInitial:
+          $ref: '#/components/schemas/Password'
+        roleId:
+          type: integer
+          minimum: 1
+        proprietesAutorisees:
+          type: array
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+    UserUpdateInput:
+      type: object
+      minProperties: 1
+      properties:
+        nom:
+          type: string
+        prenom:
+          type: string
+        roleId:
+          type: integer
+          minimum: 1
+        actif:
+          type: boolean
+        droitsPersonnalises:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+        proprietesAutorisees:
+          type: array
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+    CurrentUser:
+      type: object
+      required: [utilisateur, droitsEffectifs, proprietesAutorisees]
+      properties:
+        utilisateur:
+          $ref: '#/components/schemas/User'
+        droitsEffectifs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+        proprietesAutorisees:
+          type: array
+          items:
+            type: integer
+    Session:
+      type: object
+      required: [jeton, expireA, utilisateur]
+      properties:
+        jeton:
+          type: string
+          description: Jeton opaque à transmettre comme Bearer token.
+        expireA:
+          $ref: '#/components/schemas/DateTime'
+        utilisateur:
+          $ref: '#/components/schemas/CurrentUser'
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              examples: [PAYMENT_DUPLICATE]
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: true
+    PageMeta:
+      type: object
+      required: [page, pageSize, total]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+    Owner:
+      type: object
+      required: [id, code, nom, telephone, estRamiaGroup, archive, dateCreation]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+          pattern: '^PROP-[A-Z0-9-]+$'
+        nom:
+          type: string
+        prenom:
+          type: string
+        telephone:
+          type: string
+        telephoneSecondaire:
+          type: string
+        adresse:
+          type: string
+        coordonneesPaiement:
+          type: string
+        estRamiaGroup:
+          type: boolean
+        archive:
+          type: boolean
+        dateCreation:
+          $ref: '#/components/schemas/Date'
+    OwnerInput:
+      type: object
+      required: [nom, telephone, estRamiaGroup]
+      properties:
+        nom:
+          type: string
+          minLength: 1
+        prenom:
+          type: string
+        telephone:
+          type: string
+          minLength: 1
+        telephoneSecondaire:
+          type: string
+        adresse:
+          type: string
+        coordonneesPaiement:
+          type: string
+        estRamiaGroup:
+          type: boolean
+    Mandate:
+      type: object
+      required: [id, proprietaireId, proprieteId, dateDebut, dureeMois, dateFin, tauxCommission, actif]
+      properties:
+        id:
+          type: integer
+        proprietaireId:
+          type: integer
+        proprieteId:
+          type: integer
+        dateDebut:
+          $ref: '#/components/schemas/Date'
+        dureeMois:
+          type: integer
+          minimum: 1
+        dateFin:
+          $ref: '#/components/schemas/Date'
+        tauxCommission:
+          type: integer
+          minimum: 0
+          maximum: 100
+        actif:
+          type: boolean
+    MandateInput:
+      type: object
+      required: [proprietaireId, proprieteId, dateDebut, dureeMois, tauxCommission]
+      properties:
+        proprietaireId:
+          type: integer
+          minimum: 1
+        proprieteId:
+          type: integer
+          minimum: 1
+        dateDebut:
+          $ref: '#/components/schemas/Date'
+        dureeMois:
+          type: integer
+          minimum: 1
+        tauxCommission:
+          type: integer
+          minimum: 0
+          maximum: 100
+        actif:
+          type: boolean
+          default: true
+    PropertyStatus:
+      type: string
+      enum: [OCCUPE, VACANT, EN_TRAVAUX]
+    UnitStatus:
+      $ref: '#/components/schemas/PropertyStatus'
+    PropertyPhoto:
+      type: object
+      required: [id, proprieteId, nomFichier, taille, estCouverture, ordre, dateAjout]
+      properties:
+        id:
+          type: string
+        proprieteId:
+          type: integer
+        nomFichier:
+          type: string
+        taille:
+          type: integer
+          minimum: 0
+        estCouverture:
+          type: boolean
+        ordre:
+          type: integer
+          minimum: 0
+        dateAjout:
+          $ref: '#/components/schemas/DateTime'
+        url:
+          type: string
+          format: uri
+          description: URI d'accès au fichier stocké; `dataUrl` local non exposé dans cette API.
+    Unit:
+      type: object
+      required: [id, code, proprieteId, designation, type, loyerMensuel, statut]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        proprieteId:
+          type: integer
+        designation:
+          type: string
+        type:
+          type: string
+        description:
+          type: string
+        loyerMensuel:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        statut:
+          $ref: '#/components/schemas/UnitStatus'
+        compteurEau:
+          type: string
+        compteurElectricite:
+          type: string
+        dateLiberation:
+          $ref: '#/components/schemas/Date'
+        etat:
+          type: string
+        tauxCommissionSpecifique:
+          type: integer
+          minimum: 0
+          maximum: 100
+    PropertyUnitInput:
+      type: object
+      required: [designation, type, loyerMensuel]
+      properties:
+        code:
+          type: string
+        designation:
+          type: string
+          minLength: 1
+        type:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        loyerMensuel:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        statut:
+          $ref: '#/components/schemas/PropertyStatus'
+        compteurEau:
+          type: string
+        compteurElectricite:
+          type: string
+        tauxCommissionSpecifique:
+          type: integer
+          minimum: 0
+          maximum: 100
+        aConfigurer:
+          type: boolean
+    UnitInput:
+      type: object
+      required: [proprieteId, designation, type, loyerMensuel]
+      properties:
+        proprieteId:
+          type: integer
+          minimum: 1
+        code:
+          type: string
+        designation:
+          type: string
+          minLength: 1
+        type:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        loyerMensuel:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        statut:
+          $ref: '#/components/schemas/PropertyStatus'
+        compteurEau:
+          type: string
+        compteurElectricite:
+          type: string
+        tauxCommissionSpecifique:
+          type: integer
+          minimum: 0
+          maximum: 100
+    UnitUpdateInput:
+      type: object
+      minProperties: 1
+      properties:
+        designation:
+          type: string
+          minLength: 1
+        type:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        loyerMensuel:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        statut:
+          $ref: '#/components/schemas/PropertyStatus'
+        compteurEau:
+          type: string
+        compteurElectricite:
+          type: string
+        etat:
+          type: string
+        tauxCommissionSpecifique:
+          type: integer
+          minimum: 0
+          maximum: 100
+    Property:
+      type: object
+      required: [id, code, proprietaireId, nom, adresse, localite, nombreLogements, archive]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+          pattern: '^BIEN-[A-Z0-9-]+$'
+        proprietaireId:
+          type: integer
+        nom:
+          type: string
+        adresse:
+          type: string
+        localite:
+          type: string
+        description:
+          type: string
+        etatGeneral:
+          type: string
+        notes:
+          type: string
+        photoCouvertureId:
+          type: string
+        nombrePhotos:
+          type: integer
+          minimum: 0
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/PropertyPhoto'
+        logements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Unit'
+        nombreLogements:
+          type: integer
+          minimum: 0
+        archive:
+          type: boolean
+    PropertyCreateInput:
+      type: object
+      required: [proprietaireId, nom, adresse, localite, logements]
+      properties:
+        proprietaireId:
+          type: integer
+          minimum: 1
+        nom:
+          type: string
+          minLength: 1
+        adresse:
+          type: string
+          minLength: 1
+        localite:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        logements:
+          type: array
+          items:
+            $ref: '#/components/schemas/PropertyUnitInput'
+    PropertyUpdateInput:
+      allOf:
+        - $ref: '#/components/schemas/PropertyCreateInput'
+      description: Champs modifiables; les références historiques restent conservées.
+    LeaseStatus:
+      type: string
+      enum: [ACTIF, TERMINE]
+    DepositStatus:
+      type: string
+      enum: [ACTIVE, RESTITUEE, RESTITUEE_PARTIELLEMENT]
+    DueDateStatus:
+      type: string
+      enum: [A_ECHOIR, IMPAYEE, PARTIELLE, SOLDEE]
+    VisitStatus:
+      type: string
+      enum: [PLANIFIEE, EFFECTUEE, ANNULEE, ACCEPTEE]
+    WorkStatus:
+      type: string
+      enum: [EN_COURS, TERMINE]
+    ArrearsStage:
+      type: string
+      enum: [RELANCE, SOMMATION, MISE_EN_DEMEURE, HUISSIER, ISSUE]
+    ArrearsIssue:
+      type: string
+      enum: [REGLEMENT, EXPULSION_SANS_RECOUVREMENT, POURSUITE_EN_JUSTICE]
+    VisitChannel:
+      type: string
+      enum: [APPEL, WHATSAPP]
+    CashPaymentMode:
+      type: string
+      enum: [ESPECES, MOBILE_MONEY]
+    DisbursementPaymentMode:
+      type: string
+      enum: [ESPECES, MOBILE_MONEY, VIREMENT, CHEQUE]
+    Tenant:
+      type: object
+      required: [id, code, nom, prenom, telephone, typeIdentite, numeroIdentite, dateCreation]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+          pattern: '^LOC-[A-Z0-9-]+$'
+        nom:
+          type: string
+        prenom:
+          type: string
+        telephone:
+          type: string
+        telephoneSecondaire:
+          type: string
+        typeIdentite:
+          type: string
+          enum: [CNI, Passeport, Attestation]
+        numeroIdentite:
+          type: string
+        dateExpirationPiece:
+          $ref: '#/components/schemas/Date'
+        dateDelivrancePiece:
+          $ref: '#/components/schemas/Date'
+        profession:
+          type: string
+        dateCreation:
+          $ref: '#/components/schemas/Date'
+    TenantInput:
+      type: object
+      required: [nom, prenom, telephone, typeIdentite, numeroIdentite]
+      properties:
+        nom:
+          type: string
+          minLength: 1
+        prenom:
+          type: string
+          minLength: 1
+        telephone:
+          type: string
+          minLength: 1
+        telephoneSecondaire:
+          type: string
+        typeIdentite:
+          type: string
+          enum: [CNI, Passeport, Attestation]
+        numeroIdentite:
+          type: string
+          minLength: 1
+        dateExpirationPiece:
+          $ref: '#/components/schemas/Date'
+        dateDelivrancePiece:
+          $ref: '#/components/schemas/Date'
+        profession:
+          type: string
+    Lease:
+      type: object
+      required: [id, locataireId, logementId, dateEntree, loyerConvenu, moisCaution, montantCaution, moisAvance, montantAvance, fraisEntree, statut, dateCreation]
+      properties:
+        id:
+          type: integer
+        locataireId:
+          type: integer
+        logementId:
+          type: integer
+        dateEntree:
+          $ref: '#/components/schemas/Date'
+        dateSortie:
+          $ref: '#/components/schemas/Date'
+        loyerConvenu:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        moisCaution:
+          type: integer
+          minimum: 0
+        montantCaution:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        moisAvance:
+          type: integer
+          minimum: 0
+        montantAvance:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        fraisEntree:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        statut:
+          $ref: '#/components/schemas/LeaseStatus'
+        dateCreation:
+          $ref: '#/components/schemas/Date'
+    LeaseCreateInput:
+      type: object
+      required: [locataireId, logementId, dateEntree, loyerConvenu, moisCaution, montantCaution, moisAvance, montantAvance, fraisEntree, modeVersementEntree, fraisEntreeSplit]
+      properties:
+        locataireId:
+          type: integer
+          minimum: 1
+        logementId:
+          type: integer
+          minimum: 1
+        dateEntree:
+          $ref: '#/components/schemas/Date'
+        dateSortie:
+          $ref: '#/components/schemas/Date'
+        loyerConvenu:
+          $ref: '#/components/schemas/PositiveMoney'
+        moisCaution:
+          type: integer
+          minimum: 0
+        montantCaution:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        moisAvance:
+          type: integer
+          minimum: 0
+        montantAvance:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        fraisEntree:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        modeVersementEntree:
+          type: string
+          enum: [COMBINE, SEPARE]
+        motifsQuittancesEntree:
+          type: object
+          properties:
+            combinee:
+              type: string
+            caution:
+              type: string
+            avance:
+              type: string
+        fraisEntreeSplit:
+          $ref: '#/components/schemas/EntryFeeSplit'
+    LeaseRenewalInput:
+      type: object
+      required: [dateEntree, dateSortie, loyerConvenu]
+      properties:
+        dateEntree:
+          $ref: '#/components/schemas/Date'
+        dateSortie:
+          $ref: '#/components/schemas/Date'
+        loyerConvenu:
+          $ref: '#/components/schemas/PositiveMoney'
+        moisCaution:
+          type: integer
+          minimum: 0
+        montantCaution:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        moisAvance:
+          type: integer
+          minimum: 0
+        montantAvance:
+          $ref: '#/components/schemas/NonNegativeMoney'
+    LeaseAssignmentTerms:
+      type: object
+      required: [dateEntree, loyerConvenu, moisCaution, moisAvance]
+      properties:
+        dateEntree:
+          $ref: '#/components/schemas/Date'
+        dateSortie:
+          $ref: '#/components/schemas/Date'
+        loyerConvenu:
+          $ref: '#/components/schemas/PositiveMoney'
+        moisCaution:
+          type: integer
+          minimum: 0
+        montantCaution:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        moisAvance:
+          type: integer
+          minimum: 0
+        montantAvance:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        fraisEntree:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        modeVersementEntree:
+          type: string
+          enum: [COMBINE, SEPARE]
+        fraisEntreeSplit:
+          $ref: '#/components/schemas/EntryFeeSplit'
+    LeaseActivationResult:
+      type: object
+      required: [bail, echeances, caution, paiements, quittances, affectations, avances, prochainNumeroQuittance, journal]
+      properties:
+        bail:
+          $ref: '#/components/schemas/Lease'
+        echeances:
+          type: array
+          items:
+            $ref: '#/components/schemas/DueDate'
+        caution:
+          $ref: '#/components/schemas/Deposit'
+        paiements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Payment'
+        quittances:
+          type: array
+          items:
+            $ref: '#/components/schemas/Receipt'
+        affectations:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentAllocation'
+        avances:
+          type: array
+          items:
+            $ref: '#/components/schemas/RentAdvance'
+        fraisEntree:
+          $ref: '#/components/schemas/EntryFee'
+        prochainNumeroQuittance:
+          type: integer
+          minimum: 1
+        journal:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+    EntryFeeSplit:
+      type: object
+      required: [nombreParties, partDemarcheur, partProprietaire]
+      properties:
+        nombreParties:
+          type: integer
+          enum: [2, 3]
+        partDemarcheur:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        partProprietaire:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        partEntreprise:
+          $ref: '#/components/schemas/NonNegativeMoney'
+    Inspection:
+      type: object
+      required: [id, bailId, type, date, observations, photos, responsableId]
+      properties:
+        id:
+          type: integer
+        bailId:
+          type: integer
+        type:
+          type: string
+          enum: [ENTREE, SORTIE]
+        date:
+          $ref: '#/components/schemas/Date'
+        observations:
+          type: string
+        photos:
+          type: array
+          items:
+            type: string
+        responsableId:
+          type: integer
+    InspectionInput:
+      type: object
+      required: [type, date, observations]
+      properties:
+        type:
+          type: string
+          enum: [ENTREE, SORTIE]
+        date:
+          $ref: '#/components/schemas/Date'
+        observations:
+          type: string
+        photos:
+          type: array
+          items:
+            type: string
+    DueDate:
+      type: object
+      required: [id, bailId, mois, annee, montant, dateLimite, montantPaye, resteDu, statut]
+      properties:
+        id:
+          type: integer
+        bailId:
+          type: integer
+        mois:
+          type: integer
+          minimum: 1
+          maximum: 12
+        annee:
+          type: integer
+          minimum: 2000
+        montant:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        dateLimite:
+          $ref: '#/components/schemas/Date'
+        montantPaye:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        resteDu:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        statut:
+          $ref: '#/components/schemas/DueDateStatus'
+        penalite:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        joursDeRetard:
+          type: integer
+          minimum: 0
+          readOnly: true
+    Payment:
+      type: object
+      required: [id, bailId, locataireId, montant, datePaiement, mode, annule, utilisateurSaisieId, dateSaisie]
+      properties:
+        id:
+          type: integer
+        bailId:
+          type: integer
+        locataireId:
+          type: integer
+        montant:
+          $ref: '#/components/schemas/PositiveMoney'
+        datePaiement:
+          $ref: '#/components/schemas/Date'
+        mode:
+          $ref: '#/components/schemas/CashPaymentMode'
+        referenceMM:
+          type: string
+        annule:
+          type: boolean
+        motifAnnulation:
+          type: string
+        dateAnnulation:
+          $ref: '#/components/schemas/DateTime'
+        utilisateurAnnulationId:
+          type: integer
+        confirmeDoublon:
+          type: boolean
+        utilisateurSaisieId:
+          type: integer
+        dateSaisie:
+          $ref: '#/components/schemas/DateTime'
+    PaymentCreateInput:
+      type: object
+      required: [bailId, locataireId, montant, datePaiement, mode]
+      properties:
+        bailId:
+          type: integer
+          minimum: 1
+        locataireId:
+          type: integer
+          minimum: 1
+        montant:
+          $ref: '#/components/schemas/PositiveMoney'
+        datePaiement:
+          $ref: '#/components/schemas/Date'
+        mode:
+          $ref: '#/components/schemas/CashPaymentMode'
+        referenceMM:
+          type: string
+        confirmeDoublon:
+          type: boolean
+          default: false
+    PaymentAllocation:
+      type: object
+      required: [echeanceId, montant]
+      properties:
+        echeanceId:
+          type: integer
+        montant:
+          $ref: '#/components/schemas/PositiveMoney'
+    PaymentAllocationPreview:
+      type: object
+      required: [affectations, totalAffecte, surplusAvance]
+      properties:
+        affectations:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentAllocation'
+        totalAffecte:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        surplusAvance:
+          $ref: '#/components/schemas/NonNegativeMoney'
+    PaymentResult:
+      type: object
+      required: [paiement, affectations, quittances]
+      properties:
+        paiement:
+          $ref: '#/components/schemas/Payment'
+        affectations:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentAllocation'
+        quittances:
+          type: array
+          items:
+            $ref: '#/components/schemas/Receipt'
+        avances:
+          type: array
+          items:
+            $ref: '#/components/schemas/RentAdvance'
+        echeances:
+          type: array
+          items:
+            $ref: '#/components/schemas/DueDate'
+    Receipt:
+      type: object
+      required: [id, numero, paiementId, dateEmission, locataireId, logementId, proprietaireId, periodeCouverte, montant, montantEnLettres, modePaiement, soldeRestantDu, annulee, estDuplicata]
+      properties:
+        id:
+          type: integer
+        numero:
+          type: integer
+          minimum: 1
+          description: Numéro séquentiel sur 7 chiffres à l'affichage, jamais réutilisé après annulation.
+        paiementId:
+          type: integer
+        dateEmission:
+          $ref: '#/components/schemas/Date'
+        locataireId:
+          type: integer
+        logementId:
+          type: integer
+        proprietaireId:
+          type: integer
+        periodeCouverte:
+          type: string
+        montant:
+          $ref: '#/components/schemas/PositiveMoney'
+        montantEnLettres:
+          type: string
+        motif:
+          type: string
+        avance:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        reste:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        modePaiement:
+          $ref: '#/components/schemas/CashPaymentMode'
+        referenceMM:
+          type: string
+        soldeRestantDu:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        annulee:
+          type: boolean
+        motifAnnulation:
+          type: string
+        estDuplicata:
+          type: boolean
+    Deposit:
+      type: object
+      required: [id, bailId, montantVerse, dateVersement, statut]
+      properties:
+        id:
+          type: integer
+        bailId:
+          type: integer
+        montantVerse:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        montantRestitue:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        dateVersement:
+          $ref: '#/components/schemas/Date'
+        dateRestitution:
+          $ref: '#/components/schemas/Date'
+        montantTravauxDeduits:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        statut:
+          $ref: '#/components/schemas/DepositStatus'
+    RentAdvance:
+      type: object
+      required: [id, bailId, locataireId, paiementId, montant, date]
+      properties:
+        id:
+          type: integer
+        bailId:
+          type: integer
+        locataireId:
+          type: integer
+        paiementId:
+          type: integer
+        montant:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        date:
+          $ref: '#/components/schemas/Date'
+    Disbursement:
+      type: object
+      required: [id, proprietaireId, proprieteId, moisConcerne, anneeConcernee, loyersEncaisses, fraisAgence, tauxApplique, montantTravaux, montantAVerser, datePrevisionnelle, statut]
+      properties:
+        id:
+          type: integer
+        proprietaireId:
+          type: integer
+        proprieteId:
+          type: integer
+        moisConcerne:
+          type: integer
+          minimum: 1
+          maximum: 12
+        anneeConcernee:
+          type: integer
+        loyersEncaisses:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        fraisAgence:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        tauxApplique:
+          type: integer
+          minimum: 0
+          maximum: 100
+        montantTravaux:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        montantAVerser:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        datePrevisionnelle:
+          $ref: '#/components/schemas/Date'
+        dateVersement:
+          $ref: '#/components/schemas/Date'
+        mode:
+          $ref: '#/components/schemas/DisbursementPaymentMode'
+        reference:
+          type: string
+        statut:
+          type: string
+          enum: [A_VERSER, VERSE]
+        valideParId:
+          type: integer
+    OwnerStatement:
+      type: object
+      required: [proprietaireId, dateDebut, dateFin, lignes, totalLoyers, totalFrais, totalTravaux, totalAVerser]
+      properties:
+        proprietaireId:
+          type: integer
+        dateDebut:
+          $ref: '#/components/schemas/Date'
+        dateFin:
+          $ref: '#/components/schemas/Date'
+        lignes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Disbursement'
+        totalLoyers:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        totalFrais:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        totalTravaux:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        totalAVerser:
+          $ref: '#/components/schemas/NonNegativeMoney'
+    MonthTotals:
+      type: object
+      required: [loyersEncaisses, fraisAgence, travaux, montantAVerser]
+      properties:
+        loyersEncaisses:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        fraisAgence:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        travaux:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        montantAVerser:
+          $ref: '#/components/schemas/NonNegativeMoney'
+    MonthClosure:
+      type: object
+      required: [mois, annee, totaux, dateCloture, utilisateurId]
+      properties:
+        mois:
+          type: integer
+          minimum: 1
+          maximum: 12
+        annee:
+          type: integer
+        totaux:
+          $ref: '#/components/schemas/MonthTotals'
+        dateCloture:
+          $ref: '#/components/schemas/DateTime'
+        utilisateurId:
+          type: integer
+        corrections:
+          type: array
+          items:
+            type: object
+            required: [motif, totauxAvant, totauxApres, dateHeure]
+            properties:
+              motif:
+                type: string
+              totauxAvant:
+                $ref: '#/components/schemas/MonthTotals'
+              totauxApres:
+                $ref: '#/components/schemas/MonthTotals'
+              dateHeure:
+                $ref: '#/components/schemas/DateTime'
+    Work:
+      type: object
+      required: [id, logementId, proprieteId, description, montant, date, statut, estRemiseEnEtat, accordProprietaire]
+      properties:
+        id:
+          type: integer
+        logementId:
+          type: integer
+        proprieteId:
+          type: integer
+        nature:
+          type: string
+        description:
+          type: string
+        montant:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        date:
+          $ref: '#/components/schemas/Date'
+        statut:
+          $ref: '#/components/schemas/WorkStatus'
+        estRemiseEnEtat:
+          type: boolean
+        bailId:
+          type: integer
+        accordProprietaire:
+          type: boolean
+        justificatifs:
+          type: array
+          items:
+            type: string
+    WorkInput:
+      type: object
+      required: [logementId, proprieteId, description, montant, date]
+      properties:
+        logementId:
+          type: integer
+          minimum: 1
+        proprieteId:
+          type: integer
+          minimum: 1
+        nature:
+          type: string
+        description:
+          type: string
+          minLength: 1
+        montant:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        date:
+          $ref: '#/components/schemas/Date'
+        statut:
+          $ref: '#/components/schemas/WorkStatus'
+        estRemiseEnEtat:
+          type: boolean
+        bailId:
+          type: integer
+        accordProprietaire:
+          type: boolean
+        justificatifs:
+          type: array
+          items:
+            type: string
+    WorkDeductionInput:
+      type: object
+      required: [montant]
+      properties:
+        description:
+          type: string
+        montant:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        date:
+          $ref: '#/components/schemas/Date'
+        accordProprietaire:
+          type: boolean
+        justificatifs:
+          type: array
+          items:
+            type: string
+    UnitAssignmentInput:
+      type: object
+      required: [bail]
+      properties:
+        candidatId:
+          type: integer
+          minimum: 1
+        locataireId:
+          type: integer
+          minimum: 1
+        nouveauLocataire:
+          $ref: '#/components/schemas/TenantInput'
+        bail:
+          $ref: '#/components/schemas/LeaseAssignmentTerms'
+        modeVersementEntree:
+          type: string
+          enum: [COMBINE, SEPARE]
+        motifsQuittancesEntree:
+          type: object
+          properties:
+            combinee:
+              type: string
+            caution:
+              type: string
+            avance:
+              type: string
+        fraisEntreeSplit:
+          $ref: '#/components/schemas/EntryFeeSplit'
+        dureeMoisDefaut:
+          type: integer
+          minimum: 1
+          default: 12
+    UnitAssignmentResult:
+      type: object
+      required: [bail, logement, locataire, echeances, caution, paiements, quittances, affectations, avances, journal]
+      properties:
+        bail:
+          $ref: '#/components/schemas/Lease'
+        logement:
+          $ref: '#/components/schemas/Unit'
+        locataire:
+          $ref: '#/components/schemas/Tenant'
+        echeances:
+          type: array
+          items:
+            $ref: '#/components/schemas/DueDate'
+        caution:
+          $ref: '#/components/schemas/Deposit'
+        paiements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Payment'
+        quittances:
+          type: array
+          items:
+            $ref: '#/components/schemas/Receipt'
+        affectations:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentAllocation'
+        avances:
+          type: array
+          items:
+            $ref: '#/components/schemas/RentAdvance'
+        fraisEntree:
+          $ref: '#/components/schemas/EntryFee'
+        journal:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+    UnitReleaseInput:
+      type: object
+      properties:
+        dateSortie:
+          $ref: '#/components/schemas/Date'
+        loyerDemande:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        travauxRemiseEnEtat:
+          $ref: '#/components/schemas/WorkDeductionInput'
+        etatDesLieuxSortie:
+          $ref: '#/components/schemas/InspectionInput'
+    UnitReleaseResult:
+      type: object
+      required: [bail, logement, montantRestitue, travauxDeduits, impayesSortie, journal]
+      properties:
+        bail:
+          $ref: '#/components/schemas/Lease'
+        logement:
+          $ref: '#/components/schemas/Unit'
+        caution:
+          $ref: '#/components/schemas/Deposit'
+        montantRestitue:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        travauxDeduits:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        travauxRemiseEnEtat:
+          $ref: '#/components/schemas/Work'
+        impayesSortie:
+          type: object
+          required: [existe, nombreEcheances, montantTotal, echeanceIds]
+          properties:
+            existe:
+              type: boolean
+            nombreEcheances:
+              type: integer
+            montantTotal:
+              $ref: '#/components/schemas/NonNegativeMoney'
+            echeanceIds:
+              type: array
+              items:
+                type: integer
+        alerteImpayes:
+          type: string
+        journal:
+          $ref: '#/components/schemas/AuditEntry'
+    EntryFee:
+      type: object
+      required: [id, bailId, montantTotal, nombreParties, partDemarcheur, partProprietaire, dateReglement]
+      properties:
+        id:
+          type: integer
+        bailId:
+          type: integer
+        montantTotal:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        nombreParties:
+          type: integer
+          enum: [2, 3]
+        partDemarcheur:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        partProprietaire:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        partEntreprise:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        dateReglement:
+          $ref: '#/components/schemas/Date'
+    ArrearsCase:
+      type: object
+      required: [id, bailId, locataireId, dateOuverture, montantDu, etapeActuelle, fraisProcedure, clos]
+      properties:
+        id:
+          type: integer
+        bailId:
+          type: integer
+        locataireId:
+          type: integer
+        dateOuverture:
+          $ref: '#/components/schemas/Date'
+        montantDu:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        etapeActuelle:
+          $ref: '#/components/schemas/ArrearsStage'
+        fraisProcedure:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        issue:
+          $ref: '#/components/schemas/ArrearsIssue'
+        dateIssue:
+          $ref: '#/components/schemas/Date'
+        commentaireIssue:
+          type: string
+        clos:
+          type: boolean
+    ArrearsHistory:
+      type: object
+      required: [id, dossierId, etape, date, responsableId]
+      properties:
+        id:
+          type: integer
+        dossierId:
+          type: integer
+        etape:
+          $ref: '#/components/schemas/ArrearsStage'
+        date:
+          $ref: '#/components/schemas/Date'
+        document:
+          type: string
+        responsableId:
+          type: integer
+        commentaire:
+          type: string
+    Candidate:
+      type: object
+      required: [id, nom, prenom, telephone, logementViseId, dateVisite, heureVisite, canalContact, agentId, statutVisite, transformeEnLocataire, enregistreParId, dateEnregistrement]
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        prenom:
+          type: string
+        telephone:
+          type: string
+        logementViseId:
+          type: integer
+        dateVisite:
+          $ref: '#/components/schemas/Date'
+        heureVisite:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+        canalContact:
+          $ref: '#/components/schemas/VisitChannel'
+        agentId:
+          type: integer
+        statutVisite:
+          $ref: '#/components/schemas/VisitStatus'
+        transformeEnLocataire:
+          type: boolean
+        locataireId:
+          type: integer
+        enregistreParId:
+          type: integer
+        dateEnregistrement:
+          $ref: '#/components/schemas/Date'
+        encaissementVisiteId:
+          type: integer
+    CandidateInput:
+      type: object
+      required: [nom, prenom, telephone, logementViseId, dateVisite, heureVisite, canalContact]
+      properties:
+        nom:
+          type: string
+          minLength: 1
+        prenom:
+          type: string
+          minLength: 1
+        telephone:
+          type: string
+          minLength: 1
+        logementViseId:
+          type: integer
+          minimum: 1
+        dateVisite:
+          $ref: '#/components/schemas/Date'
+        heureVisite:
+          type: string
+        canalContact:
+          $ref: '#/components/schemas/VisitChannel'
+    CandidateUpdateInput:
+      type: object
+      minProperties: 1
+      properties:
+        statutVisite:
+          $ref: '#/components/schemas/VisitStatus'
+        dateVisite:
+          $ref: '#/components/schemas/Date'
+        heureVisite:
+          type: string
+        commentaire:
+          type: string
+    VisitPayment:
+      type: object
+      required: [id, candidatId, montant, dateEncaissement, mode, utilisateurId]
+      properties:
+        id:
+          type: integer
+        candidatId:
+          type: integer
+        montant:
+          $ref: '#/components/schemas/PositiveMoney'
+        dateEncaissement:
+          $ref: '#/components/schemas/Date'
+        mode:
+          $ref: '#/components/schemas/CashPaymentMode'
+        utilisateurId:
+          type: integer
+    CandidateConversionInput:
+      type: object
+      required: [bail]
+      properties:
+        nouveauLocataire:
+          type: object
+          properties:
+            typeIdentite:
+              type: string
+              enum: [CNI, Passeport, Attestation]
+            numeroIdentite:
+              type: string
+            profession:
+              type: string
+        bail:
+          $ref: '#/components/schemas/LeaseAssignmentTerms'
+        modeVersementEntree:
+          type: string
+          enum: [COMBINE, SEPARE]
+        motifsQuittancesEntree:
+          type: object
+          properties:
+            combinee:
+              type: string
+            caution:
+              type: string
+            avance:
+              type: string
+        fraisEntreeSplit:
+          $ref: '#/components/schemas/EntryFeeSplit'
+        dureeMoisDefaut:
+          type: integer
+          minimum: 1
+          default: 12
+    ImportAnomalyType:
+      type: string
+      enum: [ZERO_AMBIGU, PAIEMENT_AVANCE, CAUTION_TEXTE, TELEPHONE_DOUBLON, TOTAL_INCOHERENT]
+    ImportAnomaly:
+      type: object
+      required: [id, ligneIndex, type, titre, description, valeurDetectee, optionsResolution, resolutionChoisie]
+      properties:
+        id:
+          type: string
+        ligneIndex:
+          type: integer
+          minimum: 1
+        type:
+          $ref: '#/components/schemas/ImportAnomalyType'
+        titre:
+          type: string
+        description:
+          type: string
+        valeurDetectee:
+          type: string
+        optionsResolution:
+          type: array
+          items:
+            type: object
+            required: [id, label]
+            properties:
+              id:
+                type: string
+              label:
+                type: string
+        resolutionChoisie:
+          type: string
+    ImportAnalysis:
+      type: object
+      required: [analyseId, fichierNom, totalLignes, lignesValides, anomalies, lignes]
+      properties:
+        analyseId:
+          type: string
+          description: Identifiant temporaire du résultat d'analyse non persisté comme données métier.
+        fichierNom:
+          type: string
+        totalLignes:
+          type: integer
+          minimum: 0
+        lignesValides:
+          type: integer
+          minimum: 0
+        anomalies:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportAnomaly'
+        lignes:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+    ImportBatch:
+      type: object
+      required: [id, date, fichierNom, lignesImportees, anomaliesTraitees, utilisateurId, statut, createdLocataireIds, createdLogementIds, createdBailIds]
+      properties:
+        id:
+          type: string
+        date:
+          $ref: '#/components/schemas/Date'
+        fichierNom:
+          type: string
+        lignesImportees:
+          type: integer
+          minimum: 0
+        anomaliesTraitees:
+          type: integer
+          minimum: 0
+        utilisateurId:
+          type: integer
+        statut:
+          type: string
+          enum: [VALIDE, ANNULE_ROLLBACK]
+        createdLocataireIds:
+          type: array
+          items:
+            type: integer
+        createdLogementIds:
+          type: array
+          items:
+            type: integer
+        createdBailIds:
+          type: array
+          items:
+            type: integer
+    AuditEntry:
+      type: object
+      required: [id, utilisateurId, utilisateurNom, dateHeure, action, entite, entiteId, details]
+      properties:
+        id:
+          type: integer
+        utilisateurId:
+          type: integer
+        utilisateurNom:
+          type: string
+        dateHeure:
+          $ref: '#/components/schemas/DateTime'
+        action:
+          type: string
+        entite:
+          type: string
+        entiteId:
+          type: integer
+        details:
+          type: string
+    Settings:
+      type: object
+      required: [nomAgence, localite, activitesAgence, adresseAgence, ccAgence, rccmAgence, telephoneAgence, emailAgence, tauxGestionDefaut, limitePaiementMensuel, toleranceRetardMois, toleranceRetardJours, penaliteRetardActive, penaliteTauxPourcent, penalitePeriodicite, seuilAccordTravauxFCFA, prochainNumeroQuittance, dureeInactiviteMinutes, maxEchecsConnexion, theme, showWindowsTitleBar, dateReferenceSimulation]
+      properties:
+        nomAgence:
+          type: string
+        localite:
+          type: string
+        activitesAgence:
+          type: string
+        adresseAgence:
+          type: string
+        ccAgence:
+          type: string
+        rccmAgence:
+          type: string
+        telephoneAgence:
+          type: string
+        emailAgence:
+          type: string
+          format: email
+        tauxGestionDefaut:
+          type: integer
+          minimum: 0
+          maximum: 100
+        limitePaiementMensuel:
+          type: integer
+          minimum: 1
+        toleranceRetardMois:
+          type: integer
+          minimum: 0
+        toleranceRetardJours:
+          type: integer
+          minimum: 0
+        penaliteRetardActive:
+          type: boolean
+        penaliteTauxPourcent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        penalitePeriodicite:
+          type: string
+          enum: [MENSUELLE, UNIQUE]
+        seuilAccordTravauxFCFA:
+          $ref: '#/components/schemas/NonNegativeMoney'
+        prochainNumeroQuittance:
+          type: integer
+          minimum: 1
+        dureeInactiviteMinutes:
+          type: integer
+          minimum: 1
+        maxEchecsConnexion:
+          type: integer
+          minimum: 1
+        theme:
+          type: string
+          enum: [light, dark, system]
+        showWindowsTitleBar:
+          type: boolean
+        dateReferenceSimulation:
+          $ref: '#/components/schemas/Date'
+    SettingsUpdateInput:
+      allOf:
+        - $ref: '#/components/schemas/Settings'
+      description: Configuration complète validée côté serveur. Les paramètres réservés à l'administration exigent le droit de modification correspondant.
+    BackupDocument:
+      type: object
+      required: [format, createdAt, state, photos]
+      properties:
+        format:
+          type: string
+          const: PREUVILEO_BACKUP_V1
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+        state:
+          type: object
+          description: Snapshot validé de l'état métier; secrets et jetons de session exclus.
+          additionalProperties: true
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/PropertyPhoto'
+    ReportResult:
+      type: object
+      required: [type, data]
+      properties:
+        type:
+          type: string
+        data:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        totals:
+          type: object
+          additionalProperties:
+            type: integer
+    OwnerPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Owner'
+    MandatePage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Mandate'
+    PropertyPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Property'
+    UnitPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Unit'
+    TenantPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Tenant'
+    LeasePage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Lease'
+    DueDatePage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/DueDate'
+    PaymentPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Payment'
+    ReceiptPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Receipt'
+    DepositPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Deposit'
+    AdvancePage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/RentAdvance'
+    DisbursementPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Disbursement'
+    WorkPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Work'
+    ArrearsPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/ArrearsCase'
+    CandidatePage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Candidate'
+    AuditPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/AuditEntry'
+    UserPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/User'
