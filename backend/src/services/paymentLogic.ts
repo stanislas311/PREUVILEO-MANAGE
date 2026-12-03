@@ -42,5 +42,12 @@ export function hasDuplicatePayment(
   amount: number,
   paidOn: string,
 ): boolean {
-  return existing.some((payment) => payment.amount === amount && payment.paid_on === paidOn);
+  const normalizeDate = (value: unknown): string =>
+    value instanceof Date
+      ? value.toISOString().slice(0, 10)
+      : String(value).slice(0, 10);
+  return existing.some((payment) =>
+    Number(payment.amount) === Number(amount)
+    && normalizeDate(payment.paid_on) === normalizeDate(paidOn),
+  );
 }

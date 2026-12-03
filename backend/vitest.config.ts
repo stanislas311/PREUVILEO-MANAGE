@@ -4,5 +4,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['backend/tests/**/*.test.ts'],
+    globalSetup: ['backend/tests/databaseGuard.ts'],
   },
 });

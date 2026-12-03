@@ -100,7 +100,7 @@ export function createAuthRouter(pool: DatabasePool): Router {
         : config.MAX_LOGIN_ATTEMPTS;
       const failures = user.login_failures + 1;
       await pool.query(
-        'UPDATE users SET login_failures = $1, locked = ($1 >= $2) WHERE id = $3',
+        'UPDATE users SET login_failures = $1::integer, locked = ($1::integer >= $2::integer) WHERE id = $3',
         [failures, limit, user.id],
       );
       throw new ApiError(
@@ -256,7 +256,7 @@ export function createAuthRouter(pool: DatabasePool): Router {
           [target.id],
         );
         await audit(
-          pool,
+          client,
           request.auth!.userId,
           `${request.auth!.firstName} ${request.auth!.name}`,
           'REINITIALISATION_MOT_DE_PASSE',
