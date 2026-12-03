@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Clock3, MapPin, Phone, Plus, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppStore } from '@/store/useAppStore';
@@ -13,9 +13,10 @@ import { UnitAttributionDrawer } from '@/components/modals/UnitAttributionDrawer
 import { formatFCFA } from '@/utils/currency';
 import { formatDateFR } from '@/utils/dateUtils';
 import { propertyImage } from '@/data/media';
-import type { Candidat, StatutVisite } from '@/types';
+import type { Candidat, Logement, StatutVisite } from '@/types';
 import { getStatutLogementDerive } from '@/services/unitLifecycleService';
 import { estProprieteAutorisee } from '@/utils/permissions';
+import { isApiConfigured } from '@/api/client';
 
 const STATUT_VISITE_LABEL: Record<StatutVisite, string> = {
   PLANIFIEE: 'Planifiée',
@@ -39,17 +40,36 @@ function daysVacant(dateLiberation: string | undefined, reference: string): numb
 export const VacanciesPage: React.FC = () => {
   const {
     state,
+    chargerVacants,
     ajouterCandidat,
     modifierStatutVisite,
     encaisserFraisVisite,
   } = useAppStore();
+  const [apiVacants, setApiVacants] = useState<Logement[]>([]);
+  const [apiLoaded, setApiLoaded] = useState(!isApiConfigured());
+  const dateVisiteParDefaut = isApiConfigured()
+    ? new Date().toISOString().slice(0, 10)
+    : state.config.dateReferenceSimulation;
+  const dateReferenceVacance = isApiConfigured()
+    ? new Date().toISOString().slice(0, 10)
+    : state.config.dateReferenceSimulation;
+
+  useEffect(() => {
+    if (!isApiConfigured()) return;
+    void chargerVacants()
+      .then(setApiVacants)
+      .catch((error: unknown) =>
+        toast.error(error instanceof Error ? error.message : 'Chargement des logements vacants impossible')
+      )
+      .finally(() => setApiLoaded(true));
+  }, [chargerVacants]);
   const accessibleUnits = state.logements.filter((unit) =>
     estProprieteAutorisee(state.currentUser, unit.proprieteId)
   );
-  const vacantUnits = accessibleUnits.filter(
-    (unit) => getStatutLogementDerive(unit, state.baux) === 'VACANT'
-  );
-  const accessibleCandidates = state.candidats.filter((candidateItem) => {
+  const vacantUnits = isApiConfigured()
+    ? apiVacants
+    : accessibleUnits.filter((unit) => getStatutLogementDerive(unit, state.baux) === 'VACANT');
+  const accessibleCandidates = (isApiConfigured() && !apiLoaded ? [] : state.candidats).filter((candidateItem) => {
     const unit = state.logements.find((item) => item.id === candidateItem.logementViseId);
     return Boolean(unit && estProprieteAutorisee(state.currentUser, unit.proprieteId));
   });
@@ -63,7 +83,7 @@ export const VacanciesPage: React.FC = () => {
     prenom: '',
     telephone: '',
     logementViseId: vacantUnits[0]?.id ?? 0,
-    dateVisite: state.config.dateReferenceSimulation,
+    dateVisite: dateVisiteParDefaut,
     heureVisite: '10:00',
     canalContact: 'WHATSAPP' as 'APPEL' | 'WHATSAPP',
     agentId: state.currentUser?.id ?? 1,
@@ -84,7 +104,7 @@ export const VacanciesPage: React.FC = () => {
           property,
           owner,
           candidatsEnCours,
-          days: daysVacant(unit.dateLiberation, state.config.dateReferenceSimulation),
+          days: daysVacant(unit.dateLiberation, dateReferenceVacance),
         };
       }),
     [
@@ -92,7 +112,7 @@ export const VacanciesPage: React.FC = () => {
       state.proprietes,
       state.proprietaires,
       state.candidats,
-      state.config.dateReferenceSimulation,
+      dateReferenceVacance,
     ]
   );
 
@@ -102,7 +122,7 @@ export const VacanciesPage: React.FC = () => {
       prenom: '',
       telephone: '',
       logementViseId: vacantUnits[0]?.id ?? 0,
-      dateVisite: state.config.dateReferenceSimulation,
+      dateVisite: dateVisiteParDefaut,
       heureVisite: '10:00',
       canalContact: 'WHATSAPP',
       agentId: state.currentUser?.id ?? 1,
@@ -110,8 +130,8 @@ export const VacanciesPage: React.FC = () => {
     setShowVisitForm(false);
   };
 
-  const createVisit = () => {
-    const result = ajouterCandidat(candidate);
+  const createVisit = async () => {
+    const result = await ajouterCandidat(candidate);
     if (!result.success) {
       toast.error(result.message ?? 'La visite n’a pas pu être planifiée.');
       return;
@@ -147,7 +167,9 @@ export const VacanciesPage: React.FC = () => {
     <div className="rentila-page space-y-5">
       <PageHeader
         title="Vacants & candidats"
-        subtitle={`${vacantUnits.length} logement${vacantUnits.length > 1 ? 's' : ''} vacant${vacantUnits.length > 1 ? 's' : ''} · visites, accord et transformation en bail`}
+        subtitle={!apiLoaded && isApiConfigured()
+          ? 'Chargement des logements vacants…'
+          : `${vacantUnits.length} logement${vacantUnits.length > 1 ? 's' : ''} vacant${vacantUnits.length > 1 ? 's' : ''} · visites, accord et transformation en bail`}
         actions={
           <Button
             variant="accent"
@@ -160,6 +182,12 @@ export const VacanciesPage: React.FC = () => {
           </Button>
         }
       />
+
+      {isApiConfigured() && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          Les logements vacants et la création de visites utilisent l’API. La liste et la modification des candidats, les frais de visite et leur conversion en bail ne sont pas disponibles côté serveur.
+        </div>
+      )}
 
       <section>
         <div className="mb-3 flex items-center justify-between">
@@ -223,6 +251,8 @@ export const VacanciesPage: React.FC = () => {
                       variant="primary"
                       className="flex-1"
                       onClick={() => openAttribution(unit.id)}
+                      disabled={isApiConfigured()}
+                      title={isApiConfigured() ? 'L’attribution/libération API du logement n’est pas encore prise en charge' : undefined}
                     >
                       <UserRound size={14} className="mr-1" /> Attribuer
                     </Button>
@@ -232,7 +262,7 @@ export const VacanciesPage: React.FC = () => {
             ))}
           </div>
         ) : (
-          <Card><CardContent className="p-5"><EmptyState title="Aucun logement vacant" description="Tous les logements sont marqués occupés ou en travaux." /></CardContent></Card>
+          <Card><CardContent className="p-5"><EmptyState title="Aucun logement vacant" description={isApiConfigured() ? 'Aucun logement vacant n’a été retourné par l’API.' : 'Tous les logements sont marqués occupés ou en travaux.'} /></CardContent></Card>
         )}
       </section>
 
@@ -268,7 +298,7 @@ export const VacanciesPage: React.FC = () => {
                           <select
                             aria-label={`Statut visite ${item.prenom} ${item.nom}`}
                             value={item.statutVisite}
-                            disabled={item.transformeEnLocataire}
+                            disabled={item.transformeEnLocataire || isApiConfigured()}
                             onChange={(event) => {
                               const result = modifierStatutVisite(item.id, event.target.value as StatutVisite);
                               if (!result.success) toast.error(result.message ?? 'Le statut de visite n’a pas changé.');
@@ -293,6 +323,8 @@ export const VacanciesPage: React.FC = () => {
                                 variant="primary"
                                 iconLeft={<UserRound size={14} />}
                                 onClick={() => openAttribution(item.logementViseId, item.id)}
+                                disabled={isApiConfigured()}
+                                title={isApiConfigured() ? 'La conversion du candidat en bail n’est pas encore prise en charge' : undefined}
                               >
                                 Attribuer ce logement à ce candidat
                               </Button>
@@ -325,7 +357,13 @@ export const VacanciesPage: React.FC = () => {
                   <span className="ml-2 text-slate-500">{property?.nom} · {derivedStatus === 'EN_TRAVAUX' ? 'En travaux' : vacant ? 'Vacant' : 'Occupé'}</span>
                 </div>
                 {vacant && (
-                  <Button size="sm" variant="ghost" onClick={() => openAttribution(unit.id)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => openAttribution(unit.id)}
+                    disabled={isApiConfigured()}
+                    title={isApiConfigured() ? 'L’attribution/libération API du logement n’est pas encore prise en charge' : undefined}
+                  >
                     Attribuer
                   </Button>
                 )}
@@ -355,7 +393,11 @@ export const VacanciesPage: React.FC = () => {
           <Input label="Date" type="date" value={candidate.dateVisite} onChange={(event) => setCandidate({ ...candidate, dateVisite: event.target.value })} required />
           <Input label="Heure" type="time" value={candidate.heureVisite} onChange={(event) => setCandidate({ ...candidate, heureVisite: event.target.value })} required />
           <Select label="Canal de contact" value={candidate.canalContact} onChange={(event) => setCandidate({ ...candidate, canalContact: event.target.value as 'APPEL' | 'WHATSAPP' })} options={[{ value: 'WHATSAPP', label: 'WhatsApp' }, { value: 'APPEL', label: 'Appel' }]} />
-          {state.currentUser?.role.nom !== 'Agent' && (
+          {isApiConfigured() ? (
+            <p className="self-center text-[12px] text-slate-500">
+              L’API affecte la visite au compte connecté.
+            </p>
+          ) : state.currentUser?.role.nom !== 'Agent' && (
             <Select label="Agent" value={candidate.agentId} onChange={(event) => setCandidate({ ...candidate, agentId: Number(event.target.value) })} options={state.utilisateurs.filter((user) => user.role.nom === 'Agent').map((user) => ({ value: user.id, label: `${user.prenom} ${user.nom}` }))} />
           )}
         </form>

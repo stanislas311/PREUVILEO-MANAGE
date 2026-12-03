@@ -12,9 +12,20 @@ import {
   peutTransformerCandidat,
 } from '@/services/vacancyService';
 import type { StoreContext } from '../storeContext';
+import { isApiConfigured } from '@/api/client';
+import { ajouterCandidatApi, chargerVacantsApi } from '@/api/vacancies';
 
 export function createVacancyActions(ctx: StoreContext) {
-  const ajouterCandidat = (
+  const chargerVacants = async () => {
+    if (!isApiConfigured()) return [];
+    const units = await chargerVacantsApi();
+    ctx.state.candidats = [];
+    ctx.state.encaissementsVisites = [];
+    ctx.notify();
+    return units;
+  };
+
+  const ajouterCandidat = async (
     data: Omit<
       Candidat,
       | 'id'
@@ -23,9 +34,22 @@ export function createVacancyActions(ctx: StoreContext) {
       | 'enregistreParId'
       | 'dateEnregistrement'
     >
-  ): { success: boolean; message?: string; candidat?: Candidat } => {
+  ): Promise<{ success: boolean; message?: string; candidat?: Candidat }> => {
     if (!verifierDroit(ctx.state.currentUser, 'VACANTS', 'MODIFICATION')) {
       return { success: false, message: 'Droit de gestion des visites requis.' };
+    }
+    if (isApiConfigured()) {
+      try {
+        const candidat = await ajouterCandidatApi(data);
+        ctx.state.candidats = [...ctx.state.candidats, candidat];
+        ctx.notify();
+        return { success: true, candidat };
+      } catch (error) {
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'La création API de la visite a échoué.',
+        };
+      }
     }
     const logement = ctx.state.logements.find(
       (item) =>
@@ -65,6 +89,9 @@ export function createVacancyActions(ctx: StoreContext) {
     if (!verifierDroit(ctx.state.currentUser, 'VACANTS', 'MODIFICATION')) {
       return { success: false, message: 'Droit de gestion des visites requis.' };
     }
+    if (isApiConfigured()) {
+      return { success: false, message: 'La modification des visites n’est pas encore prise en charge par l’API.' };
+    }
     const candidat = ctx.state.candidats.find((item) => item.id === candidatId);
     if (!candidat) return { success: false, message: 'Visite introuvable.' };
     const logement = ctx.state.logements.find((item) => item.id === candidat.logementViseId);
@@ -89,6 +116,9 @@ export function createVacancyActions(ctx: StoreContext) {
   ): { success: boolean; message?: string; encaissement?: EncaissementVisite } => {
     if (!verifierDroit(ctx.state.currentUser, 'VACANTS', 'MODIFICATION')) {
       return { success: false, message: 'Droit de gestion des visites requis.' };
+    }
+    if (isApiConfigured()) {
+      return { success: false, message: 'L’encaissement des frais de visite n’est pas encore pris en charge par l’API.' };
     }
     const candidat = ctx.state.candidats.find((item) => item.id === candidatId);
     const logement = candidat
@@ -119,6 +149,9 @@ export function createVacancyActions(ctx: StoreContext) {
   ): { success: boolean; message?: string; locataire?: Locataire } => {
     if (!verifierDroit(ctx.state.currentUser, 'VACANTS', 'MODIFICATION')) {
       return { success: false, message: 'Droit de gestion des visites requis.' };
+    }
+    if (isApiConfigured()) {
+      return { success: false, message: 'La conversion atomique du candidat en bail n’est pas encore prise en charge par l’API.' };
     }
     const candidat = ctx.state.candidats.find((item) => item.id === candidatId);
     if (!candidat) return { success: false, message: 'Visite introuvable.' };
@@ -158,6 +191,7 @@ export function createVacancyActions(ctx: StoreContext) {
   };
 
   return {
+    chargerVacants,
     ajouterCandidat,
     modifierStatutVisite,
     encaisserFraisVisite,

@@ -11,7 +11,7 @@ L’API est utilisée uniquement lorsque `VITE_API_URL` est renseignée. Sans ce
 | Paiements et quittances | Liste des paiements/quittances, aperçu FIFO serveur, encaissement avec confirmation de doublon, annulation motivée et duplicata. | Échéances affichées et clôture mensuelle restent locales; rechargement des échéances après un paiement/annulation n’est pas possible. | Lecture des échéances; versements d’entrée/caution et quittances imprimables depuis une route dédiée. |
 | Versements | Liste API, génération explicite des versements manquants et validation du versement. | Graphiques, synthèse et relevé imprimable détaillé restent locaux; clôture mensuelle n’est pas branchée. | Lecture des clôtures/corrections; relevé détaillé par logement (l’API fournit seulement les lignes agrégées par propriété). |
 | Impayés | Liste des dossiers, ouverture serveur, avancement d’étape et clôture par issue. | Échéances/retards, pénalités, historique détaillé, frais de procédure et relances restent locaux ou indisponibles. | Lecture de l’historique des étapes; stockage des frais et transitions de paiement qui clôturent automatiquement un dossier. |
-| Vacants et candidats | Non commencé. | Statuts, frais de visite et conversion en locataire restent locaux. | Liste/modification des candidats, mise à jour des visites, frais et conversion atomique en bail. |
+| Vacants et candidats | Liste des logements vacants et création de visites. | Liste des candidats après rechargement, statuts, frais, attribution/libération et conversion en bail restent locaux ou indisponibles. | Liste/modification des candidats; routes de statut de visite, frais de visite et conversion atomique en bail. |
 | Rapports | Non commencé. | Agrégats, filtres et exports côté navigateur. | Routes dédiées aux rapports détaillés et exports. |
 | Import Excel | Non demandé dans l’ordre de phase 3. | Import prévisualisé et appliqué localement. | Import Excel en deux temps et annulation de lot. |
 | Sauvegarde | Non demandé dans l’ordre de phase 3. | Sauvegarde/restauration front locale. | Route/outil serveur de sauvegarde et restauration contrôlée. |
@@ -45,3 +45,7 @@ L’affichage local des échéances et la clôture mensuelle restent simulés fa
 ## Impayés — phase 3
 
 `GET /api/arrears`, `POST /api/arrears` et `PATCH /api/arrears/:id/stage` chargent et gèrent les dossiers avec validation des transitions côté serveur. Les échéances en retard et statistiques locales sont masquées en mode API; l’ouverture d’un dossier interroge le serveur pour vérifier le solde réel. Les routes actuelles ne relisent pas `arrears_history` et ne stockent pas les frais de procédure; la création et la mise à jour des étapes ne les transmettent donc pas. Les lettres, rappels, pénalités et historique détaillé restent non branchés.
+
+## Vacants et candidats — phase 3
+
+`GET /api/vacants` alimente les logements vacants et `POST /api/candidates` crée une visite. Le retour de création est visible dans la session courante, mais il n’existe pas de `GET /api/candidates`; les candidats ne peuvent pas être rechargés après navigation/reconnexion. Les modifications de statut, frais de visite, attribution/libération et conversion en locataire/bail sont désactivés/refusés en mode API plutôt que traités localement. Le backend manque de routes pour ces opérations.
