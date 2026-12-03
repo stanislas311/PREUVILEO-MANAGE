@@ -7,7 +7,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-const outputDir = path.join(scriptDir, '..', 'captures', 'print-documents');
+const outputDir = process.env.CAPTURE_DIR
+  ? path.resolve(process.env.CAPTURE_DIR)
+  : path.join(scriptDir, '..', 'captures', 'print-documents');
 const baseUrl = process.env.APP_URL || 'http://127.0.0.1:3000';
 const pdftoppm = process.env.PDFTOPPM || 'pdftoppm';
 const pdftotext = process.env.PDFTOTEXT || 'pdftotext';
@@ -141,7 +143,7 @@ async function generatePdf(name, expectedTexts) {
   );
   const hasText = compact.length > 0;
   const visible = ink.ratio > 0.002 && ink.inkedBands >= 1;
-  const textOk = !hasText || missing.length === 0;
+  const textOk = hasText && missing.length === 0;
   const ok = visible && textOk;
   const result = {
     name,
@@ -230,7 +232,7 @@ try {
 
   await runDocument(
     'fiche-caisse',
-    ['Fiche de caisse journalière', 'Total du jour'],
+    ['RAMIA GROUP SARLU', 'Fiche de caisse journalière', 'Total du jour', 'TOTAL GÉNÉRAL'],
     async () => {
       await go('Rapports');
       await page.locator('input[type="date"]').first().fill('2026-10-28');
@@ -250,7 +252,7 @@ try {
 
   await runDocument(
     'liste-exportee',
-    ['Propriétaires', 'Nom', 'Téléphone'],
+    ['RAMIA GROUP SARLU', 'Propriétaires', 'Nom', 'Téléphone'],
     async () => {
       await go('Rapports');
       await page.evaluate(() => {

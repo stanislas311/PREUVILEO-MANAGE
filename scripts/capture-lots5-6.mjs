@@ -5,8 +5,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-const outputDir = path.join(scriptDir, '..', 'captures');
-const baseUrl = process.env.APP_URL || 'http://127.0.0.1:5173';
+const outputDir = process.env.CAPTURE_DIR
+  ? path.resolve(process.env.CAPTURE_DIR)
+  : path.join(scriptDir, '..', 'captures');
+const baseUrl = process.env.APP_URL || 'http://127.0.0.1:3000';
 fs.mkdirSync(outputDir, { recursive: true });
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -31,12 +33,13 @@ async function attributeVacantUnit(page, index) {
   await sheet.getByRole('textbox', { name: 'Nom', exact: true }).fill(`Capture${suffix}`);
   await sheet.getByRole('textbox', { name: 'Prénom', exact: true }).fill('Lot');
   await sheet.getByRole('textbox', { name: 'Téléphone', exact: true }).fill(`07000009${suffix}`);
+  await sheet.getByLabel('Numéro de la CNI').fill(`DEMO-CNI-9${suffix}`);
   await sheet.getByRole('button', { name: 'Continuer' }).click();
   await sheet.getByRole('button', { name: 'Continuer' }).click();
   await sheet.getByRole('checkbox').check();
   await sheet.getByRole('button', { name: "Confirmer l'attribution" }).click();
   await page.getByText('Logement attribué', { exact: true }).waitFor();
-  await sheet.getByRole('button', { name: 'Fermer' }).click();
+  await sheet.getByRole('button', { name: 'Fermer' }).first().click();
   await sheet.waitFor({ state: 'hidden' });
 }
 
@@ -101,8 +104,14 @@ try {
     const workbook = XLSX.readFile(await excelDownload.path());
     const worksheet = workbook.Sheets[workbook.SheetNames[0]];
     const excelRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: true });
-    const amountColumn = excelRows[0].indexOf('Montant (FCFA)');
-    if (amountColumn < 0 || typeof excelRows[1]?.[amountColumn] !== 'number') {
+    const headerRowIndex = excelRows.findIndex((row) => row.includes('Montant (FCFA)'));
+    const amountColumn = headerRowIndex < 0
+      ? -1
+      : excelRows[headerRowIndex].indexOf('Montant (FCFA)');
+    const hasNumericAmount = amountColumn >= 0 && excelRows
+      .slice(headerRowIndex + 1)
+      .some((row) => typeof row[amountColumn] === 'number');
+    if (!hasNumericAmount) {
       throw new Error('L’export Excel n’a pas de colonne de montant numérique.');
     }
     console.log(`Export Excel vérifié : Montant (FCFA)=${excelRows[1][amountColumn]} (type numérique).`);
@@ -255,8 +264,8 @@ try {
   await restorePage.getByText(/5 logements vacants/).waitFor();
   await restorePage.getByRole('button', { name: 'Rapports' }).click();
   await restorePage.getByRole('heading', { name: 'Rapports & sauvegardes' }).waitFor();
-  restorePage.once('dialog', (dialog) => dialog.accept());
   await restorePage.locator('input[type="file"]').setInputFiles(backupPath);
+  await restorePage.getByRole('button', { name: 'Restaurer la sauvegarde' }).click();
   await restorePage.getByText('Sauvegarde restaurée ; tous les écrans ont été actualisés sans rechargement.').waitFor();
   await restorePage.getByRole('button', { name: 'Vacants' }).click();
   await restorePage.getByRole('heading', { name: 'Vacants & candidats' }).waitFor();

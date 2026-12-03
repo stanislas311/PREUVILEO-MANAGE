@@ -1,0 +1,19 @@
+11. Critères d'acceptation
+La recette est faite avec la direction, sur un poste du bureau, avec une copie du fichier Excel ou des données anonymisées. L'application est acceptée si tous les tests portant sur des exigences Indispensables sont réussis.
+Test | Résultat attendu
+Rejouer un mois réel du fichier Excel (loyers encaissés, frais, travaux) | Le montant à verser est identique au calcul de contrôle, et les écarts de l'ancien fichier sont signalés
+Paiement partiel, puis complément le mois suivant | Échéance « partielle » puis « soldée », reste dû correct, quittances avec avance et reste
+Paiement de 2 mois d'avance | Deux échéances futures soldées et quittance indiquant les mois couverts
+Saisie d'un paiement en doublon | Un avertissement apparaît avant la validation
+Émission de quittances depuis deux postes en même temps | Numéros uniques et consécutifs, sans doublon ni trou
+Coupure de la connexion internet | Toutes les fonctions restent utilisables
+Changement du taux de frais d'un mandat | Les anciens relevés restent inchangés ; le nouveau calcul utilise le nouveau taux
+Entrée puis sortie d'un locataire | Caution et avance enregistrées avec quittances ; restitution égale à la caution moins les travaux
+Impayé simulé | Retard détecté dès le lendemain, relance proposée, dossier ouvert après la tolérance, étapes et documents enregistrés jusqu'à l'issue
+Import du fichier Excel fourni | Rapport d'anomalies produit avant écriture ; après validation, situation actuelle et historique repris ; import annulable
+Utilisateurs, rôles et limites | À la livraison, seule la directrice peut se connecter ; un utilisateur créé avec un rôle limité ne voit et ne modifie que ce que son rôle autorise
+Sauvegarde et restauration | Données identiques après une perte simulée
+Performance | Les seuils de performance de la section 7.1 sont tenus sur un jeu de 500 logements
+Relevé propriétaire | Relevé imprimé et exporté en PDF, conforme au modèle validé, avec zone de signature
+La validation finale est donnée par Madame Guei, directrice de RAMIA GROUP, par un procès-verbal de recette signé.
+12. Risques

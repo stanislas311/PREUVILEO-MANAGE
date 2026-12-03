@@ -1,0 +1,18 @@
+7.1 Exigences non fonctionnelles
+Domaine | Exigence
+Plateforme | L'application s'installe et fonctionne sur Windows, au minimum Windows 10.
+Multi-postes | Deux ou trois utilisateurs travaillent en même temps sur deux ou trois ordinateurs du bureau, avec des données partagées et à jour entre les postes.
+Fonctionnement hors ligne | Aucune fonction ne dépend d'une connexion internet. Le partage entre les postes passe par le réseau local du bureau.
+Accès simultanés | Deux utilisateurs ne peuvent ni créer le même numéro de quittance ni écraser mutuellement leurs modifications sur un même enregistrement ; un conflit est signalé clairement.
+Volume et performance | L'application est dimensionnée pour au moins 500 logements et 10 ans d'historique. Ouverture en moins de 5 secondes, recherche en moins de 2 secondes, enregistrement d'un paiement avec sa quittance en moins de 3 secondes, relevé d'une propriété en moins de 5 secondes.
+Fiabilité des calculs | Les montants sont calculés en nombres entiers de FCFA, jamais en nombres à virgule flottante. Les calculs de frais, de versement et d'affectation des paiements sont couverts par des tests automatiques.
+Intégrité | Aucune donnée financière n'est supprimée physiquement : une erreur se corrige par une annulation tracée.
+Sécurité | Les mots de passe sont stockés sous forme chiffrée (hachés et salés), jamais en clair. L'accès est limité par rôle et par utilisateur, et la session se verrouille après une période d'inactivité.
+Sauvegarde | Une sauvegarde automatique quotidienne est faite sur un second support (disque externe ou clé), et une sauvegarde manuelle reste possible. La restauration est testée avant la livraison.
+Données personnelles | L'application tient compte de la loi ivoirienne n° 2013-450 du 19 juin 2013 relative à la protection des données à caractère personnel : seules les données nécessaires sont collectées (identité, téléphone, pièce d'identité), les copies de pièces sont stockées de façon protégée et leur accès est réservé aux profils autorisés.
+Ergonomie | Interface en français, montants en FCFA sans décimales, dates au format JJ/MM/AAAA. La saisie d'un paiement demande cinq champs ou moins. Les messages d'erreur sont clairs. Une demi-journée de formation suffit à un utilisateur non informaticien.
+Impression | Les quittances et les relevés s'impriment en A4 sur une imprimante standard, avec une mise en page proche des documents actuels.
+Maintenabilité | Le code est versionné sur le dépôt GitHub du projet, organisé en couches (interface, services, accès aux données), avec conventions de code et documentation technique.
+Évolutivité | L'architecture ne doit pas empêcher l'ajout futur d'une application mobile ou web, qui reste hors de la première version.
+Installation | L'installation d'un poste prend moins de 30 minutes à partir d'un installateur et d'un guide.
+7.2 Contraintes du projet

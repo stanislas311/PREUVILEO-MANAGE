@@ -1,0 +1,6 @@
+psql --version (exit 0):
+psql (PostgreSQL) 17.7
+pg_isready -h 127.0.0.1 -p 5432 (exit 0):
+127.0.0.1:5432 - acceptation des connexions
+psql -h 127.0.0.1 -p 5432 -d postgres -c SELECT current_user (exit 2):
+psql: erreur : la connexion au serveur sur � 127.0.0.1 �, port 5432 a �chou� : FATAL:  le r�le � DELL � n'existe pas

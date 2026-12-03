@@ -4,7 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-const outputDir = path.join(scriptDir, '..', 'captures', 'recette');
+const outputDir = process.env.CAPTURE_DIR
+  ? path.resolve(process.env.CAPTURE_DIR)
+  : path.join(scriptDir, '..', 'captures', 'recette');
 const baseUrl = process.env.APP_URL || 'http://127.0.0.1:3000';
 const storageKey = 'preuvileo_state_v4';
 const accounts = {
@@ -124,7 +126,7 @@ await runScenario('entree-locataire-bail-caution-avance-quittance', 'directrice'
   await page.getByLabel('Nom de famille').fill('N’Guessan');
   await page.getByLabel('Prénom(s)').fill('Awa');
   await page.getByLabel('Téléphone principal').fill('0700000401');
-  await page.getByLabel("Numéro de la pièce").fill('DEMO-CNI-401');
+  await page.getByLabel('Numéro de la CNI').fill('DEMO-CNI-401');
   await page.getByRole('button', { name: 'Créer le locataire' }).click();
   const stateAfterCreation = await readState(page);
   const tenant = stateAfterCreation.locataires.find((item) => item.telephone === '0700000401');
@@ -286,8 +288,10 @@ await runScenario('cloture-et-correction-auditee', 'directrice', async (page) =>
   await closeButton.waitFor();
   if (!(await closeButton.isEnabled())) throw new Error('La clôture devrait être disponible dans ce scénario isolé.');
   await closeButton.click();
-  await page.getByText('totaux figés').waitFor();
-  await page.getByPlaceholder('Motif de correction').fill('Correction recette auditée');
+  await page.getByText(/Validation comptable officielle · Totaux figés/).last().waitFor();
+  await page.getByRole('button', { name: 'Confirmer la clôture' }).click();
+  await page.getByText(/clôturé avec succès/).waitFor();
+  await page.getByPlaceholder('Motif de correction obligatoire').fill('Correction recette auditée');
   const expected = page.getByLabel('Total attendu corrigé');
   const paid = page.getByLabel('Total encaissé corrigé');
   const rest = page.getByLabel('Reste corrigé');
@@ -439,6 +443,7 @@ await runScenario('cycle-attribution-liberation-logement', 'directrice', async (
   await attributionSheet.getByRole('textbox', { name: 'Nom', exact: true }).fill('Cycle');
   await attributionSheet.getByRole('textbox', { name: 'Prénom', exact: true }).fill('Vie');
   await attributionSheet.getByRole('textbox', { name: 'Téléphone', exact: true }).fill('0700000498');
+  await attributionSheet.getByLabel('Numéro de la CNI').fill('DEMO-CNI-498');
   await attributionSheet.getByRole('button', { name: 'Continuer' }).click();
   await attributionSheet.getByRole('button', { name: 'Continuer' }).click();
   await attributionSheet.getByRole('checkbox').check();
