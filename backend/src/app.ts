@@ -8,15 +8,17 @@ import { readConfig } from './config.js';
 import { errorHandler } from './http/errors.js';
 import { createAdminRouter } from './routes/adminRoutes.js';
 import { createAuthRouter } from './routes/authRoutes.js';
+import { createBackupRouter } from './routes/backupRoutes.js';
 import { createCoreRouter } from './routes/coreRoutes.js';
 import { createPaymentRouter } from './routes/paymentRoutes.js';
 import { createOperationsRouter } from './routes/operationsRoutes.js';
+import { createSettingsRouter } from './routes/settingsRoutes.js';
 
 export function createApp(pool: DatabasePool) {
   const app = express();
   app.use(cors({ origin: readConfig().CORS_ORIGIN }));
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '4mb' }));
 
   app.get('/api/openapi.yaml', async (_request, response) => {
     response.type('application/yaml').send(
@@ -39,6 +41,8 @@ export function createApp(pool: DatabasePool) {
   app.use('/api/auth', createAuthRouter(pool));
   app.use(['/api/payments', '/api/paiements'], createPaymentRouter(pool));
   app.use('/api', createAdminRouter(pool));
+  app.use('/api', createSettingsRouter(pool));
+  app.use('/api', createBackupRouter(pool));
   app.use('/api', createOperationsRouter(pool));
   app.use('/api', createCoreRouter(pool));
   app.use((_request, response) => {

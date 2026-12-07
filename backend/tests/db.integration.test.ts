@@ -3,6 +3,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import { createApp } from '../src/app.js';
+import { ensureDisbursements } from '../src/services/disbursement.js';
 import { digestToken } from '../src/security/auth.js';
 import { assertTestDatabaseTarget } from './databaseGuard.js';
 
@@ -281,11 +282,75 @@ describe('PostgreSQL integration on preuvileo_essais', () => {
         .send({ identifier: lockIdentifier, password: `wrong-${attempt}-Test` });
       expect([401, 423]).toContain(response.status);
     }
-    const locked = await pool.query<{ locked: boolean }>(
-      `SELECT locked FROM users WHERE identifier = $1`,
+    const locked = await pool.query<{ locked: boolean; locked_until: Date | null }>(
+      `SELECT locked, locked_until FROM users WHERE identifier = $1`,
       [lockIdentifier],
     );
-    expect(locked.rows[0].locked).toBe(true);
+    expect(locked.rows[0].locked).toBe(false);
+    expect(locked.rows[0].locked_until).not.toBeNull();
+  });
+
+  it('sets the owner payment date to the 15th of the following month', async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const owner = await client.query<{ id: number }>(
+        `INSERT INTO property_owners (code, name, phone)
+         VALUES ($1, 'QA disbursement owner', '0000000000')
+         RETURNING id`,
+        [`TEST-DISB-OWNER-${suffix}`],
+      );
+      const property = await client.query<{ id: number }>(
+        `INSERT INTO properties (code, owner_id, name, address, locality)
+         VALUES ($1, $2, 'QA disbursement property', 'QA address', 'QA')
+         RETURNING id`,
+        [`TEST-DISB-PROP-${suffix}`, owner.rows[0].id],
+      );
+      const unit = await client.query<{ id: number }>(
+        `INSERT INTO units (code, property_id, designation, unit_type, monthly_rent, status)
+         VALUES ('QA-UNIT', $1, 'QA disbursement unit', 'Appartement', 100000, 'OCCUPE')
+         RETURNING id`,
+        [property.rows[0].id],
+      );
+      const tenant = await client.query<{ id: number }>(
+        `INSERT INTO tenants (code, name, first_name, phone, identity_type, identity_number)
+         VALUES ($1, 'QA', 'Tenant', '0000000000', 'CNI', $2)
+         RETURNING id`,
+        [`TEST-DISB-TENANT-${suffix}`, `QA-ID-${suffix}`],
+      );
+      const lease = await client.query<{ id: number }>(
+        `INSERT INTO leases
+         (tenant_id, unit_id, start_date, agreed_rent, deposit_months, deposit_amount,
+          advance_months, advance_amount, entry_fee, status)
+         VALUES ($1, $2, '2035-12-01', 100000, 0, 0, 0, 0, 0, 'ACTIF')
+         RETURNING id`,
+        [tenant.rows[0].id, unit.rows[0].id],
+      );
+      await client.query(
+        `INSERT INTO mandates
+         (owner_id, property_id, start_date, duration_months, end_date, commission_percent, active)
+         VALUES ($1, $2, '2035-12-01', 12, '2036-12-01', 10, TRUE)`,
+        [owner.rows[0].id, property.rows[0].id],
+      );
+      await client.query(
+        `INSERT INTO payments (lease_id, tenant_id, amount, paid_on, mode, kind, created_by)
+         VALUES ($1, $2, 100000, '2035-12-10', 'ESPECES', 'LOYER', $3)`,
+        [lease.rows[0].id, tenant.rows[0].id, adminId],
+      );
+
+      await ensureDisbursements(client, 2035, 12, [property.rows[0].id]);
+
+      const disbursement = await client.query<{ expected_date: string }>(
+        `SELECT expected_date::text
+         FROM disbursements
+         WHERE property_id = $1 AND year = 2035 AND month = 12`,
+        [property.rows[0].id],
+      );
+      expect(disbursement.rows[0]?.expected_date).toBe('2036-01-15');
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
   });
 
   it('keeps audit_log append-only', async () => {

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { DatabasePool } from '../db/pool.js';
 import { withTransaction } from '../db/transaction.js';
 import { ApiError } from '../http/errors.js';
+import { ensureDisbursements } from '../services/disbursement.js';
 import { amountInFrenchWords } from '../services/moneyWords.js';
 import { hasDuplicatePayment, planRentAllocation } from '../services/paymentLogic.js';
 import {
@@ -206,6 +207,14 @@ export function createPaymentRouter(pool: DatabasePool): Router {
           [lease.id, paymentId, paymentInput.amount, paymentInput.paidOn],
         );
       }
+
+      const paidOn = new Date(`${paymentInput.paidOn}T00:00:00Z`);
+      await ensureDisbursements(
+        client,
+        paidOn.getUTCFullYear(),
+        paidOn.getUTCMonth() + 1,
+        request.auth!.allowedPropertyIds,
+      );
 
       await client.query(
         `INSERT INTO receipt_counter (singleton, next_number) VALUES (TRUE, 1)

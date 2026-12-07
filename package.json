@@ -15,6 +15,8 @@
     "backend:dev": "tsx backend/src/server.ts",
     "backend:build": "tsc -p backend/tsconfig.json",
     "backend:migrate": "tsx backend/src/db/migrate.ts",
+    "seed:init": "tsx backend/src/db/seedInit.ts",
+    "seed:demo": "tsx backend/src/db/seed.ts",
     "backend:seed": "tsx backend/src/db/seed.ts",
     "backend:test": "vitest run --config backend/vitest.config.ts",
     "backend:test:coverage": "vitest run --config backend/vitest.config.ts --coverage --coverage.reporter=text --coverage.reporter=json-summary --coverage.reportsDirectory=docs/qa/coverage-backend --coverage.include=backend/src/**/*.ts",

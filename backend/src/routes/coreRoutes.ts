@@ -16,6 +16,13 @@ const PageSchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(50),
 });
+const DueDateQuerySchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().positive().max(100).default(50),
+  leaseId: z.coerce.number().int().positive().optional(),
+  month: z.coerce.number().int().min(1).max(12).optional(),
+  year: z.coerce.number().int().min(2000).max(2200).optional(),
+});
 const OwnerSchema = z.object({
   code: z.string().trim().min(1).max(40),
   name: z.string().trim().min(1).max(160),
@@ -111,12 +118,22 @@ function withPropertyAliases(value: unknown): unknown {
   };
 }
 
+async function paymentDayFor(client: DatabaseClient): Promise<number> {
+  const { rows } = await client.query<{ day: string | null }>(
+    `SELECT config->'rules'->>'limitePaiementMensuel' AS day
+     FROM app_settings WHERE singleton = TRUE`,
+  );
+  const day = Number(rows[0]?.day);
+  return Number.isInteger(day) && day >= 1 && day <= 28 ? day : 10;
+}
+
 async function insertRentDueDates(
   client: DatabaseClient,
   leaseId: number,
   rent: number,
   startDate: string,
   endDate: string,
+  paymentDay = 10,
 ): Promise<void> {
   const start = new Date(`${startDate}T00:00:00.000Z`);
   const end = new Date(`${endDate}T00:00:00.000Z`);
@@ -133,8 +150,8 @@ async function insertRentDueDates(
     const month = dueMonth.getUTCMonth() + 1;
     await client.query(
       `INSERT INTO due_dates (lease_id, month, year, amount, due_date, status)
-       VALUES ($1, $2, $3, $4, make_date($3, $2, 10), 'A_ECHOIR')`,
-      [leaseId, month, year, rent],
+       VALUES ($1, $2, $3, $4, make_date($3, $2, $5), 'A_ECHOIR')`,
+      [leaseId, month, year, rent, paymentDay],
     );
   }
 }
@@ -324,6 +341,30 @@ export function createCoreRouter(pool: DatabasePool): Router {
     response.json({ data: rows, pagination: { page, limit } });
   });
 
+  router.get(['/due-dates', '/echeances'], requirePermission('PAIEMENTS', 'LECTURE'), async (request, response) => {
+    const { page, limit, leaseId, month, year } = DueDateQuerySchema.parse(request.query);
+    const { rows } = await pool.query(
+      `SELECT d.* FROM due_dates d
+       JOIN leases l ON l.id = d.lease_id
+       JOIN units u ON u.id = l.unit_id
+       WHERE (cardinality($1::bigint[]) = 0 OR u.property_id = ANY($1::bigint[]))
+         AND ($2::bigint IS NULL OR d.lease_id = $2::bigint)
+         AND ($3::int IS NULL OR d.month = $3::int)
+         AND ($4::int IS NULL OR d.year = $4::int)
+       ORDER BY d.due_date, d.id
+       LIMIT $5 OFFSET $6`,
+      [
+        request.auth!.allowedPropertyIds,
+        leaseId ?? null,
+        month ?? null,
+        year ?? null,
+        limit,
+        (page - 1) * limit,
+      ],
+    );
+    response.json({ data: rows, pagination: { page, limit } });
+  });
+
   router.post(['/leases', '/baux'], requirePermission('LOCATAIRES', 'MODIFICATION'), async (request, response) => {
     const lease = LeaseSchema.parse(withAliases(request.body, {
       locataireId: 'tenantId',
@@ -366,7 +407,8 @@ export function createCoreRouter(pool: DatabasePool): Router {
         Date.UTC(new Date(`${lease.startDate}T00:00:00.000Z`).getUTCFullYear(),
           new Date(`${lease.startDate}T00:00:00.000Z`).getUTCMonth() + 11, 1),
       ).toISOString().slice(0, 10);
-      await insertRentDueDates(client, leaseId, lease.agreedRent, lease.startDate, lease.endDate ?? defaultEndDate);
+      const paymentDay = await paymentDayFor(client);
+      await insertRentDueDates(client, leaseId, lease.agreedRent, lease.startDate, lease.endDate ?? defaultEndDate, paymentDay);
       await client.query('UPDATE units SET status = $1 WHERE id = $2', ['OCCUPE', lease.unitId]);
       await client.query(
         `INSERT INTO deposits (lease_id, amount_paid, paid_on, status)
@@ -409,7 +451,8 @@ export function createCoreRouter(pool: DatabasePool): Router {
       const renewalStart = start.toISOString().slice(0, 10);
       if (endDate <= renewalStart) throw new ApiError(400, 'INVALID_DATE_RANGE', 'La nouvelle échéance doit être postérieure au bail actuel.');
       await client.query('UPDATE leases SET end_date = $1 WHERE id = $2', [endDate, leaseId]);
-      await insertRentDueDates(client, leaseId, lease.agreed_rent, renewalStart, endDate);
+      const paymentDay = await paymentDayFor(client);
+      await insertRentDueDates(client, leaseId, lease.agreed_rent, renewalStart, endDate, paymentDay);
       await audit(client, request.auth!.userId, `${request.auth!.firstName} ${request.auth!.name}`, 'RENOUVELLEMENT', 'leases', leaseId, { endDate });
       return { id: leaseId, endDate };
     });

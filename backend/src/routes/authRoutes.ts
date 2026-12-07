@@ -14,6 +14,7 @@ import {
   verifyPassword,
 } from '../security/auth.js';
 import { readConfig } from '../config.js';
+import { readSettingsConfig } from '../services/settings.js';
 
 const LoginSchema = z.object({
   identifier: z.string().trim().min(1).max(120),
@@ -71,12 +72,13 @@ export function createAuthRouter(pool: DatabasePool): Router {
       password_hash: string;
       active: boolean;
       locked: boolean;
+      locked_until: Date | null;
       login_failures: number;
       must_change_password: boolean;
     }>(
       `SELECT u.id, u.name, u.first_name, u.identifier, u.role_id, r.name AS role_name,
               r.protected AS protected_role, u.password_hash, u.active, u.locked,
-              u.login_failures, u.must_change_password
+              u.locked_until, u.login_failures, u.must_change_password
        FROM users u JOIN roles r ON r.id = u.role_id
        WHERE u.identifier = $1`,
       [identifier],
@@ -85,37 +87,51 @@ export function createAuthRouter(pool: DatabasePool): Router {
     if (!user || !user.active) {
       throw new ApiError(401, 'INVALID_CREDENTIALS', 'Identifiant ou mot de passe invalide.');
     }
+    if (user.locked_until && new Date(user.locked_until).getTime() > Date.now()) {
+      const remaining = Math.max(
+        1,
+        Math.ceil((new Date(user.locked_until).getTime() - Date.now()) / 60_000),
+      );
+      throw new ApiError(
+        423,
+        'ACCOUNT_LOCKED',
+        `Le compte est temporairement bloqué. Réessayez dans ${remaining} minute(s).`,
+      );
+    }
     if (user.locked) {
       throw new ApiError(423, 'ACCOUNT_LOCKED', 'Le compte est bloqué après plusieurs échecs de connexion.');
     }
 
+    const security = (await readSettingsConfig(pool)).security;
+    const limit = security.maxEchecsConnexion > 0 ? security.maxEchecsConnexion : 5;
+    const blockMinutes = security.dureeBlocageMinutes > 0 ? security.dureeBlocageMinutes : 15;
+
     if (!(await verifyPassword(password, user.password_hash))) {
-      const { rows: settings } = await pool.query<{ max_attempts: string | null }>(
-        `SELECT config->>'maxEchecsConnexion' AS max_attempts
-         FROM app_settings WHERE singleton = TRUE`,
-      );
-      const configuredLimit = Number(settings[0]?.max_attempts);
-      const limit = Number.isInteger(configuredLimit) && configuredLimit > 0
-        ? configuredLimit
-        : config.MAX_LOGIN_ATTEMPTS;
       const failures = user.login_failures + 1;
+      if (failures >= limit) {
+        await pool.query(
+          `UPDATE users
+           SET login_failures = $1::integer, locked_until = NOW() + ($2::integer * INTERVAL '1 minute')
+           WHERE id = $3`,
+          [failures, blockMinutes, user.id],
+        );
+        throw new ApiError(
+          423,
+          'ACCOUNT_LOCKED',
+          `Le compte est bloqué après plusieurs échecs de connexion. Réessayez dans ${blockMinutes} minute(s).`,
+        );
+      }
       await pool.query(
-        'UPDATE users SET login_failures = $1::integer, locked = ($1::integer >= $2::integer) WHERE id = $3',
-        [failures, limit, user.id],
+        'UPDATE users SET login_failures = $1::integer WHERE id = $2',
+        [failures, user.id],
       );
-      throw new ApiError(
-        failures >= limit ? 423 : 401,
-        failures >= limit ? 'ACCOUNT_LOCKED' : 'INVALID_CREDENTIALS',
-        failures >= limit
-          ? 'Le compte est bloqué après plusieurs échecs de connexion.'
-          : 'Identifiant ou mot de passe invalide.',
-      );
+      throw new ApiError(401, 'INVALID_CREDENTIALS', 'Identifiant ou mot de passe invalide.');
     }
 
     const token = createSessionToken();
     const session = await withTransaction(pool, async (client) => {
       await client.query(
-        'UPDATE users SET login_failures = 0, last_login_at = NOW() WHERE id = $1',
+        'UPDATE users SET login_failures = 0, locked = FALSE, locked_until = NULL, last_login_at = NOW() WHERE id = $1',
         [user.id],
       );
       await client.query(
@@ -133,22 +149,6 @@ export function createAuthRouter(pool: DatabasePool): Router {
       );
     });
 
-    router.get('/me', requireAuth(pool), async (request, response) => {
-      const auth = request.auth!;
-      response.json({
-        data: {
-          id: auth.userId,
-          nom: auth.name,
-          prenom: auth.firstName,
-          identifiant: auth.identifier,
-          role: { id: auth.roleId, nom: auth.roleName, protege: auth.protectedRole },
-          doitChangerMotDePasse: auth.mustChangePassword,
-          proprietesAutorisees: auth.allowedPropertyIds,
-          droits: Object.fromEntries(auth.rights),
-        },
-      });
-    });
-
     response.json({
       token,
       expiresIn: config.SESSION_TTL_HOURS * 3600,
@@ -160,6 +160,22 @@ export function createAuthRouter(pool: DatabasePool): Router {
         role: { id: user.role_id, nom: user.role_name, protege: user.protected_role },
         doitChangerMotDePasse: user.must_change_password,
         permissions: Object.fromEntries(session.rows.map(({ module, level }) => [module, level])),
+      },
+    });
+  });
+
+  router.get('/me', requireAuth(pool), async (request, response) => {
+    const auth = request.auth!;
+    response.json({
+      data: {
+        id: auth.userId,
+        nom: auth.name,
+        prenom: auth.firstName,
+        identifiant: auth.identifier,
+        role: { id: auth.roleId, nom: auth.roleName, protege: auth.protectedRole },
+        doitChangerMotDePasse: auth.mustChangePassword,
+        proprietesAutorisees: auth.allowedPropertyIds,
+        droits: Object.fromEntries(auth.rights),
       },
     });
   });
@@ -247,7 +263,7 @@ export function createAuthRouter(pool: DatabasePool): Router {
       await withTransaction(pool, async (client) => {
         await client.query(
           `UPDATE users
-           SET password_hash = $1, must_change_password = TRUE, login_failures = 0, locked = FALSE
+           SET password_hash = $1, must_change_password = TRUE, login_failures = 0, locked = FALSE, locked_until = NULL
            WHERE id = $2`,
           [passwordHash, target.id],
         );
@@ -287,7 +303,7 @@ export function createAuthRouter(pool: DatabasePool): Router {
       }
       await withTransaction(pool, async (client) => {
         const { rowCount } = await client.query(
-          'UPDATE users SET locked = FALSE, login_failures = 0 WHERE id = $1',
+          'UPDATE users SET locked = FALSE, locked_until = NULL, login_failures = 0 WHERE id = $1',
           [userId],
         );
         if (!rowCount) throw new ApiError(404, 'NOT_FOUND', 'Utilisateur introuvable.');

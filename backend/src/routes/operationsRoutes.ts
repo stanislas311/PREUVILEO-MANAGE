@@ -4,6 +4,7 @@ import type { DatabasePool } from '../db/pool.js';
 import { withTransaction } from '../db/transaction.js';
 import { ApiError } from '../http/errors.js';
 import { audit, requireAuth, requirePasswordChange, requirePermission, withinPropertyScope } from '../security/auth.js';
+import { ensureDisbursements } from '../services/disbursement.js';
 
 const MonthSchema = z.object({
   month: z.number().int().min(1).max(12),
@@ -338,6 +339,15 @@ export function createOperationsRouter(pool: DatabasePool): Router {
   });
 
   router.get(['/disbursements', '/versements'], requirePermission('VERSEMENTS', 'LECTURE'), async (request, response) => {
+    const period = z.object({
+      month: z.coerce.number().int().min(1).max(12),
+      year: z.coerce.number().int().min(2000).max(2200),
+    }).partial().parse(request.query);
+    if (period.month != null && period.year != null) {
+      await withTransaction(pool, (client) =>
+        ensureDisbursements(client, period.year!, period.month!, request.auth!.allowedPropertyIds),
+      );
+    }
     const { rows } = await pool.query(
       `SELECT d.* FROM disbursements d
        WHERE cardinality($1::bigint[]) = 0 OR d.property_id = ANY($1::bigint[])
@@ -462,35 +472,6 @@ export function createOperationsRouter(pool: DatabasePool): Router {
       [month ?? null, year ?? null, request.auth!.allowedPropertyIds],
     );
     response.json({ data: rows[0] });
-  });
-
-  router.get(['/settings', '/parametres'], requirePermission('PARAMETRES', 'LECTURE'), async (_request, response) => {
-    const { rows } = await pool.query('SELECT config, updated_at FROM app_settings WHERE singleton = TRUE');
-    response.json({ data: rows[0] ?? { config: {} } });
-  });
-
-  router.put(['/settings', '/parametres'], requirePermission('PARAMETRES', 'MODIFICATION'), async (request, response) => {
-    const { config } = z.object({ config: z.record(z.string(), z.unknown()) }).parse(request.body);
-    const result = await withTransaction(pool, async (client) => {
-      const { rows } = await client.query(
-        `INSERT INTO app_settings (singleton, config, updated_by)
-         VALUES (TRUE, $1::jsonb, $2)
-         ON CONFLICT (singleton) DO UPDATE
-         SET config = EXCLUDED.config, updated_at = NOW(), updated_by = EXCLUDED.updated_by
-         RETURNING config, updated_at`,
-        [JSON.stringify(config), request.auth!.userId],
-      );
-      await audit(
-        client,
-        request.auth!.userId,
-        `${request.auth!.firstName} ${request.auth!.name}`,
-        'MODIFICATION',
-        'app_settings',
-        1,
-      );
-      return rows[0];
-    });
-    response.json({ data: result });
   });
 
   router.get(['/audit', '/journal'], requirePermission('ADMINISTRATION', 'LECTURE'), async (_request, response) => {

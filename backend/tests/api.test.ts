@@ -110,4 +110,43 @@ describe('API authentication and access control', () => {
     );
     await pool.end();
   });
+
+  it('lists due dates filtered by month and year within the property scope', async () => {
+    vi.stubEnv('DATABASE_URL', 'postgres://test:test@localhost:5432/test');
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    const query = vi.spyOn(pool, 'query');
+    query.mockResolvedValueOnce({ rows: [authenticatedUser], rowCount: 1 } as never);
+    query.mockResolvedValueOnce({
+      rows: [{ module: 'PAIEMENTS', level: 'LECTURE' }],
+      rowCount: 1,
+    } as never);
+    query.mockResolvedValueOnce({
+      rows: [{
+        id: 5,
+        lease_id: 2,
+        month: 10,
+        year: 2026,
+        amount: 100000,
+        due_date: '2026-10-10',
+        paid_amount: 0,
+        status: 'A_ECHOIR',
+        penalty: 0,
+      }],
+      rowCount: 1,
+    } as never);
+
+    const response = await request(createApp(pool))
+      .get('/api/echeances?month=10&year=2026')
+      .set('Authorization', 'Bearer test-token');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data[0]).toMatchObject({ id: 5, lease_id: 2, month: 10, year: 2026 });
+    expect(response.body.pagination).toEqual({ page: 1, limit: 50 });
+    expect(query).toHaveBeenNthCalledWith(
+      3,
+      expect.stringContaining('FROM due_dates d'),
+      [[], null, 10, 2026, 50, 0],
+    );
+    await pool.end();
+  });
 });

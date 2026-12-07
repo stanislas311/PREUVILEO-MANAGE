@@ -2792,6 +2792,455 @@ paths:
           $ref: '#/components/responses/BusinessRuleViolation'
         default:
           $ref: '#/components/responses/UnexpectedError'
+  /settings/public:
+    get:
+      tags: [Paramètres]
+      operationId: getPublicSettings
+      summary: Identité publique de l'agence
+      description: Endpoint public utilisé par la page de connexion; n'expose aucune donnée sensible.
+      security: []
+      responses:
+        '200':
+          description: Identité et logo de l'agence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSettings'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /settings/logo:
+    get:
+      tags: [Paramètres]
+      operationId: getAgencyLogo
+      summary: Télécharger le logo de l'agence
+      description: Endpoint public. Les SVG sont servis avec une politique CSP restrictive.
+      security: []
+      responses:
+        '200':
+          description: Fichier image du logo.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/svg+xml:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Paramètres]
+      operationId: uploadAgencyLogo
+      summary: Envoyer le logo de l'agence
+      description: PNG ou SVG vérifié côté serveur, 2 Mo maximum.
+      x-required-permission: PARAMETRES:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoUploadInput'
+      responses:
+        '200':
+          description: Logo enregistré et configuration mise à jour.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsSnapshot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/BadRequest'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    delete:
+      tags: [Paramètres]
+      operationId: deleteAgencyLogo
+      summary: Supprimer le logo de l'agence
+      x-required-permission: PARAMETRES:MODIFICATION
+      responses:
+        '200':
+          description: Logo supprimé et configuration mise à jour.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsSnapshot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /settings:
+    get:
+      tags: [Paramètres]
+      operationId: getSettingsSnapshot
+      summary: Lire la configuration complète
+      description: Le bloc sauvegarde n'est renvoyé qu'à la directrice.
+      x-required-permission: PARAMETRES:LECTURE
+      responses:
+        '200':
+          description: Configuration complète de l'application.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsSnapshot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /settings/host:
+    get:
+      tags: [Paramètres]
+      operationId: getHostStatus
+      summary: État du poste hôte
+      x-required-permission: PARAMETRES:LECTURE
+      responses:
+        '200':
+          description: Version, état de la base, sessions actives et dernière sauvegarde.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /settings/appearance:
+    get:
+      tags: [Paramètres]
+      operationId: getAppearance
+      summary: Lire les préférences d'affichage de l'utilisateur
+      responses:
+        '200':
+          description: Thème et barre de titre Windows de l'utilisateur connecté.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppearanceSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [Paramètres]
+      operationId: updateAppearance
+      summary: Enregistrer les préférences d'affichage
+      description: Préférences propres à l'utilisateur, non auditées.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppearanceSettings'
+      responses:
+        '200':
+          description: Préférences enregistrées.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppearanceSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /settings/identity:
+    put:
+      tags: [Paramètres]
+      operationId: updateIdentitySettings
+      summary: Mettre à jour l'identité de l'agence
+      x-required-permission: PARAMETRES:MODIFICATION
+      requestBody:
+        $ref: '#/components/requestBodies/IdentitySettings'
+      responses:
+        '200':
+          $ref: '#/components/responses/SettingsSnapshotResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /settings/receipts:
+    put:
+      tags: [Paramètres]
+      operationId: updateReceiptNumber
+      summary: Modifier le prochain numéro de quittance
+      description: Refusé dès qu'une quittance a été émise.
+      x-required-permission: PARAMETRES:MODIFICATION
+      requestBody:
+        $ref: '#/components/requestBodies/ReceiptsSettings'
+      responses:
+        '200':
+          $ref: '#/components/responses/SettingsSnapshotResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Numérotation verrouillée par des quittances existantes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /settings/rules:
+    put:
+      tags: [Paramètres]
+      operationId: updateRulesSettings
+      summary: Mettre à jour les règles locatives
+      x-required-permission: PARAMETRES:MODIFICATION
+      requestBody:
+        $ref: '#/components/requestBodies/RulesSettings'
+      responses:
+        '200':
+          $ref: '#/components/responses/SettingsSnapshotResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /settings/security:
+    put:
+      tags: [Paramètres]
+      operationId: updateSecuritySettings
+      summary: Mettre à jour les règles de sécurité
+      x-required-permission: PARAMETRES:MODIFICATION
+      requestBody:
+        $ref: '#/components/requestBodies/SecuritySettings'
+      responses:
+        '200':
+          $ref: '#/components/responses/SettingsSnapshotResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /settings/backup:
+    put:
+      tags: [Paramètres]
+      operationId: updateBackupSettings
+      summary: Mettre à jour la sauvegarde automatique
+      x-required-permission: PARAMETRES:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  $ref: '#/components/schemas/BackupSettings'
+      responses:
+        '200':
+          $ref: '#/components/responses/SettingsSnapshotResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /backups:
+    get:
+      tags: [Sauvegardes]
+      operationId: listBackups
+      summary: Lister les sauvegardes
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      responses:
+        '200':
+          description: Cent dernières sauvegardes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BackupRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Sauvegardes]
+      operationId: createBackup
+      summary: Créer une sauvegarde manuelle
+      description: Archive PostgreSQL (pg_dump) et dossier storage dans un fichier tar.gz.
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      responses:
+        '201':
+          description: Sauvegarde créée.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/BackupRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: Sauvegarde échouée; l'incident est journalisé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /backups/test-directory:
+    post:
+      tags: [Sauvegardes]
+      operationId: testBackupDirectory
+      summary: Vérifier un dossier de sauvegarde
+      description: Le dossier doit être situé hors du dépôt et accessible en écriture.
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: Dossier valide.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [path]
+                    properties:
+                      path:
+                        type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /backups/{id}/download:
+    get:
+      tags: [Sauvegardes]
+      operationId: downloadBackup
+      summary: Télécharger une sauvegarde
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Archive de sauvegarde.
+          content:
+            application/gzip:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /backups/{id}/restore:
+    post:
+      tags: [Sauvegardes]
+      operationId: restoreBackupById
+      summary: Restaurer une sauvegarde
+      description: Exige le mot de passe de la directrice et la confirmation RESTAURER; une sauvegarde de sécurité est créée avant restauration.
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackupRestoreInput'
+      responses:
+        '200':
+          description: Sauvegarde restaurée.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [restored, safetyBackupId]
+                    properties:
+                      restored:
+                        type: boolean
+                        const: true
+                      safetyBackupId:
+                        type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
   /import/analyse:
     post:
       tags: [Import Excel]
@@ -3042,6 +3491,46 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/UserUpdateInput'
+    IdentitySettings:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                $ref: '#/components/schemas/IdentitySettings'
+    ReceiptsSettings:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                $ref: '#/components/schemas/ReceiptsSettings'
+    RulesSettings:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                $ref: '#/components/schemas/RulesSettings'
+    SecuritySettings:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                $ref: '#/components/schemas/SecuritySettings'
   responses:
     BadRequest:
       description: Requête invalide ou schéma d'entrée non conforme.
@@ -3085,6 +3574,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    SettingsSnapshotResponse:
+      description: Configuration complète après enregistrement.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SettingsSnapshot'
   schemas:
     Date:
       type: string
@@ -4756,6 +5251,246 @@ components:
       allOf:
         - $ref: '#/components/schemas/Settings'
       description: Configuration complète validée côté serveur. Les paramètres réservés à l'administration exigent le droit de modification correspondant.
+    PublicSettings:
+      type: object
+      required: [nomAgence, localite, activitesAgence, adresseAgence, ccAgence, rccmAgence, telephoneAgence, emailAgence, logoUrl]
+      properties:
+        nomAgence:
+          type: string
+        activitesAgence:
+          type: string
+        adresseAgence:
+          type: string
+        localite:
+          type: string
+        ccAgence:
+          type: string
+        rccmAgence:
+          type: string
+        telephoneAgence:
+          type: string
+        emailAgence:
+          type: string
+          format: email
+        logoUrl:
+          type: [string, 'null']
+    IdentitySettings:
+      type: object
+      required: [nomAgence, localite]
+      properties:
+        nomAgence:
+          type: string
+          minLength: 1
+          maxLength: 160
+        activitesAgence:
+          type: string
+          maxLength: 400
+        adresseAgence:
+          type: string
+          maxLength: 300
+        localite:
+          type: string
+          minLength: 1
+          maxLength: 120
+        ccAgence:
+          type: string
+          maxLength: 80
+        rccmAgence:
+          type: string
+          maxLength: 120
+        telephoneAgence:
+          type: string
+          maxLength: 40
+        emailAgence:
+          type: string
+          format: email
+          maxLength: 160
+    ReceiptsSettings:
+      type: object
+      required: [prochainNumeroQuittance]
+      properties:
+        prochainNumeroQuittance:
+          type: integer
+          minimum: 1
+          maximum: 9999999
+    RulesSettings:
+      type: object
+      required:
+        - tauxGestionDefaut
+        - limitePaiementMensuel
+        - toleranceRetardJours
+        - penaliteRetardActive
+        - penaliteTauxPourcent
+        - penaliteBase
+        - penalitePeriodicite
+        - penaliteApplicationManuelle
+        - seuilAccordTravauxFCFA
+      properties:
+        tauxGestionDefaut:
+          type: number
+          minimum: 0
+          maximum: 100
+        limitePaiementMensuel:
+          type: integer
+          minimum: 1
+          maximum: 28
+        toleranceRetardJours:
+          type: integer
+          minimum: 0
+          maximum: 3650
+        toleranceARConfirmer:
+          type: boolean
+          default: false
+        penaliteRetardActive:
+          type: boolean
+        penaliteTauxPourcent:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 100
+        penaliteBase:
+          type: [string, 'null']
+          enum: [LOYER_DU, RESTE_DU, null]
+        penalitePeriodicite:
+          type: [string, 'null']
+          enum: [JOUR, SEMAINE, MOIS, null]
+        penaliteApplicationManuelle:
+          type: [boolean, 'null']
+        seuilAccordTravauxFCFA:
+          type: integer
+          minimum: 0
+    SecuritySettings:
+      type: object
+      required: [dureeInactiviteMinutes, maxEchecsConnexion, dureeBlocageMinutes]
+      properties:
+        dureeInactiviteMinutes:
+          type: integer
+          minimum: 1
+          maximum: 120
+        maxEchecsConnexion:
+          type: integer
+          minimum: 3
+          maximum: 10
+        dureeBlocageMinutes:
+          type: integer
+          minimum: 1
+          maximum: 120
+    BackupSettings:
+      type: object
+      required: [autoEnabled, autoHeure, destination]
+      properties:
+        autoEnabled:
+          type: boolean
+        autoHeure:
+          type: string
+          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+        destination:
+          type: string
+          maxLength: 500
+    SettingsSnapshot:
+      type: object
+      required: [identity, receipts, rules, security, updatedAt]
+      properties:
+        identity:
+          $ref: '#/components/schemas/IdentitySettings'
+        receipts:
+          type: object
+          required: [prochainNumeroQuittance, verrouille, dernierNumeroEmis, quittancesAnnulees, format]
+          properties:
+            prochainNumeroQuittance:
+              type: integer
+            verrouille:
+              type: boolean
+            dernierNumeroEmis:
+              type: [string, 'null']
+            quittancesAnnulees:
+              type: integer
+            format:
+              type: string
+        rules:
+          $ref: '#/components/schemas/RulesSettings'
+        security:
+          $ref: '#/components/schemas/SecuritySettings'
+        backup:
+          $ref: '#/components/schemas/BackupSettings'
+        updatedAt:
+          $ref: '#/components/schemas/DateTime'
+    AppearanceSettings:
+      type: object
+      required: [theme, showWindowsTitleBar]
+      properties:
+        theme:
+          type: string
+          enum: [light, dark, system]
+        showWindowsTitleBar:
+          type: boolean
+    HostStatus:
+      type: object
+      required: [apiUrl, database, version, activeSessions, lastBackupAt]
+      properties:
+        apiUrl:
+          type: string
+        database:
+          type: string
+          enum: [connectée, indisponible]
+        version:
+          type: string
+        activeSessions:
+          type: integer
+          minimum: 0
+        lastBackupAt:
+          type: [string, 'null']
+          format: date-time
+    BackupRecord:
+      type: object
+      required: [id, file_name, file_path, size_bytes, kind, status, includes_storage, created_by, created_at, error_message]
+      properties:
+        id:
+          type: integer
+        file_name:
+          type: string
+        file_path:
+          type: string
+        size_bytes:
+          type: integer
+        kind:
+          type: string
+          enum: [MANUELLE, AUTOMATIQUE, SECURITE]
+        status:
+          type: string
+          enum: [OK, ECHEC]
+        includes_storage:
+          type: boolean
+        created_by:
+          type: [integer, 'null']
+        created_at:
+          $ref: '#/components/schemas/DateTime'
+        error_message:
+          type: [string, 'null']
+    BackupRestoreInput:
+      type: object
+      required: [password, confirmation]
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+        confirmation:
+          type: string
+          const: RESTAURER
+    LogoUploadInput:
+      type: object
+      properties:
+        fileName:
+          type: string
+          maxLength: 200
+        mimeType:
+          type: string
+          maxLength: 100
+        dataBase64:
+          type: string
+        dataUrl:
+          type: string
+      description: Fournir soit dataBase64, soit dataUrl. PNG ou SVG, 2 Mo maximum.
     BackupDocument:
       type: object
       required: [format, createdAt, state, photos]
