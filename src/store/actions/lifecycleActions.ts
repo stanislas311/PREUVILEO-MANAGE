@@ -9,6 +9,8 @@ import {
 } from '@/services/unitLifecycleService';
 import type { StoreContext } from '../storeContext';
 import { isApiConfigured } from '@/api/client';
+import { attribuerLogementApi, libererLogementApi } from '@/api/unitLifecycle';
+import { chargerEcheancesApi } from '@/api/dueDates';
 import {
   chargerBauxApi,
   cloturerBailApi,
@@ -16,6 +18,12 @@ import {
   renouvelerBailApi,
 } from '@/api/leases';
 import { toast } from 'sonner';
+
+function mergeById<T extends { id: number }>(current: T[], incoming: T[]): T[] {
+  const merged = new Map(current.map((item) => [item.id, item]));
+  for (const item of incoming) merged.set(item.id, item);
+  return Array.from(merged.values());
+}
 
 export function createLifecycleActions(ctx: StoreContext) {
   const buildLifecycleSnapshot = (): UnitLifecycleSnapshot => ({
@@ -57,13 +65,83 @@ export function createLifecycleActions(ctx: StoreContext) {
     };
   };
 
-  const attribuerLogement = (
+  const attribuerLogement = async (
     input: Omit<AttribuerLogementInput, 'utilisateurId' | 'utilisateurNom'>
   ) => {
     const utilisateurId = ctx.state.currentUser?.id ?? 1;
     const utilisateurNom = ctx.state.currentUser
       ? `${ctx.state.currentUser.prenom} ${ctx.state.currentUser.nom}`
       : 'Système';
+    if (isApiConfigured()) {
+      try {
+        const result = await attribuerLogementApi({
+          ...input,
+          utilisateurId,
+          utilisateurNom,
+        });
+        ctx.state.baux = mergeById(ctx.state.baux, [result.bail]);
+        ctx.state.logements = mergeById(ctx.state.logements, [result.logement]);
+        ctx.state.locataires = mergeById(ctx.state.locataires, [result.locataire]);
+        ctx.state.echeances = [
+          ...ctx.state.echeances.filter((echeance) => echeance.bailId !== result.bail.id),
+          ...result.echeances,
+        ];
+        ctx.state.cautions = mergeById(ctx.state.cautions, [result.caution]);
+        ctx.state.paiements = mergeById(ctx.state.paiements, result.paiements);
+        ctx.state.quittances = mergeById(ctx.state.quittances, result.quittances);
+        ctx.state.affectations = mergeById(ctx.state.affectations, result.affectations);
+        ctx.state.avances = mergeById(ctx.state.avances, result.avances);
+        if (result.fraisEntree) {
+          ctx.state.fraisEntrees = mergeById(ctx.state.fraisEntrees, [result.fraisEntree]);
+        }
+        ctx.state.journal = mergeById(ctx.state.journal, result.journal);
+        if (input.candidatId) {
+          ctx.state.candidats = ctx.state.candidats.map((candidat) =>
+            candidat.id === input.candidatId
+              ? {
+                  ...candidat,
+                  transformeEnLocataire: true,
+                  locataireId: result.locataire.id,
+                }
+              : candidat
+          );
+        }
+        const dernierNumero = result.quittances.reduce(
+          (max, quittance) => Math.max(max, quittance.numero),
+          0
+        );
+        if (dernierNumero > 0) {
+          ctx.state.config = {
+            ...ctx.state.config,
+            prochainNumeroQuittance: Math.max(
+              ctx.state.config.prochainNumeroQuittance,
+              dernierNumero + 1
+            ),
+          };
+        }
+        ctx.notify();
+        return {
+          success: true as const,
+          bail: result.bail,
+          logement: result.logement,
+          locataire: result.locataire,
+          candidat: input.candidatId
+            ? ctx.state.candidats.find((candidat) => candidat.id === input.candidatId)
+            : undefined,
+          echeances: result.echeances,
+          caution: result.caution,
+          paiements: result.paiements,
+          quittances: result.quittances,
+        };
+      } catch (error) {
+        return {
+          success: false as const,
+          message: error instanceof Error
+            ? error.message
+            : "L'attribution n'a pas pu être enregistrée.",
+        };
+      }
+    }
     const result = attribuerLogementAtomic(buildLifecycleSnapshot(), {
       ...input,
       utilisateurId,
@@ -87,13 +165,59 @@ export function createLifecycleActions(ctx: StoreContext) {
     };
   };
 
-  const libererLogement = (
+  const libererLogement = async (
     input: Omit<LibererLogementInput, 'utilisateurId' | 'utilisateurNom'>
   ) => {
     const utilisateurId = ctx.state.currentUser?.id ?? 1;
     const utilisateurNom = ctx.state.currentUser
       ? `${ctx.state.currentUser.prenom} ${ctx.state.currentUser.nom}`
       : 'Système';
+    if (isApiConfigured()) {
+      try {
+        const result = await libererLogementApi({
+          ...input,
+          utilisateurId,
+          utilisateurNom,
+        });
+        ctx.state.baux = mergeById(ctx.state.baux, [result.bail]);
+        ctx.state.logements = mergeById(ctx.state.logements, [result.logement]);
+        if (result.caution) {
+          ctx.state.cautions = mergeById(ctx.state.cautions, [result.caution]);
+        }
+        if (result.travauxRemiseEnEtat) {
+          ctx.state.travaux = mergeById(ctx.state.travaux, [result.travauxRemiseEnEtat]);
+        }
+        ctx.state.journal = mergeById(ctx.state.journal, [result.journal]);
+        try {
+          const echeances = await chargerEcheancesApi({ leaseId: result.bail.id });
+          ctx.state.echeances = [
+            ...ctx.state.echeances.filter((echeance) => echeance.bailId !== result.bail.id),
+            ...echeances,
+          ];
+        } catch {
+          // Le bail et le logement restent à jour même si le rafraîchissement échoue.
+        }
+        ctx.notify();
+        return {
+          success: true as const,
+          bail: result.bail,
+          logement: result.logement,
+          caution: result.caution,
+          montantRestitue: result.montantRestitue,
+          travauxDeduits: result.travauxDeduits,
+          travauxRemiseEnEtat: result.travauxRemiseEnEtat,
+          impayesSortie: result.impayesSortie,
+          alerteImpayes: result.alerteImpayes,
+        };
+      } catch (error) {
+        return {
+          success: false as const,
+          message: error instanceof Error
+            ? error.message
+            : "La libération n'a pas pu être enregistrée.",
+        };
+      }
+    }
     const result = libererLogementAtomic(buildLifecycleSnapshot(), {
       ...input,
       utilisateurId,
@@ -132,7 +256,7 @@ export function createLifecycleActions(ctx: StoreContext) {
       return created;
     }
     const bailData = 'bail' in payload ? payload.bail : payload;
-    const result = attribuerLogement({
+    const result = await attribuerLogement({
       logementId: bailData.logementId,
       locataireId: bailData.locataireId,
       bail: {

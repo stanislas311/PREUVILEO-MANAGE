@@ -299,7 +299,7 @@ export const PropertyDetailPage: React.FC = () => {
                             >
                               Dossier locataire
                             </Button>
-                            {peutLiberer && !isApiConfigured() && (
+                            {peutLiberer && (
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -314,7 +314,7 @@ export const PropertyDetailPage: React.FC = () => {
                             )}
                           </div>
                         ) : (
-                          peutAttribuer && !isApiConfigured() && (
+                          peutAttribuer && (
                             <Button
                               variant="outline"
                               size="sm"
@@ -354,22 +354,18 @@ export const PropertyDetailPage: React.FC = () => {
         />
       )}
 
-      {!isApiConfigured() && (
-        <UnitAttributionDrawer
-          open={showAttribution}
-          onOpenChange={setShowAttribution}
-          defaultLogementId={selectedUnitForAttribution}
-        />
-      )}
+      <UnitAttributionDrawer
+        open={showAttribution}
+        onOpenChange={setShowAttribution}
+        defaultLogementId={selectedUnitForAttribution}
+      />
 
-      {!isApiConfigured() && (
-        <UnitLiberationDrawer
-          open={showLiberation}
-          onOpenChange={setShowLiberation}
-          logementId={selectedUnitForLiberation}
-          permission="LOGEMENTS"
-        />
-      )}
+      <UnitLiberationDrawer
+        open={showLiberation}
+        onOpenChange={setShowLiberation}
+        logementId={selectedUnitForLiberation}
+        permission="LOGEMENTS"
+      />
 
     </div>
   );

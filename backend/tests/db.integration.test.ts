@@ -26,6 +26,20 @@ describe('PostgreSQL integration on preuvileo_essais', () => {
   let agentSession = '';
   let lockIdentifier = '';
 
+  async function createVacantUnit(label: string, rent = 100000): Promise<number> {
+    const property = await pool.query<{ id: number }>(
+      'SELECT id FROM properties WHERE code = $1',
+      [propertyCode],
+    );
+    const unit = await pool.query<{ id: number }>(
+      `INSERT INTO units (code, property_id, designation, unit_type, monthly_rent, status)
+       VALUES ($1, $2, $3, 'Appartement', $4, 'VACANT')
+       RETURNING id`,
+      [`TEST-UNIT-${label}-${suffix}`, property.rows[0].id, `QA ${label}`, rent],
+    );
+    return unit.rows[0].id;
+  }
+
   beforeAll(async () => {
     const admin = await pool.query<{ id: number }>(
       `SELECT id FROM users WHERE identifier = 'admin.demo'`,
@@ -368,5 +382,365 @@ describe('PostgreSQL integration on preuvileo_essais', () => {
       `DELETE FROM audit_log WHERE id = $1`,
       [inserted.rows[0].id],
     )).rejects.toThrow();
+  });
+
+  it('attribue atomiquement un logement à un nouveau locataire et génère ses quittances', async () => {
+    const app = createApp(pool);
+    const unitId = await createVacantUnit('attribution', 120000);
+    const counterBefore = await pool.query<{ next_number: number }>(
+      `SELECT next_number FROM receipt_counter WHERE singleton = TRUE`,
+    );
+    const response = await request(app)
+      .post(`/api/logements/${unitId}/attribution`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({
+        nouveauLocataire: {
+          nom: 'Nouveau',
+          prenom: 'Locataire',
+          telephone: `+225${suffix}`.slice(0, 20),
+          typeIdentite: 'CNI',
+          numeroIdentite: `CNI-${suffix}`,
+        },
+        bail: {
+          dateEntree: '2032-01-01',
+          dateSortie: '2032-12-31',
+          loyerConvenu: 120000,
+          moisCaution: 2,
+          montantCaution: 240000,
+          moisAvance: 2,
+          montantAvance: 240000,
+          fraisEntree: 120000,
+        },
+        modeVersementEntree: 'COMBINE',
+        fraisEntreeSplit: {
+          nombreParties: 2,
+          partDemarcheur: 60000,
+          partProprietaire: 60000,
+        },
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.bail.statut).toBe('ACTIF');
+    expect(response.body.logement.statut).toBe('OCCUPE');
+    expect(response.body.locataire.nom).toBe('Nouveau');
+    expect(response.body.caution.montantVerse).toBe(240000);
+    expect(response.body.paiements).toHaveLength(1);
+    expect(response.body.paiements[0].montant).toBe(600000);
+    expect(response.body.quittances).toHaveLength(1);
+    expect(response.body.quittances[0].montant).toBe(600000);
+    expect(response.body.quittances[0].motif).toContain('Caution 2 mois : 240000 FCFA');
+    expect(response.body.quittances[0].motif).toContain('Avance 2 mois : 240000 FCFA');
+    expect(response.body.quittances[0].motif).toContain("Frais d'entrée : 120000 FCFA");
+    expect(response.body.quittances[0].montantEnLettres).toContain('six cents mille');
+    expect(response.body.echeances).toHaveLength(12);
+    expect(response.body.echeances[0].montantPaye).toBe(120000);
+    expect(response.body.echeances[0].statut).toBe('SOLDEE');
+    expect(response.body.echeances[1].statut).toBe('SOLDEE');
+    expect(response.body.echeances[2].statut).toBe('A_ECHOIR');
+    expect(response.body.fraisEntree.montantTotal).toBe(120000);
+    expect(response.body.fraisEntree.partDemarcheur).toBe(60000);
+    expect(response.body.journal.some((entry: { action: string }) => entry.action === 'ATTRIBUTION')).toBe(true);
+
+    const stored = await pool.query<{
+      unit_status: string;
+      lease_count: number;
+      due_count: number;
+      receipt_count: number;
+    }>(
+      `SELECT
+         (SELECT status FROM units WHERE id = $1) AS unit_status,
+         (SELECT COUNT(*)::int FROM leases WHERE unit_id = $1 AND status = 'ACTIF') AS lease_count,
+         (SELECT COUNT(*)::int FROM due_dates WHERE lease_id = $2) AS due_count,
+         (SELECT COUNT(*)::int FROM receipts WHERE unit_id = $1) AS receipt_count`,
+      [unitId, response.body.bail.id],
+    );
+    expect(stored.rows[0].unit_status).toBe('OCCUPE');
+    expect(stored.rows[0].lease_count).toBe(1);
+    expect(stored.rows[0].due_count).toBe(12);
+    expect(stored.rows[0].receipt_count).toBe(1);
+    const counterAfter = await pool.query<{ next_number: number }>(
+      `SELECT next_number FROM receipt_counter WHERE singleton = TRUE`,
+    );
+    expect(Number(counterAfter.rows[0].next_number)).toBe(Number(counterBefore.rows[0].next_number) + 1);
+  });
+
+  it('convertit un candidat accepté en locataire lors de l’attribution', async () => {
+    const app = createApp(pool);
+    const unitId = await createVacantUnit('candidat', 90000);
+    const candidate = await pool.query<{ id: number }>(
+      `INSERT INTO candidates
+       (name, first_name, phone, target_unit_id, visit_date, visit_time, contact_channel,
+        agent_id, visit_status, created_by)
+       VALUES ('Candidat', 'Accepté', '0700000000', $1, '2032-01-02', '10:00', 'APPEL',
+               $2, 'ACCEPTEE', $2)
+       RETURNING id`,
+      [unitId, adminId],
+    );
+    await pool.query(
+      `INSERT INTO visit_payments (candidate_id, amount, paid_on, mode, created_by)
+       VALUES ($1, 5000, '2032-01-02', 'ESPECES', $2)`,
+      [candidate.rows[0].id, adminId],
+    );
+
+    const response = await request(app)
+      .post(`/api/logements/${unitId}/attribution`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({
+        candidatId: candidate.rows[0].id,
+        bail: {
+          dateEntree: '2032-02-01',
+          loyerConvenu: 90000,
+          moisCaution: 1,
+          montantCaution: 90000,
+          moisAvance: 1,
+          montantAvance: 90000,
+          fraisEntree: 90000,
+        },
+        modeVersementEntree: 'SEPARE',
+        fraisEntreeSplit: {
+          nombreParties: 2,
+          partDemarcheur: 45000,
+          partProprietaire: 45000,
+        },
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.locataire.nom).toBe('Candidat');
+    expect(response.body.locataire.prenom).toBe('Accepté');
+    expect(response.body.paiements).toHaveLength(3);
+    expect(response.body.quittances).toHaveLength(3);
+    expect(response.body.quittances.map((quittance: { montant: number }) => quittance.montant))
+      .toEqual([90000, 90000, 90000]);
+    expect(response.body.quittances.map((quittance: { motif: string }) => quittance.motif))
+      .toEqual(expect.arrayContaining([
+        expect.stringContaining('Caution : 90000 FCFA'),
+        expect.stringContaining('Avance : 90000 FCFA'),
+        expect.stringContaining("Frais d'entrée : 90000 FCFA"),
+      ]));
+    const converted = await pool.query<{ converted: boolean; tenant_id: number }>(
+      'SELECT converted, tenant_id FROM candidates WHERE id = $1',
+      [candidate.rows[0].id],
+    );
+    expect(converted.rows[0].converted).toBe(true);
+    expect(Number(converted.rows[0].tenant_id)).toBe(response.body.locataire.id);
+  });
+
+  it('libère un logement, retient les travaux et signale les impayés sans les déduire', async () => {
+    const app = createApp(pool);
+    const unitId = await createVacantUnit('liberation', 100000);
+    const assigned = await request(app)
+      .post(`/api/logements/${unitId}/attribution`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({
+        locataireId: tenantId,
+        bail: {
+          dateEntree: '2032-01-01',
+          loyerConvenu: 100000,
+          moisCaution: 2,
+          montantCaution: 200000,
+          moisAvance: 2,
+          montantAvance: 200000,
+          fraisEntree: 0,
+        },
+        modeVersementEntree: 'COMBINE',
+      });
+    expect(assigned.status).toBe(201);
+
+    const released = await request(app)
+      .post(`/api/logements/${unitId}/liberation`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({
+        dateSortie: '2032-06-30',
+        loyerDemande: 110000,
+        travauxRemiseEnEtat: {
+          description: 'Remise en état peinture',
+          montant: 50000,
+          date: '2032-06-30',
+          accordProprietaire: true,
+          justificatifs: ['Devis QA'],
+        },
+        etatDesLieuxSortie: {
+          type: 'SORTIE',
+          date: '2032-06-30',
+          observations: 'État des lieux de sortie QA',
+        },
+      });
+
+    expect(released.status).toBe(200);
+    expect(released.body.bail.statut).toBe('TERMINE');
+    expect(released.body.logement.statut).toBe('VACANT');
+    expect(released.body.caution.montantRestitue).toBe(150000);
+    expect(released.body.travauxDeduits).toBe(50000);
+    expect(released.body.impayesSortie.existe).toBe(true);
+    expect(released.body.impayesSortie.montantTotal).toBe(400000);
+    expect(released.body.alerteImpayes).toContain('impayée');
+    expect(released.body.journal.action).toBe('LIBERATION');
+
+    const stored = await pool.query<{
+      unit_status: string;
+      release_date: string;
+      lease_status: string;
+      refunded: number;
+      work_count: number;
+      inspection_count: number;
+    }>(
+      `SELECT
+         (SELECT status FROM units WHERE id = $1) AS unit_status,
+         (SELECT release_date::text FROM units WHERE id = $1) AS release_date,
+         (SELECT status FROM leases WHERE id = $2) AS lease_status,
+         (SELECT amount_refunded FROM deposits WHERE lease_id = $2) AS refunded,
+         (SELECT COUNT(*)::int FROM works WHERE lease_id = $2 AND is_make_good = TRUE) AS work_count,
+         (SELECT COUNT(*)::int FROM inspections WHERE lease_id = $2 AND kind = 'SORTIE') AS inspection_count`,
+      [unitId, assigned.body.bail.id],
+    );
+    expect(stored.rows[0].unit_status).toBe('VACANT');
+    expect(stored.rows[0].release_date).toBe('2032-06-30');
+    expect(stored.rows[0].lease_status).toBe('TERMINE');
+    expect(Number(stored.rows[0].refunded)).toBe(150000);
+    expect(stored.rows[0].work_count).toBe(1);
+    expect(stored.rows[0].inspection_count).toBe(1);
+  });
+
+  it('annule toute attribution si une écriture échoue au milieu de la transaction', async () => {
+    const app = createApp(pool);
+    const unitId = await createVacantUnit('rollback', 7777777);
+    const counterBefore = await pool.query<{ next_number: number }>(
+      `SELECT next_number FROM receipt_counter WHERE singleton = TRUE`,
+    );
+    await pool.query(`
+      CREATE OR REPLACE FUNCTION test_force_assignment_error()
+      RETURNS TRIGGER LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.amount = 7777777 THEN
+          RAISE EXCEPTION 'Forced QA assignment failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $$;
+    `);
+    await pool.query(`DROP TRIGGER IF EXISTS test_force_assignment_error_trigger ON receipts`);
+    await pool.query(`
+      CREATE TRIGGER test_force_assignment_error_trigger
+      BEFORE INSERT ON receipts
+      FOR EACH ROW EXECUTE FUNCTION test_force_assignment_error()
+    `);
+
+    try {
+      const failed = await request(app)
+        .post(`/api/logements/${unitId}/attribution`)
+        .set('Authorization', `Bearer ${adminSession}`)
+        .send({
+          locataireId: tenantId,
+          bail: {
+            dateEntree: '2032-07-01',
+            loyerConvenu: 7777777,
+            moisCaution: 0,
+            montantCaution: 0,
+            moisAvance: 1,
+            montantAvance: 7777777,
+            fraisEntree: 0,
+          },
+          modeVersementEntree: 'SEPARE',
+        });
+      expect(failed.status).toBe(500);
+
+      const counterAfter = await pool.query<{ next_number: number }>(
+        `SELECT next_number FROM receipt_counter WHERE singleton = TRUE`,
+      );
+      expect(Number(counterAfter.rows[0].next_number)).toBe(Number(counterBefore.rows[0].next_number));
+      const stored = await pool.query<{
+        unit_status: string;
+        lease_count: number;
+        due_count: number;
+        payment_count: number;
+      }>(
+        `SELECT
+           (SELECT status FROM units WHERE id = $1) AS unit_status,
+           (SELECT COUNT(*)::int FROM leases WHERE unit_id = $1) AS lease_count,
+           (SELECT COUNT(*)::int FROM due_dates d JOIN leases l ON l.id = d.lease_id WHERE l.unit_id = $1) AS due_count,
+           (SELECT COUNT(*)::int FROM payments p JOIN leases l ON l.id = p.lease_id WHERE l.unit_id = $1) AS payment_count`,
+        [unitId],
+      );
+      expect(stored.rows[0].unit_status).toBe('VACANT');
+      expect(stored.rows[0].lease_count).toBe(0);
+      expect(stored.rows[0].due_count).toBe(0);
+      expect(stored.rows[0].payment_count).toBe(0);
+    } finally {
+      await pool.query(`DROP TRIGGER IF EXISTS test_force_assignment_error_trigger ON receipts`);
+      await pool.query(`DROP FUNCTION IF EXISTS test_force_assignment_error()`);
+    }
+  }, 30000);
+
+  it('attribue 20 logements en parallèle avec des numéros de quittance uniques', async () => {
+    const app = createApp(pool);
+    const units = await Promise.all(Array.from({ length: 20 }, (_, index) =>
+      createVacantUnit(`parallele-${index}`, 50000),
+    ));
+    const counterBefore = await pool.query<{ next_number: number }>(
+      `SELECT next_number FROM receipt_counter WHERE singleton = TRUE`,
+    );
+    const firstNumber = Number(counterBefore.rows[0].next_number);
+    const responses = await Promise.all(units.map((unitId) =>
+      request(app)
+        .post(`/api/logements/${unitId}/attribution`)
+        .set('Authorization', `Bearer ${adminSession}`)
+        .send({
+          locataireId: tenantId,
+          bail: {
+            dateEntree: '2033-01-01',
+            loyerConvenu: 50000,
+            moisCaution: 1,
+            montantCaution: 50000,
+            moisAvance: 0,
+            montantAvance: 0,
+            fraisEntree: 0,
+          },
+          modeVersementEntree: 'SEPARE',
+        }),
+    ));
+
+    expect(responses.every((response) => response.status === 201)).toBe(true);
+    const numbers = responses
+      .map((response) => response.body.quittances?.[0]?.numero)
+      .filter((number): number is number => Number.isInteger(number))
+      .sort((a, b) => a - b);
+    expect(numbers).toHaveLength(20);
+    expect(new Set(numbers).size).toBe(20);
+    expect(numbers[0]).toBe(firstNumber);
+    expect(numbers[19] - numbers[0]).toBe(19);
+    const stored = await pool.query<{ occupied: number; leases: number }>(
+      `SELECT
+         (SELECT COUNT(*)::int FROM units WHERE id = ANY($1::bigint[]) AND status = 'OCCUPE') AS occupied,
+         (SELECT COUNT(*)::int FROM leases WHERE unit_id = ANY($1::bigint[]) AND status = 'ACTIF') AS leases`,
+      [units],
+    );
+    expect(stored.rows[0].occupied).toBe(20);
+    expect(stored.rows[0].leases).toBe(20);
+  }, 30000);
+
+  it('refuse attribution et libération à un rôle sans droit locataires', async () => {
+    const app = createApp(pool);
+    const unitId = await createVacantUnit('droits', 100000);
+    const assignment = await request(app)
+      .post(`/api/logements/${unitId}/attribution`)
+      .set('Authorization', `Bearer ${agentSession}`)
+      .send({
+        locataireId: tenantId,
+        bail: {
+          dateEntree: '2034-01-01',
+          loyerConvenu: 100000,
+          moisCaution: 0,
+          montantCaution: 0,
+          moisAvance: 0,
+          montantAvance: 0,
+          fraisEntree: 0,
+        },
+      });
+    expect(assignment.status).toBe(403);
+    const release = await request(app)
+      .post(`/api/logements/${unitId}/liberation`)
+      .set('Authorization', `Bearer ${agentSession}`)
+      .send({ dateSortie: '2034-01-31' });
+    expect(release.status).toBe(403);
   });
 });

@@ -11,6 +11,7 @@ import {
   requirePermission,
   withinPropertyScope,
 } from '../security/auth.js';
+import { assignUnit, releaseUnit } from '../services/unitLifecycle.js';
 
 const PageSchema = z.object({
   page: z.coerce.number().int().positive().default(1),
@@ -82,6 +83,65 @@ const LeaseSchema = z.object({
   advanceAmount: z.number().int().nonnegative(),
   entryFee: z.number().int().nonnegative(),
 });
+const AssignmentTenantSchema = z.object({
+  nom: z.string().trim().min(1).max(160),
+  prenom: z.string().trim().min(1).max(160),
+  telephone: z.string().trim().min(1).max(40),
+  telephoneSecondaire: z.string().trim().max(40).optional(),
+  typeIdentite: z.enum(['CNI', 'Passeport', 'Attestation']),
+  numeroIdentite: z.string().trim().min(1).max(100),
+  dateExpirationPiece: z.iso.date().optional(),
+  dateDelivrancePiece: z.iso.date().optional(),
+  profession: z.string().trim().max(120).optional(),
+});
+const AssignmentTermsSchema = z.object({
+  dateEntree: z.iso.date(),
+  dateSortie: z.iso.date().optional(),
+  loyerConvenu: z.number().int().positive(),
+  moisCaution: z.number().int().nonnegative(),
+  montantCaution: z.number().int().nonnegative().optional(),
+  moisAvance: z.number().int().nonnegative(),
+  montantAvance: z.number().int().nonnegative().optional(),
+  fraisEntree: z.number().int().nonnegative().optional(),
+});
+const EntryFeeSplitSchema = z.object({
+  nombreParties: z.union([z.literal(2), z.literal(3)]),
+  partDemarcheur: z.number().int().nonnegative(),
+  partProprietaire: z.number().int().nonnegative(),
+  partEntreprise: z.number().int().nonnegative().optional(),
+});
+const UnitAssignmentSchema = z.object({
+  candidatId: z.number().int().positive().optional(),
+  locataireId: z.number().int().positive().optional(),
+  nouveauLocataire: AssignmentTenantSchema.optional(),
+  bail: AssignmentTermsSchema,
+  modeVersementEntree: z.enum(['COMBINE', 'SEPARE']).optional(),
+  motifsQuittancesEntree: z.object({
+    combinee: z.string().trim().max(500).optional(),
+    caution: z.string().trim().max(500).optional(),
+    avance: z.string().trim().max(500).optional(),
+  }).optional(),
+  fraisEntreeSplit: EntryFeeSplitSchema.optional(),
+  dureeMoisDefaut: z.number().int().positive().max(120).optional(),
+});
+const UnitReleaseSchema = z.object({
+  dateSortie: z.iso.date().optional(),
+  endDate: z.iso.date().optional(),
+  loyerDemande: z.number().int().nonnegative().optional(),
+  travauxRemiseEnEtat: z.object({
+    description: z.string().trim().max(1000).optional(),
+    montant: z.number().int().nonnegative(),
+    date: z.iso.date().optional(),
+    accordProprietaire: z.boolean().optional(),
+    justificatifs: z.array(z.string().trim().max(1000)).optional(),
+  }).optional(),
+  etatDesLieuxSortie: z.object({
+    type: z.enum(['ENTREE', 'SORTIE']).optional(),
+    date: z.iso.date().optional(),
+    observations: z.string().trim().max(4000).optional(),
+    photos: z.array(z.string().trim().max(2000)).optional(),
+  }).optional(),
+});
 
 function withAliases(
   value: unknown,
@@ -148,10 +208,11 @@ async function insertRentDueDates(
     const dueMonth = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + offset, 1));
     const year = dueMonth.getUTCFullYear();
     const month = dueMonth.getUTCMonth() + 1;
+    const dueDate = `${year}-${String(month).padStart(2, '0')}-${String(paymentDay).padStart(2, '0')}`;
     await client.query(
       `INSERT INTO due_dates (lease_id, month, year, amount, due_date, status)
-       VALUES ($1, $2, $3, $4, make_date($3, $2, $5), 'A_ECHOIR')`,
-      [leaseId, month, year, rent, paymentDay],
+       VALUES ($1, $2, $3, $4, $5::date, 'A_ECHOIR')`,
+      [leaseId, month, year, rent, dueDate],
     );
   }
 }
@@ -421,6 +482,30 @@ export function createCoreRouter(pool: DatabasePool): Router {
     response.status(201).json({ data: result });
   });
 
+  router.post(['/logements/:id/attribution', '/units/:id/attribution'], requirePermission('LOCATAIRES', 'MODIFICATION'), async (request, response) => {
+    const unitId = z.coerce.number().int().positive().parse(request.params.id);
+    const raw = request.body as Record<string, unknown>;
+    const bail = raw.bail as Record<string, unknown> | undefined;
+    const input = UnitAssignmentSchema.parse({
+      ...raw,
+      modeVersementEntree: raw.modeVersementEntree ?? bail?.modeVersementEntree,
+      fraisEntreeSplit: raw.fraisEntreeSplit ?? bail?.fraisEntreeSplit,
+    });
+    const result = await withTransaction(pool, (client) => assignUnit(client, request.auth!, unitId, input));
+    response.status(201).json(result);
+  });
+
+  router.post(['/logements/:id/liberation', '/units/:id/liberation'], requirePermission('LOCATAIRES', 'MODIFICATION'), async (request, response) => {
+    const unitId = z.coerce.number().int().positive().parse(request.params.id);
+    const input = UnitReleaseSchema.parse(request.body);
+    const result = await withTransaction(pool, (client) => releaseUnit(client, request.auth!, {
+      ...input,
+      dateSortie: input.dateSortie ?? input.endDate,
+      unitId,
+    }));
+    response.json(result);
+  });
+
   router.post(['/leases/:id/renew', '/baux/:id/renouvellement'], requirePermission('LOCATAIRES', 'MODIFICATION'), async (request, response) => {
     const leaseId = z.coerce.number().int().positive().parse(request.params.id);
     const { endDate } = z.object({ endDate: z.iso.date() }).parse(request.body);
@@ -461,26 +546,13 @@ export function createCoreRouter(pool: DatabasePool): Router {
 
   router.post(['/leases/:id/close', '/baux/:id/cloture'], requirePermission('LOCATAIRES', 'MODIFICATION'), async (request, response) => {
     const leaseId = z.coerce.number().int().positive().parse(request.params.id);
-    const { endDate } = z.object({ endDate: z.iso.date().optional() }).parse(request.body);
-    const result = await withTransaction(pool, async (client) => {
-      const { rows } = await client.query<{ id: number; unit_id: number; property_id: number; status: string }>(
-        `SELECT l.id, l.unit_id, u.property_id, l.status FROM leases l
-         JOIN units u ON u.id = l.unit_id WHERE l.id = $1 FOR UPDATE OF l`,
-        [leaseId],
-      );
-      const lease = rows[0];
-      if (!lease) throw new ApiError(404, 'NOT_FOUND', 'Bail introuvable.');
-      if (!withinPropertyScope(request.auth!, lease.property_id)) {
-        throw new ApiError(403, 'FORBIDDEN', 'Ce bail est hors du périmètre autorisé.');
-      }
-      if (lease.status !== 'ACTIF') throw new ApiError(409, 'LEASE_NOT_ACTIVE', 'Le bail est déjà clôturé.');
-      const closingDate = endDate ?? new Date().toISOString().slice(0, 10);
-      await client.query("UPDATE leases SET status = 'TERMINE', end_date = $1 WHERE id = $2", [closingDate, leaseId]);
-      await client.query("UPDATE units SET status = 'VACANT', release_date = $1 WHERE id = $2", [closingDate, lease.unit_id]);
-      await audit(client, request.auth!.userId, `${request.auth!.firstName} ${request.auth!.name}`, 'CLOTURE', 'leases', leaseId, { endDate: closingDate });
-      return { id: leaseId, status: 'TERMINE', endDate: closingDate };
-    });
-    response.json({ data: result });
+    const input = UnitReleaseSchema.parse(request.body);
+    const result = await withTransaction(pool, (client) => releaseUnit(client, request.auth!, {
+      ...input,
+      dateSortie: input.dateSortie ?? input.endDate,
+      leaseId,
+    }));
+    response.json(result);
   });
 
   return router;

@@ -75,6 +75,7 @@ export const UnitAttributionDrawer: React.FC<UnitAttributionDrawerProps> = ({
   const [partProprietaire, setPartProprietaire] = useState(30000);
   const [partEntreprise, setPartEntreprise] = useState(0);
   const [confirmation, setConfirmation] = useState(false);
+  const [soumission, setSoumission] = useState(false);
 
   const peutAttribuer = verifierDroit(state.currentUser, 'VACANTS', 'MODIFICATION');
   const vacantUnits = useMemo(
@@ -160,6 +161,7 @@ export const UnitAttributionDrawer: React.FC<UnitAttributionDrawerProps> = ({
     setPartProprietaire((unit?.loyerMensuel ?? 60000) - Math.floor((unit?.loyerMensuel ?? 60000) / 2));
     setPartEntreprise(0);
     setConfirmation(false);
+    setSoumission(false);
   }, [open, defaultLogementId, defaultCandidatId]);
 
   useEffect(() => {
@@ -235,9 +237,9 @@ export const UnitAttributionDrawer: React.FC<UnitAttributionDrawerProps> = ({
     setStep((current) => Math.min(3, current + 1));
   };
 
-  const handleSubmit = () => {
-    if (!confirmation) {
-      toast.error("Confirmez explicitement l'attribution.");
+  const handleSubmit = async () => {
+    if (!confirmation || soumission) {
+      if (!confirmation) toast.error("Confirmez explicitement l'attribution.");
       return;
     }
     const pieceAttribution = validationPiece.ok ? validationPiece.data : null;
@@ -246,54 +248,59 @@ export const UnitAttributionDrawer: React.FC<UnitAttributionDrawerProps> = ({
       toast.error('Vérifiez les informations de la pièce d’identité.');
       return;
     }
-    const result = attribuerLogement({
-      logementId,
-      candidatId: tenantMode === 'CANDIDAT' ? candidatId : undefined,
-      locataireId: tenantMode === 'EXISTANT' ? locataireId : undefined,
-      nouveauLocataire:
-        tenantMode === 'NOUVEAU' && pieceAttribution
-          ? {
-              nom: nouveauLocataire.nom,
-              prenom: nouveauLocataire.prenom,
-              telephone: nouveauLocataire.telephone,
-              telephoneSecondaire: nouveauLocataire.telephoneSecondaire || undefined,
-              typeIdentite: pieceAttribution.typeIdentite,
-              numeroIdentite: pieceAttribution.numeroIdentite,
-              dateExpirationPiece: pieceAttribution.dateExpirationPiece,
-              dateDelivrancePiece: pieceAttribution.dateDelivrancePiece,
-              profession: nouveauLocataire.profession || undefined,
-            }
-          : undefined,
-      bail: {
-        dateEntree,
-        dateSortie,
-        loyerConvenu,
-        moisCaution,
-        montantCaution,
-        moisAvance,
-        montantAvance,
-        fraisEntree,
-      },
-      modeVersementEntree,
-      fraisEntreeSplit: {
-        nombreParties,
-        partDemarcheur,
-        partProprietaire,
-        partEntreprise: nombreParties === 3 ? partEntreprise : undefined,
-      },
-    });
-    if (!result.success) {
-      toast.error(result.message ?? "L'attribution n'a pas pu être enregistrée.");
-      return;
+    setSoumission(true);
+    try {
+      const result = await attribuerLogement({
+        logementId,
+        candidatId: tenantMode === 'CANDIDAT' ? candidatId : undefined,
+        locataireId: tenantMode === 'EXISTANT' ? locataireId : undefined,
+        nouveauLocataire:
+          tenantMode === 'NOUVEAU' && pieceAttribution
+            ? {
+                nom: nouveauLocataire.nom,
+                prenom: nouveauLocataire.prenom,
+                telephone: nouveauLocataire.telephone,
+                telephoneSecondaire: nouveauLocataire.telephoneSecondaire || undefined,
+                typeIdentite: pieceAttribution.typeIdentite,
+                numeroIdentite: pieceAttribution.numeroIdentite,
+                dateExpirationPiece: pieceAttribution.dateExpirationPiece,
+                dateDelivrancePiece: pieceAttribution.dateDelivrancePiece,
+                profession: nouveauLocataire.profession || undefined,
+              }
+            : undefined,
+        bail: {
+          dateEntree,
+          dateSortie,
+          loyerConvenu,
+          moisCaution,
+          montantCaution,
+          moisAvance,
+          montantAvance,
+          fraisEntree,
+        },
+        modeVersementEntree,
+        fraisEntreeSplit: {
+          nombreParties,
+          partDemarcheur,
+          partProprietaire,
+          partEntreprise: nombreParties === 3 ? partEntreprise : undefined,
+        },
+      });
+      if (!result.success) {
+        toast.error(result.message ?? "L'attribution n'a pas pu être enregistrée.");
+        return;
+      }
+      setResult({
+        bail: result.bail,
+        logement: result.logement,
+        locataire: result.locataire,
+        quittances: result.quittances,
+      });
+      setStep(4);
+      toast.success('Logement attribué ; bail, caution et quittances créés.');
+    } finally {
+      setSoumission(false);
     }
-    setResult({
-      bail: result.bail,
-      logement: result.logement,
-      locataire: result.locataire,
-      quittances: result.quittances,
-    });
-    setStep(4);
-    toast.success('Logement attribué ; bail, caution et quittances créés.');
   };
 
   const openTenantFile = () => {
@@ -527,6 +534,7 @@ export const UnitAttributionDrawer: React.FC<UnitAttributionDrawerProps> = ({
                     variant="primary"
                     onClick={handleSubmit}
                     disabled={!confirmation}
+                    loading={soumission}
                     iconLeft={<Key size={14} />}
                   >
                     Confirmer l&apos;attribution

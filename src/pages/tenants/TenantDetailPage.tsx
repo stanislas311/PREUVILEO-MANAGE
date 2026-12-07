@@ -250,8 +250,8 @@ export const TenantDetailPage: React.FC = () => {
                     {bail.dateSortie ? `, Fin : ${formatDateFR(bail.dateSortie)}` : ''}
                   </div>
                 </div>
-                {!apiConfigured && (
-                  <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  {!apiConfigured && (
                     <button
                       type="button"
                       onClick={() => setShowRentRevision(true)}
@@ -259,21 +259,21 @@ export const TenantDetailPage: React.FC = () => {
                     >
                       Modifier le loyer →
                     </button>
-                    {verifierDroit(state.currentUser, 'LOCATAIRES', 'MODIFICATION') && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        iconLeft={<LogOut size={14} />}
-                        onClick={() => {
-                          setLiberationLogementId(bail.logementId);
-                          setShowLiberation(true);
-                        }}
-                      >
-                        Libérer le logement
-                      </Button>
-                    )}
-                  </div>
-                )}
+                  )}
+                  {verifierDroit(state.currentUser, 'LOCATAIRES', 'MODIFICATION') && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      iconLeft={<LogOut size={14} />}
+                      onClick={() => {
+                        setLiberationLogementId(bail.logementId);
+                        setShowLiberation(true);
+                      }}
+                    >
+                      Libérer le logement
+                    </Button>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="space-y-2">
@@ -592,14 +592,12 @@ export const TenantDetailPage: React.FC = () => {
           locataireNom={`${tenant.nom} ${tenant.prenom}`}
         />
       )}
-      {!apiConfigured && (
-        <UnitLiberationDrawer
-          open={showLiberation}
-          onOpenChange={setShowLiberation}
-          logementId={liberationLogementId}
-          permission="LOCATAIRES"
-        />
-      )}
+      <UnitLiberationDrawer
+        open={showLiberation}
+        onOpenChange={setShowLiberation}
+        logementId={liberationLogementId}
+        permission="LOCATAIRES"
+      />
     </div>
   );
 };

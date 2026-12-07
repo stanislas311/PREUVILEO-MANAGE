@@ -55,6 +55,7 @@ export const UnitLiberationDrawer: React.FC<UnitLiberationDrawerProps> = ({
   );
   const [accordProprietaire, setAccordProprietaire] = useState(false);
   const [confirmation, setConfirmation] = useState(false);
+  const [soumission, setSoumission] = useState(false);
   const [impayesReconnus, setImpayesReconnus] = useState(false);
   const [result, setResult] = useState<LiberationResult | null>(null);
 
@@ -108,6 +109,7 @@ export const UnitLiberationDrawer: React.FC<UnitLiberationDrawerProps> = ({
     setConfirmation(false);
     setImpayesReconnus(false);
     setResult(null);
+    setSoumission(false);
   }, [open, logementId]);
 
   const dateValide =
@@ -125,11 +127,12 @@ export const UnitLiberationDrawer: React.FC<UnitLiberationDrawerProps> = ({
   const confirmationValide =
     confirmation && (!impayes.existe || impayesReconnus);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!logement || !bail) {
       toast.error('Aucun bail actif à libérer pour ce logement.');
       return;
     }
+    if (soumission) return;
     if (!dateValide) {
       toast.error('La date de sortie doit être valide et postérieure à l’entrée.');
       return;
@@ -151,42 +154,47 @@ export const UnitLiberationDrawer: React.FC<UnitLiberationDrawerProps> = ({
       return;
     }
 
-    const liberation = libererLogement({
-      logementId: logement.id,
-      dateSortie,
-      loyerDemande,
-      travauxRemiseEnEtat:
-        travauxMontant > 0
-          ? {
-              description: travauxDescription,
-              montant: travauxMontant,
-              date: dateSortie,
-              accordProprietaire,
-              justificatifs: ['État des lieux de sortie'],
-            }
-          : undefined,
-      etatDesLieuxSortie: {
-        date: dateSortie,
-        observations: observations.trim(),
-      },
-    });
+    setSoumission(true);
+    try {
+      const liberation = await libererLogement({
+        logementId: logement.id,
+        dateSortie,
+        loyerDemande,
+        travauxRemiseEnEtat:
+          travauxMontant > 0
+            ? {
+                description: travauxDescription,
+                montant: travauxMontant,
+                date: dateSortie,
+                accordProprietaire,
+                justificatifs: ['État des lieux de sortie'],
+              }
+            : undefined,
+        etatDesLieuxSortie: {
+          date: dateSortie,
+          observations: observations.trim(),
+        },
+      });
 
-    if (!liberation.success) {
-      toast.error(liberation.message ?? "La libération n'a pas pu être enregistrée.");
-      return;
+      if (!liberation.success) {
+        toast.error(liberation.message ?? "La libération n'a pas pu être enregistrée.");
+        return;
+      }
+
+      setResult({
+        bail: liberation.bail,
+        logement: liberation.logement,
+        caution: liberation.caution,
+        montantRestitue: liberation.montantRestitue,
+        travauxDeduits: liberation.travauxDeduits,
+        travauxRemiseEnEtat: liberation.travauxRemiseEnEtat,
+        impayesSortie: liberation.impayesSortie,
+        alerteImpayes: liberation.alerteImpayes,
+      });
+      toast.success('Logement libéré ; le bail est clôturé et le logement devient vacant.');
+    } finally {
+      setSoumission(false);
     }
-
-    setResult({
-      bail: liberation.bail,
-      logement: liberation.logement,
-      caution: liberation.caution,
-      montantRestitue: liberation.montantRestitue,
-      travauxDeduits: liberation.travauxDeduits,
-      travauxRemiseEnEtat: liberation.travauxRemiseEnEtat,
-      impayesSortie: liberation.impayesSortie,
-      alerteImpayes: liberation.alerteImpayes,
-    });
-    toast.success('Logement libéré ; le bail est clôturé et le logement devient vacant.');
   };
 
   return (
@@ -406,6 +414,7 @@ export const UnitLiberationDrawer: React.FC<UnitLiberationDrawerProps> = ({
                   !travauxValides ||
                   !confirmationValide
                 }
+                loading={soumission}
                 iconLeft={<Key size={14} />}
               >
                 Confirmer la libération
