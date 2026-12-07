@@ -14,3 +14,5 @@ backend/.env
 backend/dist/
 
 backend/uploads/
+
+backend/storage/
