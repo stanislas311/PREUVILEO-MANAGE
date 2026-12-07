@@ -24,19 +24,19 @@ const TRANCHE_META: Record<
   { niveau: string; dotClass: string }
 > = {
   '1-7': {
-    niveau: 'Retard récent · rappel simple',
+    niveau: 'Retard récent, rappel simple',
     dotClass: 'bg-amber-400',
   },
   '8-30': {
-    niveau: 'Retard modéré · relance active',
+    niveau: 'Retard modéré, relance active',
     dotClass: 'bg-[#FC5A0F]',
   },
   '31-60': {
-    niveau: 'Retard important · mise en demeure',
+    niveau: 'Retard important, mise en demeure',
     dotClass: 'bg-red-600 dark:bg-red-500',
   },
   'plus-60': {
-    niveau: 'Retard critique · contentieux',
+    niveau: 'Retard critique, contentieux',
     dotClass: 'bg-red-900 dark:bg-rose-600',
   },
 };
@@ -65,7 +65,7 @@ export const ImpayesAncienneteCard: React.FC<ImpayesAncienneteCardProps> = ({
             Impayés par ancienneté
           </CardTitle>
           <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">
-            Classement des loyers en retard du plus récent au plus urgent · cliquez sur une tranche pour agir
+            Classement des loyers en retard du plus récent au plus urgent, cliquez sur une tranche pour agir
           </p>
         </div>
         <div
@@ -77,7 +77,7 @@ export const ImpayesAncienneteCard: React.FC<ImpayesAncienneteCardProps> = ({
         >
           {!hasImpayes && <CheckCircle2 size={14} />}
           {hasImpayes
-            ? `${formatFCFA(totalMontant)} dus · ${formatEcheancesCount(totalEcheances)}`
+            ? `${formatFCFA(totalMontant)} dus, ${formatEcheancesCount(totalEcheances)}`
             : 'Aucun impayé'}
         </div>
       </CardHeader>
@@ -106,7 +106,7 @@ export const ImpayesAncienneteCard: React.FC<ImpayesAncienneteCardProps> = ({
                       (d) =>
                         `${d.locataireNom} (${d.logementDesignation}, ${d.joursRetard} j) : ${formatFCFA(d.resteDu)}`
                     )
-                    .join(' · ')
+                    .join(', ')
                 : 'Aucune échéance en retard sur cette tranche';
 
             return (
@@ -173,7 +173,7 @@ export const ImpayesAncienneteCard: React.FC<ImpayesAncienneteCardProps> = ({
                             : 'font-normal text-slate-400 dark:text-slate-500'
                         }`}
                       >
-                        {formatFCFA(tranche.montant)} · {formatEcheancesCount(tranche.nombreEcheances)}
+                        {formatFCFA(tranche.montant)}, {formatEcheancesCount(tranche.nombreEcheances)}
                       </span>
                       {hasTrancheImpayes && (
                         <span className="shrink-0 whitespace-nowrap rounded-md bg-slate-200/80 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
@@ -192,7 +192,7 @@ export const ImpayesAncienneteCard: React.FC<ImpayesAncienneteCardProps> = ({
                         >
                           <Clock size={11} className="shrink-0 text-slate-400" />
                           <span className="font-medium">{d.locataireNom}</span>
-                          <span className="text-slate-400">({d.logementDesignation} · {d.joursRetard}j)</span>
+                          <span className="text-slate-400">({d.logementDesignation}, {d.joursRetard}j)</span>
                           <span className="font-semibold tabular-nums text-red-600 dark:text-red-400">
                             {formatFCFA(d.resteDu)}
                           </span>
@@ -213,7 +213,7 @@ export const ImpayesAncienneteCard: React.FC<ImpayesAncienneteCardProps> = ({
                     className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 w-max min-w-0 max-w-xs -translate-x-1/2"
                   >
                     <div className="mb-1 font-semibold text-slate-900 dark:text-white">
-                      {tranche.name} · {partTotal} % du total
+                      {tranche.name}, {partTotal} % du total
                     </div>
                     <ul className="space-y-1">
                       {tranche.details.map((d) => (
@@ -222,7 +222,7 @@ export const ImpayesAncienneteCard: React.FC<ImpayesAncienneteCardProps> = ({
                           className="flex items-center justify-between gap-3"
                         >
                           <span className="truncate">
-                            {d.locataireNom} ·{' '}
+                            {d.locataireNom}, {' '}
                             <span className="font-medium text-slate-900 dark:text-white">
                               {d.logementDesignation} ({d.joursRetard}j)
                             </span>

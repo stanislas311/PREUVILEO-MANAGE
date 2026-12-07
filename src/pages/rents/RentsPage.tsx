@@ -34,6 +34,7 @@ export const RentsPage: React.FC = () => {
     annulerQuittance,
     genererDuplicataQuittance,
     chargerPaiements,
+    chargerEcheances,
   } = useAppStore();
 
   const dateRef = state.config.dateReferenceSimulation;
@@ -53,7 +54,10 @@ export const RentsPage: React.FC = () => {
     void chargerPaiements().catch((error: unknown) =>
       toast.error(error instanceof Error ? error.message : 'Chargement des paiements impossible')
     );
-  }, [chargerPaiements]);
+    void chargerEcheances().catch((error: unknown) =>
+      toast.error(error instanceof Error ? error.message : 'Chargement des échéances impossible')
+    );
+  }, [chargerPaiements, chargerEcheances]);
 
   const echeancesMois = useMemo(
     () => state.echeances.filter((e) => e.mois === mois && e.annee === annee),
@@ -164,7 +168,7 @@ export const RentsPage: React.FC = () => {
     <div className="rentila-page">
       <PageHeader
         title="Loyers & Encaissements"
-        subtitle={`${formatMoisAnnee(mois, annee)} · ${rows.length} logements · ${formatFCFA(totals.encaisse)} encaissés`}
+        subtitle={`${rows.length} logements`}
         actions={
           <Button
             variant="accent"
@@ -371,7 +375,7 @@ export const RentsPage: React.FC = () => {
                         <td className="px-4 py-2.5 text-slate-700 dark:text-slate-300">
                           {locataire
                             ? `${locataire.prenom} ${locataire.nom}`
-                            : '—'}
+                            : 'Non renseigné'}
                         </td>
                         <td className="px-4 py-2.5 text-right tabular-nums font-medium text-slate-900 dark:text-white">
                           {formatFCFA(e.montant)}
@@ -437,7 +441,7 @@ export const RentsPage: React.FC = () => {
                           {q.dateEmission.split('-').reverse().join('/')}
                         </td>
                         <td className="px-4 py-2.5">
-                          {loc ? `${loc.prenom} ${loc.nom}` : '—'}
+                          {loc ? `${loc.prenom} ${loc.nom}` : 'Non renseigné'}
                         </td>
                         <td className="px-4 py-2.5 text-slate-600">{q.periodeCouverte}</td>
                         <td className="px-4 py-2.5 text-right tabular-nums font-medium">
@@ -506,7 +510,7 @@ export const RentsPage: React.FC = () => {
               const propriete = logement
                 ? state.proprietes.find((item) => item.id === logement.proprieteId)
                 : undefined;
-              return `Loyer ${articlePeriode}${periode} · ${
+              return `Loyer ${articlePeriode}${periode}, ${
                 propriete?.nom ?? ''
               }, ${logement?.designation ?? ''}`;
             })()}
@@ -534,7 +538,7 @@ export const RentsPage: React.FC = () => {
         isOpen={cancelPaymentId != null}
         onClose={() => setCancelPaymentId(null)}
         title="Annuler le paiement"
-        subtitle="Motif obligatoire · les échéances retrouvent leur état"
+        subtitle="Un motif est obligatoire. Les échéances retrouvent leur état initial."
         footer={
           <>
             <Button variant="outline" onClick={() => setCancelPaymentId(null)}>

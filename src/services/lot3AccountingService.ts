@@ -54,8 +54,8 @@ export function correctFrozenMonthTotals(
     ok: true,
     closure: updatedClosure,
     auditDetails:
-      `${closure.mois}/${closure.annee} · ${trimmedReason} · ` +
-      `avant ${before.attendu}/${before.encaisse}/${before.reste} · ` +
+      `${closure.mois}/${closure.annee}, ${trimmedReason}, ` +
+      `avant ${before.attendu}/${before.encaisse}/${before.reste}, ` +
       `après ${totals.attendu}/${totals.encaisse}/${totals.reste}`,
   };
 }

@@ -102,7 +102,7 @@ export const PropertyAssignmentModal: React.FC<PropertyAssignmentModalProps> = (
                     {prop.nom}
                   </div>
                   <div className="text-xs text-slate-500">
-                    {prop.localite} · {prop.code}
+                    {prop.localite}, {prop.code}
                   </div>
                 </div>
               </label>

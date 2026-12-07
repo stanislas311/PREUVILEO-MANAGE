@@ -181,15 +181,15 @@ export function creerClasseurRapportEntreprise(
 
   // Bloc 1 : Identité officielle de l'agence
   pushMergedRow(
-    `${agence.nomAgence} — ${agence.activitesAgence}`,
+    `${agence.nomAgence}, ${agence.activitesAgence}`,
     24
   );
   pushMergedRow(
-    `${agence.adresseAgence} · ${agence.localite} · Tél. : ${agence.telephoneAgence} · E-mail : ${agence.emailAgence}`,
+    `${agence.adresseAgence}, ${agence.localite}, Tél. : ${agence.telephoneAgence}, E-mail : ${agence.emailAgence}`,
     19
   );
   pushMergedRow(
-    `CC N° ${agence.ccAgence} · RCCM : ${agence.rccmAgence} · Édité le ${dateEdition} par ${auteur}`,
+    `CC N° ${agence.ccAgence}, RCCM : ${agence.rccmAgence}, Édité le ${dateEdition} par ${auteur}`,
     19
   );
   aoa.push([]);
@@ -273,7 +273,7 @@ export function creerClasseurRapportEntreprise(
   aoa.push([]);
   rowHeights.push({ hpt: 12 });
   pushMergedRow(
-    `Document généré localement par PREUVILEO-MANAGE · ${agence.nomAgence} (${agence.localite})`,
+    `Document généré localement par PREUVILEO-MANAGE, ${agence.nomAgence} (${agence.localite})`,
     18
   );
 

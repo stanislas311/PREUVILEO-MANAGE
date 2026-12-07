@@ -23,6 +23,8 @@ import type {
   ImportBatch,
   Candidat,
   EncaissementVisite,
+  HostStatus,
+  SettingsSnapshot,
 } from '@/types';
 
 export interface MoisCloture {
@@ -35,6 +37,11 @@ export interface MoisCloture {
 
 export interface AppState {
   config: ConfigurationApp;
+  settingsLoaded?: boolean;
+  settings?: SettingsSnapshot;
+  settingsLoading?: boolean;
+  settingsError?: string | null;
+  hostStatus?: HostStatus;
   currentUser: Utilisateur | null;
   isLocked: boolean;
   activeScreen: string;

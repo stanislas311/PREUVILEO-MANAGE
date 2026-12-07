@@ -75,7 +75,7 @@ export const OwnerModalForm: React.FC<OwnerModalFormProps> = ({
             onChange={(e) => setEstRamiaGroup(e.target.checked)}
             className="h-3.5 w-3.5 rounded border-slate-300 text-[#0071D7] focus:ring-[#0071D7]"
           />
-          Patrimoine propre RAMIA GROUP (sans commission)
+          Patrimoine propre de l&apos;agence (sans commission)
         </label>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -114,7 +114,7 @@ export const OwnerModalForm: React.FC<OwnerModalFormProps> = ({
           label="Adresse géographique / Boîte postale"
           value={adresse}
           onChange={(e) => setAdresse(e.target.value)}
-          placeholder="ex: Bonoua, Quartier Résidentiel, BP 12"
+          placeholder="ex: Quartier Résidentiel, BP 12"
         />
 
         <Input

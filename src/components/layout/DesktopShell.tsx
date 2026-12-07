@@ -43,7 +43,7 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
             Application fermée
           </h1>
           <p className="mt-1 text-[14px] text-slate-400">
-            PREUVILEO-MANAGE · RAMIA GROUP SARLU
+            PREUVILEO-MANAGE
           </p>
         </div>
         <Button variant="accent" onClick={() => setIsClosed(false)}>

@@ -4,12 +4,13 @@ import {
   SEED_LOGEMENTS,
   SEED_PROPRIETES,
 } from '@/data/seedData';
-import { DEFAULT_CONFIG } from '@/config/appConfig';
 import {
   activateLease,
   ensureEcheancesForMonth,
   generateEcheancesForBail,
 } from '@/services/leaseService';
+
+const TEST_INITIAL_RECEIPT_NUMBER = 4522;
 
 describe('Lot 2 — Création de bail (US-018 / US-030 / US-032)', () => {
   const vacant = SEED_LOGEMENTS.find((l) => l.statut === 'VACANT')!;
@@ -41,7 +42,7 @@ describe('Lot 2 — Création de bail (US-018 / US-030 / US-032)', () => {
       },
       modeVersementEntree: 'COMBINE',
       utilisateurId: 1,
-      prochainNumeroQuittance: DEFAULT_CONFIG.prochainNumeroQuittance,
+      prochainNumeroQuittance: TEST_INITIAL_RECEIPT_NUMBER,
       nextBailId: 100,
       nextEcheanceId: 1000,
       nextPaiementId: 200,
@@ -65,10 +66,10 @@ describe('Lot 2 — Création de bail (US-018 / US-030 / US-032)', () => {
     expect(res.paiements).toHaveLength(1);
     expect(res.paiements[0].montant).toBe(loyer * 4);
     expect(res.quittances).toHaveLength(1);
-    expect(res.quittances[0].numero).toBe(DEFAULT_CONFIG.prochainNumeroQuittance);
+    expect(res.quittances[0].numero).toBe(TEST_INITIAL_RECEIPT_NUMBER);
     expect(res.quittances[0].montant).toBe(loyer * 4);
     expect(res.quittances[0].motif).toContain('Avance 2 mois + Caution 2 mois');
-    expect(res.prochainNumeroQuittance).toBe(DEFAULT_CONFIG.prochainNumeroQuittance + 1);
+    expect(res.prochainNumeroQuittance).toBe(TEST_INITIAL_RECEIPT_NUMBER + 1);
 
     const firstTwo = res.echeances.slice(0, 2);
     expect(firstTwo.every((e) => e.statut === 'SOLDEE' && e.resteDu === 0)).toBe(true);

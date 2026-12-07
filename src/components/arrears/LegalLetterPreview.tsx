@@ -52,7 +52,7 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
     <Modal
       isOpen
       onClose={onClose}
-      title={`${type === 'SOMMATION' ? 'Sommation de payer' : 'Mise en demeure'} · Réf. ${refCourrier}`}
+      title={`${type === 'SOMMATION' ? 'Sommation de payer' : 'Mise en demeure'}, Réf. ${refCourrier}`}
       maxWidth="max-w-4xl"
       showCloseButton={false}
       bodyClassName="bg-slate-100/80 p-4 sm:p-6 md:p-8 dark:bg-slate-950/80 print:overflow-visible print:bg-white print:p-0"
@@ -64,10 +64,10 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
             </div>
             <div>
               <h2 className="text-[16px] font-semibold text-slate-900 dark:text-white">
-                {type === 'SOMMATION' ? 'Sommation de payer' : 'Mise en demeure'} · Réf. {refCourrier}
+                {type === 'SOMMATION' ? 'Sommation de payer' : 'Mise en demeure'}, Réf. {refCourrier}
               </h2>
               <p className="text-[12px] text-slate-500">
-                Locataire : {locataire.prenom} {locataire.nom} · Logement : {logement.designation}
+                Locataire : {locataire.prenom} {locataire.nom}, Logement : {logement.designation}
               </p>
             </div>
           </div>
@@ -126,10 +126,10 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
                       {agence.nomAgence}
                     </div>
                     <div className="text-[11.5px] text-slate-500 dark:text-slate-400">
-                      {agence.adresseAgence} · {agence.localite}
+                      {agence.adresseAgence}, {agence.localite}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      CC N° {agence.ccAgence} · RCCM : {agence.rccmAgence} · Tél. {agence.telephoneAgence}
+                      CC N° {agence.ccAgence}, RCCM : {agence.rccmAgence}, Tél. {agence.telephoneAgence}
                     </div>
                   </div>
                 </div>
@@ -174,10 +174,10 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
                     {locataire.prenom} {locataire.nom}
                   </div>
                   <div className="text-slate-600 dark:text-slate-300 text-[12px]">
-                    Logement : {logement.designation} · {logement.type}
+                    Logement : {logement.designation}, {logement.type}
                   </div>
                   <div className="text-slate-500 text-[12px] dark:text-slate-400">
-                    Tél : {locataire.telephone} {locataire.numeroIdentite ? `· ${locataire.typeIdentite} : ${locataire.numeroIdentite}` : ''}
+                    Tél : {locataire.telephone} {locataire.numeroIdentite ? `, ${locataire.typeIdentite} : ${locataire.numeroIdentite}` : ''}
                   </div>
                 </div>
               </div>
@@ -268,9 +268,9 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
             {/* Zone de signature & cachet */}
             <div className="report-footer-signature mt-10 pt-6 border-t border-slate-200 text-[12px] text-slate-500 dark:border-slate-700 dark:text-slate-400 flex justify-between items-end">
               <div>
-                <div className="text-slate-700 dark:text-slate-300">{agence.nomAgence} · Agence de {agence.localite}</div>
+                <div className="text-slate-700 dark:text-slate-300">{agence.nomAgence}, Agence de {agence.localite}</div>
                 <div className="text-[11px] text-slate-400 dark:text-slate-500">
-                  Pour le compte du propriétaire bailleur · CC {agence.ccAgence} · RCCM {agence.rccmAgence}
+                  Pour le compte du propriétaire bailleur, CC {agence.ccAgence}, RCCM {agence.rccmAgence}
                 </div>
               </div>
               <div className="text-right">

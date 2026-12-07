@@ -11,8 +11,8 @@ interface SettingsRulesFormProps {
   setTauxGestion: (value: number) => void;
   limitePaiement: number;
   setLimitePaiement: (value: number) => void;
-  toleranceRetard: number;
-  setToleranceRetard: (value: number) => void;
+  toleranceRetard: number | null;
+  setToleranceRetard: (value: number | null) => void;
   penaliteActive: boolean;
   setPenaliteActive: (value: boolean) => void;
   tauxPenalite: number;
@@ -77,23 +77,21 @@ export const SettingsRulesForm: React.FC<SettingsRulesFormProps> = ({
           Tolérance avant dossier d&apos;impayé
         </div>
         <p className="mb-3 text-[12px] text-slate-500 dark:text-slate-400">
-          Exemple : {toleranceRetard} jours (env. {Math.round(toleranceRetard / 30)} mois).
+          Laissez vide si la durée n&apos;est pas encore définie.
         </p>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-[160px] flex-1">
-            <Input
-              label="Jours de tolérance"
-              type="number"
-              min={0}
-              max={180}
-              value={toleranceRetard}
-              onChange={(e) => setToleranceRetard(Number(e.target.value))}
-              disabled={!canModifySettings}
-            />
-          </div>
-          <span className="pb-2 text-[12px] text-slate-400">
-            ≈ {Math.round(toleranceRetard / 30)} mois
-          </span>
+        <div className="min-w-[160px] max-w-xs">
+          <Input
+            label="Jours de tolérance"
+            type="number"
+            min={1}
+            max={180}
+            placeholder="À définir"
+            value={toleranceRetard ?? ''}
+            onChange={(e) =>
+              setToleranceRetard(e.target.value === '' ? null : Number(e.target.value))
+            }
+            disabled={!canModifySettings}
+          />
         </div>
       </div>
 

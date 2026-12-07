@@ -6,8 +6,6 @@ import { Card } from '@/components/ui/card';
 import { UnitModalForm } from '@/components/modals/UnitModalForm';
 import { UnitAttributionDrawer } from '@/components/modals/UnitAttributionDrawer';
 import { UnitLiberationDrawer } from '@/components/modals/UnitLiberationDrawer';
-import { PropertyDrawer } from '@/components/modals/PropertyDrawer';
-import { propertyImage } from '@/data/media';
 import { verifierDroit } from '@/utils/permissions';
 import { formatFCFA } from '@/utils/currency';
 import { getStatutLogementDerive } from '@/services/unitLifecycleService';
@@ -17,54 +15,73 @@ import {
   ArrowLeft,
   Plus,
   Key,
-  FileCheck,
   Zap,
   Droplet,
   ExternalLink,
   ChevronRight,
   ShieldCheck,
-  Wrench,
-  Edit3,
   LogOut,
 } from 'lucide-react';
 
 export const PropertyDetailPage: React.FC = () => {
-  const { state, setActiveScreen, addLogement, chargerProprietesEtLogements } = useAppStore();
+  const {
+    state,
+    setActiveScreen,
+    addLogement,
+    chargerProprietaires,
+    chargerProprietesEtLogements,
+    chargerBaux,
+    chargerLocataires,
+  } = useAppStore();
 
-  const propertyId = state.selectedPropertyId || (state.proprietes[0]?.id ?? 1);
+  const propertyId = state.selectedPropertyId;
+  const [isLoading, setIsLoading] = useState(isApiConfigured());
+  const [loadError, setLoadError] = useState<string | null>(
+    isApiConfigured() ? null : 'Connexion au service impossible. Contactez l’administrateur.'
+  );
   useEffect(() => {
     if (!isApiConfigured()) return;
-    void chargerProprietesEtLogements().catch((error: unknown) => {
-      toast.error(error instanceof Error ? error.message : 'Impossible de charger les propriétés via l’API.');
-    });
-  }, [chargerProprietesEtLogements]);
+    void Promise.all([
+      chargerProprietaires(),
+      chargerProprietesEtLogements(),
+      chargerBaux(),
+      chargerLocataires(),
+    ])
+      .then(() => setLoadError(null))
+      .catch(() => {
+        const message = 'Impossible de charger les données de la propriété.';
+        setLoadError(message);
+        toast.error(message);
+      })
+      .finally(() => setIsLoading(false));
+  }, [chargerProprietaires, chargerProprietesEtLogements, chargerBaux, chargerLocataires]);
   const property = state.proprietes.find((p) => p.id === propertyId);
   const owner = property ? state.proprietaires.find((p) => p.id === property.proprietaireId) : null;
-  const mandat = property ? state.mandats.find((m) => m.proprieteId === property.id && m.actif) : null;
 
   const logements = state.logements.filter((l) => l.proprieteId === propertyId);
-  const [activeTab, setActiveTab] = useState<'logements' | 'documents' | 'historique'>('logements');
 
   // Modales
   const [showAddUnit, setShowAddUnit] = useState(false);
   const [showAttribution, setShowAttribution] = useState(false);
-  const [showEditProperty, setShowEditProperty] = useState(false);
   const [selectedUnitForAttribution, setSelectedUnitForAttribution] = useState<number | undefined>();
   const [showLiberation, setShowLiberation] = useState(false);
   const [selectedUnitForLiberation, setSelectedUnitForLiberation] = useState<number | undefined>();
 
-  const peutModifierProprietaires = verifierDroit(
-    state.currentUser,
-    'PROPRIETAIRES',
-    'MODIFICATION'
-  );
   const peutAttribuer = verifierDroit(state.currentUser, 'VACANTS', 'MODIFICATION');
   const peutLiberer = verifierDroit(state.currentUser, 'LOGEMENTS', 'MODIFICATION');
 
+  if (isLoading) {
+    return <div role="status" className="p-8 text-sm text-slate-500">Chargement de la propriété…</div>;
+  }
+  if (loadError) {
+    return <div role="alert" className="p-8 text-sm text-red-600">{loadError}</div>;
+  }
   if (!property) {
     return (
       <div className="p-8">
-        <p className="text-sm text-slate-500 mb-4 dark:text-slate-400">Propriété introuvable.</p>
+        <p className="text-sm text-slate-500 mb-4 dark:text-slate-400">
+          {propertyId ? 'Propriété introuvable.' : 'Aucune propriété sélectionnée.'}
+        </p>
         <Button variant="outline" onClick={() => setActiveScreen('owners')}>
           Retour aux propriétaires
         </Button>
@@ -106,11 +123,9 @@ export const PropertyDetailPage: React.FC = () => {
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 pb-6 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-start gap-4">
             <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-              <img
-                src={property.photoUrl || propertyImage(property.id)}
-                alt={property.nom}
-                className="h-full w-full object-cover"
-              />
+              {property.photoUrl ? (
+                <img src={property.photoUrl} alt={property.nom} className="h-full w-full object-cover" />
+              ) : <div className="h-full w-full bg-slate-100 dark:bg-slate-800" aria-label="Aucune photo enregistrée" />}
             </div>
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2.5 flex-wrap">
@@ -127,7 +142,7 @@ export const PropertyDetailPage: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {property.localite} {property.adresse ? `· ${property.adresse}` : ''} ·{' '}
+                {property.localite} {property.adresse ? `, ${property.adresse}` : ''}, {' '}
                 <span className="font-medium text-slate-700 dark:text-slate-200">{property.nombreLogements} logements prévus</span>{' '}
                 ({logements.length} configurés)
               </p>
@@ -142,15 +157,6 @@ export const PropertyDetailPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 self-stretch lg:self-auto justify-end">
-            {peutModifierProprietaires && (
-              <Button
-                variant="outline"
-                iconLeft={<Edit3 className="h-4 w-4" />}
-                onClick={() => setShowEditProperty(true)}
-              >
-                Modifier la propriété
-              </Button>
-            )}
             {verifierDroit(state.currentUser, 'LOGEMENTS', 'MODIFICATION') && (
               <Button
                 variant="primary"
@@ -171,10 +177,7 @@ export const PropertyDetailPage: React.FC = () => {
               <span>Mandat de gestion</span>
             </div>
             <div className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">
-              {mandat ? `Mandat #${mandat.id} (${mandat.tauxCommission}%)` : 'Gestion directe agence'}
-            </div>
-            <div className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
-              {mandat ? `Échéance au ${mandat.dateFin}` : 'Sans intermédiaire tiers'}
+              Non renseigné
             </div>
           </div>
 
@@ -201,42 +204,13 @@ export const PropertyDetailPage: React.FC = () => {
         </div>
       </Card>
 
-      {/* 4. Onglets de gestion */}
-      <div className="flex items-center gap-6 border-b border-slate-200 dark:border-slate-800">
-        <button
-          onClick={() => setActiveTab('logements')}
-          className={`pb-3 text-sm font-medium transition-colors relative ${
-            activeTab === 'logements'
-              ? 'text-[#0071D7] dark:text-[#7DC4FB] font-semibold border-b-2 border-[#0071D7] dark:border-[#7DC4FB] -mb-[1px]'
-              : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-          }`}
-        >
+      {/* 4. Logements de la propriété */}
+      <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
           Logements ({logements.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('documents')}
-          className={`pb-3 text-sm font-medium transition-colors relative ${
-            activeTab === 'documents'
-              ? 'text-[#0071D7] dark:text-[#7DC4FB] font-semibold border-b-2 border-[#0071D7] dark:border-[#7DC4FB] -mb-[1px]'
-              : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-          }`}
-        >
-          Documents & Contrats
-        </button>
-        <button
-          onClick={() => setActiveTab('historique')}
-          className={`pb-3 text-sm font-medium transition-colors relative ${
-            activeTab === 'historique'
-              ? 'text-[#0071D7] dark:text-[#7DC4FB] font-semibold border-b-2 border-[#0071D7] dark:border-[#7DC4FB] -mb-[1px]'
-              : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-          }`}
-        >
-          Historique des travaux
-        </button>
+        </h2>
       </div>
 
-      {/* 5. Contenu onglet : Logements */}
-      {activeTab === 'logements' && (
         <Card className="rentila-card overflow-hidden border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 shadow-sm rounded-xl">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -325,7 +299,7 @@ export const PropertyDetailPage: React.FC = () => {
                             >
                               Dossier locataire
                             </Button>
-                            {peutLiberer && (
+                            {peutLiberer && !isApiConfigured() && (
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -340,7 +314,7 @@ export const PropertyDetailPage: React.FC = () => {
                             )}
                           </div>
                         ) : (
-                          peutAttribuer && (
+                          peutAttribuer && !isApiConfigured() && (
                             <Button
                               variant="outline"
                               size="sm"
@@ -368,43 +342,6 @@ export const PropertyDetailPage: React.FC = () => {
             </div>
           )}
         </Card>
-      )}
-
-      {/* 6. Contenu onglet : Documents */}
-      {activeTab === 'documents' && (
-        <Card className="rentila-card border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 shadow-sm rounded-xl p-5">
-          <h3 className="rentila-section-title mb-4">Documents numérisés</h3>
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-700/80 dark:bg-slate-800/60">
-              <div className="flex items-center gap-3">
-                <FileCheck className="h-5 w-5 text-[#0071D7] dark:text-[#7DC4FB]" />
-                <div>
-                  <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                    Contrat de mandat de gestion signé
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    Mandat #{mandat?.id || 'Direct'} · Archive locale
-                  </div>
-                </div>
-              </div>
-              <Badge variant="actif">Valide</Badge>
-            </div>
-          </div>
-        </Card>
-      )}
-
-      {/* 7. Contenu onglet : Historique */}
-      {activeTab === 'historique' && (
-        <Card className="rentila-card border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 shadow-sm rounded-xl p-5">
-          <div className="mb-3 flex items-center gap-2">
-            <Wrench className="h-5 w-5 text-slate-500 dark:text-slate-400" />
-            <h3 className="rentila-section-title">Historique des travaux</h3>
-          </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-            Aucun gros travaux consigné sur cette propriété récemment. Les interventions courantes et devis d'artisans sont suivis dans le module Travaux.
-          </p>
-        </Card>
-      )}
 
       {/* Modale ajout logement */}
       {showAddUnit && (
@@ -417,27 +354,23 @@ export const PropertyDetailPage: React.FC = () => {
         />
       )}
 
-      <UnitAttributionDrawer
-        open={showAttribution}
-        onOpenChange={setShowAttribution}
-        defaultLogementId={selectedUnitForAttribution}
-      />
-
-      <UnitLiberationDrawer
-        open={showLiberation}
-        onOpenChange={setShowLiberation}
-        logementId={selectedUnitForLiberation}
-        permission="LOGEMENTS"
-      />
-
-      {/* Tiroir modification propriété */}
-      {showEditProperty && (
-        <PropertyDrawer
-          open={showEditProperty}
-          onOpenChange={setShowEditProperty}
-          propertyToEdit={property}
+      {!isApiConfigured() && (
+        <UnitAttributionDrawer
+          open={showAttribution}
+          onOpenChange={setShowAttribution}
+          defaultLogementId={selectedUnitForAttribution}
         />
       )}
+
+      {!isApiConfigured() && (
+        <UnitLiberationDrawer
+          open={showLiberation}
+          onOpenChange={setShowLiberation}
+          logementId={selectedUnitForLiberation}
+          permission="LOGEMENTS"
+        />
+      )}
+
     </div>
   );
 };

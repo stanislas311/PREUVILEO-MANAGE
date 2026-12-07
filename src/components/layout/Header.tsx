@@ -32,7 +32,7 @@ export const Header: React.FC<HeaderProps> = ({ title, onOpenMenu }) => {
 
   const initials = state.currentUser
     ? `${state.currentUser.prenom[0] || ''}${state.currentUser.nom[0] || ''}`.toUpperCase()
-    : 'MG';
+    : '';
 
   const cycleTheme = () => {
     const next =
@@ -153,10 +153,10 @@ export const Header: React.FC<HeaderProps> = ({ title, onOpenMenu }) => {
                   <div className="text-[13px] font-medium text-slate-900 dark:text-white">
                     {state.currentUser
                       ? `${state.currentUser.prenom} ${state.currentUser.nom}`
-                      : 'Clarisse N’Guessan'}
+                      : ''}
                   </div>
                   <div className="text-[12px] text-slate-500 dark:text-slate-400">
-                    {formatDateFR(state.config.dateReferenceSimulation)}
+                    {formatDateFR(new Date().toISOString().slice(0, 10))}
                   </div>
                 </div>
                 <button

@@ -1,14 +1,9 @@
 import type { ConfigurationApp, DroitFonction, Role, Utilisateur } from '@/types';
 import { normalizeTheme } from '@/config/appConfig';
 import {
-  genererMotDePasseTemporaire,
-  hasherMotDePasse,
   validerNouveauMotDePasse,
-  verifierMotDePasse,
 } from '@/services/passwordService';
 import { verifierDroit } from '@/utils/permissions';
-import { ensureEcheancesForMonth } from '@/services/leaseService';
-import { STORAGE_KEY, createDefaultState } from '../appState';
 import type { StoreContext } from '../storeContext';
 import {
   clearApiSessionToken,
@@ -21,6 +16,13 @@ import {
   ouvrirSessionApi,
   type ApiSessionUser,
 } from '@/api/auth';
+import {
+  chargerApparenceApi,
+  chargerSettingsSnapshotApi,
+  enregistrerSectionApi,
+  sauvegarderApparenceApi,
+  snapshotVersConfiguration,
+} from '@/api/settings';
 import { toast } from 'sonner';
 
 function toUtilisateur(user: ApiSessionUser): Utilisateur {
@@ -43,10 +45,7 @@ function toUtilisateur(user: ApiSessionUser): Utilisateur {
   };
 }
 
-export function createAuthActions(
-  ctx: StoreContext,
-  migrationMotsDePasse: Promise<void>
-) {
+export function createAuthActions(ctx: StoreContext) {
   const resolveLandingScreen = (user: Utilisateur): string => {
     const orderedScreens: [string, string][] = [
       ['dashboard', 'DASHBOARD'],
@@ -76,18 +75,6 @@ export function createAuthActions(
     if (params?.propertyId) ctx.state.selectedPropertyId = params.propertyId;
     if (params?.tenantId) ctx.state.selectedTenantId = params.tenantId;
     if (params && 'workId' in params) ctx.state.selectedWorkId = params.workId ?? undefined;
-    if (screen === 'rents' || screen === 'dashboard' || screen === 'disbursements') {
-      const [y, m] = ctx.state.config.dateReferenceSimulation.split('-').map(Number);
-      const nextId = ctx.state.echeances.reduce((mx, e) => Math.max(mx, e.id), 0) + 1;
-      const res = ensureEcheancesForMonth(
-        ctx.state.baux,
-        ctx.state.echeances,
-        m,
-        y,
-        nextId
-      );
-      if (res.added > 0) ctx.state.echeances = res.echeances;
-    }
     ctx.notify();
   };
 
@@ -107,83 +94,15 @@ export function createAuthActions(
       } catch (error) {
         return {
           success: false,
-          message: error instanceof Error ? error.message : 'La connexion API a échoué.',
+          message: error instanceof Error ? error.message : 'Connexion impossible. Réessayez plus tard.',
         };
       }
     }
 
-    await migrationMotsDePasse;
-    const normalizedId = identifiant.trim().toLowerCase();
-    const user = ctx.state.utilisateurs.find((u) => u.identifiant.toLowerCase() === normalizedId);
-    if (!user) {
-      return { success: false, message: 'Identifiant ou mot de passe incorrect.' };
-    }
-    if (user.bloque) {
-      return { success: false, message: 'Ce compte est bloqué suite à plusieurs échecs consécutifs. Veuillez contacter la directrice.' };
-    }
-    if (!user.actif) {
-      return { success: false, message: 'Ce compte utilisateur a été désactivé.' };
-    }
-    if (!(await verifierMotDePasse(motDePasse, user.motDePasse))) {
-      user.echecsConnexion += 1;
-      if (user.echecsConnexion >= ctx.state.config.maxEchecsConnexion) {
-        user.bloque = true;
-        ctx.logAction('Compte bloqué', 'Utilisateur', user.id, `Blocage après ${user.echecsConnexion} tentatives.`);
-        ctx.notify();
-        return { success: false, message: `Compte bloqué après ${user.echecsConnexion} tentatives infructueuses.` };
-      }
-      ctx.notify();
-      return { success: false, message: 'Identifiant ou mot de passe incorrect.' };
-    }
-
-    user.echecsConnexion = 0;
-    user.derniereConnexion = new Date().toISOString();
-    ctx.state.currentUser = user;
-    ctx.state.isLocked = false;
-    if (ctx.state.activeScreen === 'login') {
-      ctx.state.activeScreen = resolveLandingScreen(user);
-    }
-    ctx.logAction('Connexion réussie', 'Utilisateur', user.id, `Connexion de ${user.prenom} ${user.nom}`);
-    ctx.notify();
-    return { success: true, doitChangerMotDePasse: Boolean(user.doitChangerMotDePasse) };
-  };
-
-  const loginDemo = async (
-    roleKey: 'directrice' | 'gestionnaire' | 'agent'
-  ): Promise<{ success: boolean; message?: string; doitChangerMotDePasse?: boolean }> => {
-    if (isApiConfigured()) {
-      return { success: false, message: 'La connexion de démonstration est désactivée en mode API.' };
-    }
-    await migrationMotsDePasse;
-    const demoIdentifiers: Record<'directrice' | 'gestionnaire' | 'agent', string> = {
-      directrice: 'direction.demo',
-      gestionnaire: 'gestionnaire.demo',
-      agent: 'agent.bonoua',
+    return {
+      success: false,
+      message: 'Connexion au service impossible. Contactez l’administrateur.',
     };
-    const identifiant = demoIdentifiers[roleKey];
-    const user = ctx.state.utilisateurs.find(
-      (u) => u.identifiant.toLowerCase() === identifiant
-    );
-    if (!user) {
-      return { success: false, message: 'Compte de démonstration introuvable.' };
-    }
-    if (user.bloque) {
-      return {
-        success: false,
-        message: 'Ce compte de démonstration est bloqué. Contactez la directrice.',
-      };
-    }
-    if (!user.actif) {
-      return { success: false, message: 'Ce compte de démonstration est désactivé.' };
-    }
-    user.echecsConnexion = 0;
-    user.derniereConnexion = new Date().toISOString();
-    ctx.state.currentUser = user;
-    ctx.state.isLocked = false;
-    ctx.state.activeScreen = resolveLandingScreen(user);
-    ctx.logAction('Connexion démonstration', 'Utilisateur', user.id, `Session démo (${user.role.nom})`);
-    ctx.notify();
-    return { success: true, doitChangerMotDePasse: Boolean(user.doitChangerMotDePasse) };
   };
 
   const logout = () => {
@@ -195,13 +114,12 @@ export function createAuthActions(
       ctx.state.activeScreen = 'login';
       ctx.notify();
       if (token) {
-        void fermerSessionApi(token).catch((error: unknown) => {
-          toast.error(error instanceof Error ? error.message : 'La déconnexion API a échoué.');
+        void fermerSessionApi(token).catch(() => {
+          toast.error('La déconnexion a échoué.');
         });
       }
       return;
     }
-    ctx.logAction('Déconnexion', 'Utilisateur', ctx.state.currentUser?.id || 0, 'Déconnexion manuelle');
     ctx.state.currentUser = null;
     ctx.state.activeScreen = 'login';
     ctx.notify();
@@ -223,18 +141,9 @@ export function createAuthActions(
         ctx.notify();
         return true;
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Le déverrouillage API a échoué.');
+        toast.error('Mot de passe incorrect.');
         return false;
       }
-    }
-    await migrationMotsDePasse;
-    if (
-      ctx.state.currentUser &&
-      (await verifierMotDePasse(motDePasse, ctx.state.currentUser.motDePasse))
-    ) {
-      ctx.state.isLocked = false;
-      ctx.notify();
-      return true;
     }
     return false;
   };
@@ -242,18 +151,18 @@ export function createAuthActions(
   const verifierMotDePasseDirectrice = async (
     motDePasse: string
   ): Promise<{ ok: true } | { ok: false; message: string }> => {
-    await migrationMotsDePasse;
+    void motDePasse;
     const currentUser = ctx.state.currentUser;
+    if (!isApiConfigured()) {
+      return { ok: false, message: 'Cette action est indisponible pour le moment.' };
+    }
     if (
       !currentUser ||
       !(currentUser.role.protege || currentUser.role.nom === 'Administrateur')
     ) {
       return { ok: false, message: 'Cette action est réservée à la directrice.' };
     }
-    if (!(await verifierMotDePasse(motDePasse, currentUser.motDePasse))) {
-      return { ok: false, message: 'Mot de passe de la directrice incorrect.' };
-    }
-    return { ok: true };
+    return { ok: false, message: 'La vérification du mot de passe administrateur est indisponible pour le moment.' };
   };
 
   const addUser = async (
@@ -272,83 +181,21 @@ export function createAuthActions(
     | { success: true; user: Utilisateur; motDePasseTemporaire: string }
     | { success: false; message: string }
   > => {
-    const auth = await verifierMotDePasseDirectrice(motDePasseDirectrice);
-    if (!auth.ok) return { success: false, message: auth.message };
-    if (input.role.protege || input.role.nom === 'Administrateur') {
-      return { success: false, message: 'Le rôle Administrateur est réservé au compte de la directrice.' };
-    }
-    const identifiant = input.identifiant.trim().toLowerCase();
-    if (!identifiant) {
-      return { success: false, message: "L'identifiant est obligatoire." };
-    }
-    if (
-      ctx.state.utilisateurs.some(
-        (utilisateur) => utilisateur.identifiant.toLowerCase() === identifiant
-      )
-    ) {
-      return { success: false, message: 'Cet identifiant est déjà utilisé.' };
-    }
-    const motDePasseTemporaire = genererMotDePasseTemporaire();
-    const newUser: Utilisateur = {
-      id: Date.now(),
-      identifiant,
-      nom: input.nom,
-      prenom: input.prenom,
-      role: input.role,
-      questionSecrete: input.questionSecrete,
-      reponseSecrete: input.reponseSecrete,
-      proprietesAutorisees: input.proprietesAutorisees,
-      droitsPersonnalises: input.droitsPersonnalises,
-      motDePasse: await hasherMotDePasse(motDePasseTemporaire),
-      doitChangerMotDePasse: true,
-      actif: true,
-      echecsConnexion: 0,
-      bloque: false,
-    };
-    ctx.state.utilisateurs = [...ctx.state.utilisateurs, newUser];
-    ctx.logAction('Création utilisateur', 'Utilisateur', newUser.id, `Compte ${newUser.identifiant} (${newUser.role.nom})`);
-    ctx.notify();
-    return { success: true, user: newUser, motDePasseTemporaire };
+    void input;
+    void motDePasseDirectrice;
+    return { success: false, message: 'La création des utilisateurs est indisponible pour le moment.' };
   };
 
   const updateUser = (id: number, modifs: Partial<Utilisateur>) => {
-    const target = ctx.state.utilisateurs.find((u) => u.id === id);
-    if (!target) return;
-    if (modifs.role?.protege && !target.role.protege) {
-      throw new Error('Le rôle Administrateur est réservé au compte protégé de la directrice.');
-    }
-    const modifications: Partial<Utilisateur> = { ...modifs };
-    if (target.role.protege) {
-      if (modifications.actif === false || modifications.bloque === true) {
-        throw new Error('Le compte directrice est protégé et ne peut pas être désactivé.');
-      }
-      delete modifications.role;
-      delete modifications.droitsPersonnalises;
-      delete modifications.motDePasse;
-      delete modifications.doitChangerMotDePasse;
-      delete modifications.identifiant;
-    }
-    ctx.state.utilisateurs = ctx.state.utilisateurs.map((u) =>
-      u.id === id ? { ...u, ...modifications } : u
-    );
-    if (ctx.state.currentUser?.id === id) {
-      ctx.state.currentUser =
-        ctx.state.utilisateurs.find((u) => u.id === id) ?? ctx.state.currentUser;
-    }
-    ctx.logAction('Modification utilisateur', 'Utilisateur', id, `Mise à jour profil`);
-    ctx.notify();
+    void id;
+    void modifs;
+    throw new Error('La modification des utilisateurs est indisponible pour le moment.');
   };
 
   const updateUserPropertiesScope = (userId: number, proprietesAutorisees: number[]) => {
-    const target = ctx.state.utilisateurs.find((u) => u.id === userId);
-    if (target?.role.protege) {
-      throw new Error('Le périmètre du compte directrice est protégé.');
-    }
-    ctx.state.utilisateurs = ctx.state.utilisateurs.map((u) =>
-      u.id === userId ? { ...u, proprietesAutorisees } : u
-    );
-    ctx.logAction('Restriction périmètre', 'Utilisateur', userId, `${proprietesAutorisees.length} propriétés affectées`);
-    ctx.notify();
+    void userId;
+    void proprietesAutorisees;
+    throw new Error('La modification des périmètres utilisateurs est indisponible pour le moment.');
   };
 
   const reinitialiserMotDePasse = async (
@@ -358,21 +205,9 @@ export function createAuthActions(
     | { success: true; motDePasseTemporaire: string }
     | { success: false; message: string }
   > => {
-    const auth = await verifierMotDePasseDirectrice(motDePasseDirectrice);
-    if (!auth.ok) return { success: false, message: auth.message };
-    const target = ctx.state.utilisateurs.find((u) => u.id === userId);
-    if (!target) return { success: false, message: 'Utilisateur introuvable.' };
-    const motDePasseTemporaire = genererMotDePasseTemporaire();
-    target.motDePasse = await hasherMotDePasse(motDePasseTemporaire);
-    target.doitChangerMotDePasse = true;
-    target.echecsConnexion = 0;
-    target.bloque = false;
-    if (ctx.state.currentUser?.id === target.id) {
-      ctx.state.currentUser = target;
-    }
-    ctx.logAction('Réinitialisation mot de passe', 'Utilisateur', target.id, `Mot de passe temporaire généré pour ${target.identifiant}`);
-    ctx.notify();
-    return { success: true, motDePasseTemporaire };
+    void userId;
+    void motDePasseDirectrice;
+    return { success: false, message: 'La réinitialisation de mot de passe est indisponible pour le moment.' };
   };
 
   const changerMotDePasse = async (
@@ -396,57 +231,101 @@ export function createAuthActions(
       } catch (error) {
         return {
           success: false,
-          message: error instanceof Error ? error.message : 'Impossible de modifier le mot de passe via l’API.',
+          message: error instanceof Error ? error.message : 'Impossible de modifier le mot de passe.',
         };
       }
     }
-    await migrationMotsDePasse;
-    if (!ctx.state.currentUser || ctx.state.currentUser.id !== utilisateurId) {
-      return { success: false, message: 'Vous ne pouvez modifier que votre propre mot de passe.' };
-    }
-    const utilisateur = ctx.state.utilisateurs.find((u) => u.id === utilisateurId);
-    if (!utilisateur) return { success: false, message: 'Utilisateur introuvable.' };
-    if (!(await verifierMotDePasse(ancienMotDePasse, utilisateur.motDePasse))) {
-      return { success: false, message: 'Mot de passe actuel incorrect.' };
-    }
-    const validation = validerNouveauMotDePasse(nouveauMotDePasse, ancienMotDePasse);
-    if (validation) return { success: false, message: validation };
-    utilisateur.motDePasse = await hasherMotDePasse(nouveauMotDePasse);
-    utilisateur.doitChangerMotDePasse = false;
-    utilisateur.echecsConnexion = 0;
-    utilisateur.bloque = false;
-    ctx.state.currentUser = utilisateur;
-    ctx.logAction('Changement mot de passe', 'Utilisateur', utilisateur.id, 'Mot de passe personnel modifié');
-    ctx.notify();
-    return { success: true };
+    return { success: false, message: 'Le changement de mot de passe est indisponible pour le moment.' };
   };
 
-  const resetToDemoData = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    ctx.state = createDefaultState();
-    ctx.notify();
+  const chargerConfig = async () => {
+    if (!isApiConfigured()) return;
+    try {
+      const [snapshot, appearance] = await Promise.all([
+        chargerSettingsSnapshotApi(),
+        chargerApparenceApi().catch(() => null),
+      ]);
+      ctx.state.settings = snapshot;
+      ctx.state.settingsError = null;
+      const theme = appearance?.theme ?? ctx.state.config.theme;
+      ctx.state.config = {
+        ...snapshotVersConfiguration(snapshot, theme, appearance?.showWindowsTitleBar),
+        theme: normalizeTheme(theme),
+      };
+      ctx.state.settingsLoaded = true;
+      ctx.notify();
+    } catch (error) {
+      ctx.state.settingsError =
+        error instanceof Error ? error.message : 'Impossible de charger les paramètres.';
+      ctx.notify();
+      console.warn('Impossible de charger les paramètres depuis l’API :', error);
+    }
+  };
+
+  const enregistrerConfig = async (
+    config: ConfigurationApp
+  ): Promise<{ success: boolean; message?: string }> => {
+    if (!isApiConfigured()) {
+      return { success: false, message: 'Connexion au service impossible. Contactez l’administrateur.' };
+    }
+    try {
+      await enregistrerSectionApi('identity', {
+        nomAgence: config.nomAgence,
+        activitesAgence: config.activitesAgence,
+        adresseAgence: config.adresseAgence,
+        localite: config.localite,
+        ccAgence: config.ccAgence,
+        rccmAgence: config.rccmAgence,
+        telephoneAgence: config.telephoneAgence,
+        emailAgence: config.emailAgence,
+      });
+      const snapshot = await enregistrerSectionApi('rules', {
+        tauxGestionDefaut: config.tauxGestionDefaut,
+        limitePaiementMensuel: config.limitePaiementMensuel,
+        toleranceRetardJours: config.toleranceRetardJours,
+        penaliteRetardActive: config.penaliteRetardActive,
+        penaliteTauxPourcent: config.penaliteTauxPourcent,
+        penaliteBase: 'LOYER_DU',
+        penalitePeriodicite: config.penalitePeriodicite === 'MENSUELLE' ? 'MOIS' : null,
+        penaliteApplicationManuelle: true,
+        seuilAccordTravauxFCFA: config.seuilAccordTravauxFCFA,
+      });
+      ctx.state.settings = snapshot;
+      ctx.state.config = {
+        ...snapshotVersConfiguration(snapshot, ctx.state.config.theme, ctx.state.config.showWindowsTitleBar),
+      };
+      ctx.state.settingsLoaded = true;
+      ctx.notify();
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Impossible d’enregistrer les paramètres.',
+      };
+    }
   };
 
   const updateConfig = (partial: Partial<ConfigurationApp>) => {
+    const theme = normalizeTheme(partial.theme ?? ctx.state.config.theme);
     ctx.state.config = {
       ...ctx.state.config,
-      ...partial,
-      theme: normalizeTheme(partial.theme ?? ctx.state.config.theme),
+      theme,
     };
-    ctx.logAction(
-      'Mise à jour paramètres',
-      'Configuration',
-      0,
-      `Thème · ${ctx.state.config.theme}`
-    );
     ctx.notify();
+    if (isApiConfigured()) {
+      void sauvegarderApparenceApi({
+        theme,
+        showWindowsTitleBar: ctx.state.config.showWindowsTitleBar,
+      }).catch((error: unknown) => {
+        console.warn('Impossible d’enregistrer l’apparence via l’API :', error);
+      });
+    }
   };
 
   return {
     resolveLandingScreen,
     setActiveScreen,
     login,
-    loginDemo,
     logout,
     lockSession,
     unlockSession,
@@ -456,7 +335,8 @@ export function createAuthActions(
     updateUserPropertiesScope,
     reinitialiserMotDePasse,
     changerMotDePasse,
-    resetToDemoData,
+    chargerConfig,
+    enregistrerConfig,
     updateConfig,
   };
 }

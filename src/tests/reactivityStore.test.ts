@@ -22,7 +22,11 @@ import type { AppState } from '@/store/useAppStore';
 
 function baseState(): AppState {
   return {
-    config: { ...DEFAULT_CONFIG },
+    config: {
+      ...DEFAULT_CONFIG,
+      prochainNumeroQuittance: 4522,
+      dateReferenceSimulation: '2026-10-28',
+    },
     currentUser: SEED_USERS[0],
     isLocked: false,
     activeScreen: 'dashboard',

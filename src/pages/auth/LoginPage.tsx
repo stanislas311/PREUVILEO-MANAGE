@@ -3,25 +3,21 @@ import { motion } from 'framer-motion';
 import { useAppStore } from '@/store/useAppStore';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { User, Lock, Eye, EyeOff, Check } from 'lucide-react';
-import ramiaLogo from '@/assets/logo/ramia-logo.png';
-import { media } from '@/data/media';
+import { User, Lock, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { isApiConfigured } from '@/api/client';
 
 export const LoginPage: React.FC = () => {
-  const { login, loginDemo } = useAppStore();
+  const { login } = useAppStore();
 
-  const [identifiant, setIdentifiant] = useState(isApiConfigured() ? '' : 'direction.demo');
+  const [identifiant, setIdentifiant] = useState('');
   const [motDePasse, setMotDePasse] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [erreurIdentifiant, setErreurIdentifiant] = useState<string | null>(null);
   const [erreurMotDePasse, setErreurMotDePasse] = useState<string | null>(null);
   const [erreurGenerale, setErreurGenerale] = useState<string | null>(null);
   const [tempsBloque, setTempsBloque] = useState(0);
-  const [showDemoSelector, setShowDemoSelector] = useState(false);
 
   useEffect(() => {
     let timer: ReturnType<typeof setInterval>;
@@ -67,20 +63,6 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleSelectDemoRole = async (roleKey: 'directrice' | 'gestionnaire' | 'agent') => {
-    setShowDemoSelector(false);
-    setErreurGenerale(null);
-    setIsSubmitting(true);
-    try {
-      const res = await loginDemo(roleKey);
-      if (!res.success) {
-        setErreurGenerale(res.message || 'Impossible d’ouvrir la session de démonstration.');
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   return (
     <div className="relative flex h-full min-h-0 w-full overflow-hidden bg-[#F4F6F8] dark:bg-slate-950">
       <div
@@ -99,68 +81,25 @@ export const LoginPage: React.FC = () => {
           transition={{ type: 'spring', stiffness: 280, damping: 26 }}
           className="grid w-full max-w-[960px] overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_8px_40px_rgba(15,23,42,0.08)] dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-[1.05fr_0.95fr]"
         >
-          {/* Panneau gauche — identité douce */}
           <div className="relative hidden flex-col justify-between bg-[#F8FAFC] p-8 dark:bg-slate-950/50 lg:flex lg:p-10">
             <div>
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white p-1.5 shadow-sm dark:bg-slate-800">
-                  <img src={ramiaLogo} alt="RAMIA" className="h-full w-full object-contain" />
-                </div>
-                <div>
-                  <div className="text-[14px] font-semibold text-slate-900 dark:text-white">
-                    PREUVILEO <span className="text-[#FC5A0F]">MANAGE</span>
-                  </div>
-                  <div className="text-[12px] text-slate-500">RAMIA GROUP · Bonoua</div>
-                </div>
+              <div className="text-[14px] font-semibold text-slate-900 dark:text-white">
+                PREUVILEO <span className="text-[#FC5A0F]">MANAGE</span>
               </div>
 
               <h1 className="mt-10 text-[28px] font-semibold leading-tight text-slate-900 dark:text-white">
-                Gérez vos biens
+                Gestion immobilière
                 <br />
-                en toute sérénité
+                centralisée
               </h1>
               <p className="mt-3 max-w-sm text-[14px] leading-relaxed text-slate-600 dark:text-slate-400">
-                Loyers, quittances, mandats et suivi locatif — votre agence dans un outil clair et
-                local.
+                Connectez-vous pour accéder aux données de votre espace.
               </p>
-
-              <ul className="mt-6 space-y-2.5">
-                {[
-                  'Suivi des loyers et alertes',
-                  'Quittances séquentielles',
-                  'Relevés avant le 15',
-                ].map((t) => (
-                  <li
-                    key={t}
-                    className="flex items-center gap-2 text-[13px] text-slate-700 dark:text-slate-300"
-                  >
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0071D7]/10 text-[#0071D7]">
-                      <Check className="h-3 w-3 stroke-[2.5]" />
-                    </span>
-                    {t}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="mt-8 grid grid-cols-3 gap-2">
-              {[media.loginHero, media.interiorSalon, media.loginAlt].map((src) => (
-                <div
-                  key={src}
-                  className="aspect-square overflow-hidden rounded-xl border border-slate-200/80 dark:border-slate-700"
-                >
-                  <img src={src} alt="" className="h-full w-full object-cover" />
-                </div>
-              ))}
             </div>
           </div>
 
-          {/* Formulaire */}
           <div className="flex flex-col justify-center p-7 sm:p-9 lg:p-10">
             <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-50 p-1 dark:bg-slate-800">
-                <img src={ramiaLogo} alt="RAMIA" className="h-full w-full object-contain" />
-              </div>
               <div className="text-[14px] font-semibold text-slate-900 dark:text-white">
                 PREUVILEO <span className="text-[#FC5A0F]">MANAGE</span>
               </div>
@@ -171,6 +110,12 @@ export const LoginPage: React.FC = () => {
               Accédez à votre espace de gestion locative
             </p>
 
+            {!isApiConfigured() && (
+              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] font-medium text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+                Connexion au service impossible. Contactez l’administrateur.
+              </div>
+            )}
+
             {erreurGenerale && (
               <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] font-medium text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
                 {erreurGenerale}
@@ -180,7 +125,7 @@ export const LoginPage: React.FC = () => {
             <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-3.5">
               <Input
                 label="Identifiant"
-                placeholder="ex · direction.demo"
+                placeholder="Identifiant"
                 value={identifiant}
                 onChange={(e) => {
                   setIdentifiant(e.target.value);
@@ -188,7 +133,7 @@ export const LoginPage: React.FC = () => {
                 }}
                 prefixIcon={<User className="h-4 w-4" />}
                 error={erreurIdentifiant || undefined}
-                disabled={tempsBloque > 0}
+                disabled={!isApiConfigured() || tempsBloque > 0}
                 autoComplete="username"
               />
 
@@ -214,20 +159,11 @@ export const LoginPage: React.FC = () => {
                   </button>
                 }
                 error={erreurMotDePasse || undefined}
-                disabled={tempsBloque > 0}
+                disabled={!isApiConfigured() || tempsBloque > 0}
                 autoComplete="current-password"
               />
 
               <div className="flex items-center justify-between text-[13px]">
-                <label className="flex cursor-pointer items-center gap-2 text-slate-600 dark:text-slate-400">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-slate-300 text-[#0071D7] focus:ring-[#0071D7]"
-                  />
-                  Se souvenir de moi
-                </label>
                 <button
                   type="button"
                   className="font-medium text-[#0071D7] hover:underline"
@@ -243,7 +179,7 @@ export const LoginPage: React.FC = () => {
                 type="submit"
                 variant="primary"
                 className="mt-1 h-10 w-full"
-                disabled={tempsBloque > 0 || isSubmitting}
+                disabled={!isApiConfigured() || tempsBloque > 0 || isSubmitting}
               >
                 {tempsBloque > 0
                   ? `Compte bloqué (${tempsBloque}s)`
@@ -252,52 +188,6 @@ export const LoginPage: React.FC = () => {
                     : 'Se connecter'}
               </Button>
 
-              {!isApiConfigured() && (
-                <>
-                  <div className="relative my-1 text-center">
-                    <div className="absolute inset-0 flex items-center">
-                      <div className="w-full border-t border-slate-200 dark:border-slate-700" />
-                    </div>
-                    <span className="relative bg-white px-2 text-[12px] text-slate-400 dark:bg-slate-900">
-                      ou
-                    </span>
-                  </div>
-
-                  <div className="relative">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="w-full"
-                      onClick={() => setShowDemoSelector(!showDemoSelector)}
-                    >
-                      Mode démonstration
-                    </Button>
-                    {showDemoSelector && (
-                      <div className="absolute bottom-full left-0 right-0 z-20 mb-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-float dark:border-slate-700 dark:bg-slate-900">
-                        {(
-                          [
-                            ['directrice', 'Clarisse N’Guessan', 'Directrice'],
-                            ['gestionnaire', 'Armand Yapi', 'Gestionnaire'],
-                            ['agent', 'Aya Kouassi', 'Agent'],
-                          ] as const
-                        ).map(([key, name, role]) => (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => handleSelectDemoRole(key)}
-                            className="flex w-full flex-col px-3.5 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
-                          >
-                            <span className="text-[13px] font-medium text-slate-900 dark:text-white">
-                              {name}
-                            </span>
-                            <span className="text-[12px] text-slate-500">{role}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
             </form>
 
             <p className="mt-6 text-center text-[12px] text-slate-500">

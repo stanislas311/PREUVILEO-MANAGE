@@ -42,9 +42,10 @@ function decodeVersement(value: unknown): Versement {
   };
 }
 
-export async function chargerVersementsApi(): Promise<Versement[]> {
+export async function chargerVersementsApi(month?: number, year?: number): Promise<Versement[]> {
+  const query = month != null && year != null ? `?month=${month}&year=${year}` : '';
   const versements = await apiRequest(
-    '/disbursements',
+    `/disbursements${query}`,
     (payload) => {
       if (!isRecord(payload) || !Array.isArray(payload.data)) {
         throw new Error('Réponse de liste des versements API invalide.');
@@ -73,6 +74,19 @@ export async function genererVersementApi(
   );
   if (!versement) throw new Error('Aucun versement retourné après génération.');
   return versement;
+}
+
+export async function cloturerMoisApi(month: number, year: number): Promise<void> {
+  await apiRequest(
+    '/month-closures',
+    (payload) => {
+      if (!isRecord(payload) || !('data' in payload)) {
+        throw new Error('Réponse de clôture de mois invalide.');
+      }
+      return true;
+    },
+    { method: 'POST', body: JSON.stringify({ month, year }) },
+  );
 }
 
 export async function validerVersementApi(

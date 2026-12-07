@@ -36,7 +36,7 @@ export function createReferenceActions(ctx: StoreContext) {
 
   const updateProprietaire = async (id: number, modifs: Partial<Proprietaire>) => {
     if (isApiConfigured()) {
-      throw new Error('La modification des propriétaires n’est pas encore disponible dans l’API.');
+      throw new Error('La modification des propriétaires est indisponible pour le moment.');
     }
     ctx.state.proprietaires = ctx.state.proprietaires.map((p) =>
       p.id === id ? { ...p, ...modifs } : p
@@ -47,7 +47,7 @@ export function createReferenceActions(ctx: StoreContext) {
 
   const archiveProprietaire = async (id: number) => {
     if (isApiConfigured()) {
-      throw new Error('L’archivage des propriétaires n’est pas encore disponible dans l’API.');
+      throw new Error('L’archivage des propriétaires est indisponible pour le moment.');
     }
     ctx.state.proprietaires = ctx.state.proprietaires.map((p) =>
       p.id === id ? { ...p, archive: true } : p
@@ -141,7 +141,7 @@ export function createReferenceActions(ctx: StoreContext) {
 
   const updateLocataire = async (id: number, modifs: Partial<Locataire>) => {
     if (isApiConfigured()) {
-      throw new Error('La modification des locataires n’est pas encore disponible dans l’API.');
+      throw new Error('La modification des locataires est indisponible pour le moment.');
     }
     ctx.state.locataires = ctx.state.locataires.map((l) =>
       l.id === id ? { ...l, ...modifs } : l

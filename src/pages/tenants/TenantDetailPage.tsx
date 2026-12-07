@@ -29,9 +29,11 @@ import { travauxImputesSurCaution } from '@/services/lot3AccountingService';
 import { verifierDroit } from '@/utils/permissions';
 import { getConfigurationPieceIdentite } from '@/services/identityDocumentService';
 import { toast } from 'sonner';
+import { isApiConfigured } from '@/api/client';
 
 export const TenantDetailPage: React.FC = () => {
   const { state, setActiveScreen, updateLocataire, addBail } = useAppStore();
+  const apiConfigured = isApiConfigured();
   const dateRef = state.config.dateReferenceSimulation;
   const dateParts = dateRef.split('-');
   const moisRef = parseInt(dateParts[1], 10);
@@ -123,8 +125,12 @@ export const TenantDetailPage: React.FC = () => {
 
   const tabs = [
     { id: 'echeances' as const, label: `Échéances (${echeances.length})` },
-    { id: 'etats_lieux' as const, label: `États des lieux (${inspections.length})` },
-    { id: 'documents' as const, label: 'Documents' },
+    ...(!apiConfigured
+      ? [
+          { id: 'etats_lieux' as const, label: `États des lieux (${inspections.length})` },
+          { id: 'documents' as const, label: 'Documents' },
+        ]
+      : []),
   ];
 
   return (
@@ -159,34 +165,36 @@ export const TenantDetailPage: React.FC = () => {
               <span className="inline-flex items-center gap-1.5">
                 <Phone size={14} className="text-slate-400" />
                 {tenant.telephone}
-                {tenant.telephoneSecondaire ? ` · ${tenant.telephoneSecondaire}` : ''}
+                {tenant.telephoneSecondaire ? `, ${tenant.telephoneSecondaire}` : ''}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Shield size={14} className="text-slate-400" />
                 {pieceIdentite.label} : {tenant.numeroIdentite}
                 {tenant.dateExpirationPiece
-                  ? ` · Expire le ${formatDateFR(tenant.dateExpirationPiece)}`
+                  ? `, Expire le ${formatDateFR(tenant.dateExpirationPiece)}`
                   : ''}
                 {tenant.dateDelivrancePiece
-                  ? ` · Délivrée le ${formatDateFR(tenant.dateDelivrancePiece)}`
+                  ? `, Délivrée le ${formatDateFR(tenant.dateDelivrancePiece)}`
                   : ''}
               </span>
               {tenant.profession && (
                 <span>
-                  Profession · <strong className="text-slate-700 dark:text-slate-200">{tenant.profession}</strong>
+                  Profession, <strong className="text-slate-700 dark:text-slate-200">{tenant.profession}</strong>
                 </span>
               )}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              iconLeft={<Edit size={15} />}
-              onClick={() => setShowEditTenant(true)}
-            >
-              Modifier
-            </Button>
+            {!apiConfigured && (
+              <Button
+                variant="outline"
+                size="sm"
+                iconLeft={<Edit size={15} />}
+                onClick={() => setShowEditTenant(true)}
+              >
+                Modifier
+              </Button>
+            )}
             <Button
               variant="primary"
               size="sm"
@@ -220,7 +228,7 @@ export const TenantDetailPage: React.FC = () => {
                     {logement.designation} ({logement.type})
                   </div>
                   <div className="text-[12px] text-slate-500">
-                    {propriete.nom} · {propriete.localite}
+                    {propriete.nom}, {propriete.localite}
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
@@ -239,31 +247,33 @@ export const TenantDetailPage: React.FC = () => {
                   <div className="text-[11px] text-slate-500">Période</div>
                   <div className="text-slate-700 dark:text-slate-300">
                     Entrée : {formatDateFR(bail.dateEntree)}
-                    {bail.dateSortie ? ` · Fin : ${formatDateFR(bail.dateSortie)}` : ''}
+                    {bail.dateSortie ? `, Fin : ${formatDateFR(bail.dateSortie)}` : ''}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => setShowRentRevision(true)}
-                    className="text-[12px] font-medium text-[#0071D7] hover:underline"
-                  >
-                    Modifier le loyer →
-                  </button>
-                  {verifierDroit(state.currentUser, 'LOCATAIRES', 'MODIFICATION') && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      iconLeft={<LogOut size={14} />}
-                      onClick={() => {
-                        setLiberationLogementId(bail.logementId);
-                        setShowLiberation(true);
-                      }}
+                {!apiConfigured && (
+                  <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setShowRentRevision(true)}
+                      className="text-[12px] font-medium text-[#0071D7] hover:underline"
                     >
-                      Libérer le logement
-                    </Button>
-                  )}
-                </div>
+                      Modifier le loyer →
+                    </button>
+                    {verifierDroit(state.currentUser, 'LOCATAIRES', 'MODIFICATION') && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        iconLeft={<LogOut size={14} />}
+                        onClick={() => {
+                          setLiberationLogementId(bail.logementId);
+                          setShowLiberation(true);
+                        }}
+                      >
+                        Libérer le logement
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-2">
@@ -296,7 +306,7 @@ export const TenantDetailPage: React.FC = () => {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-white">
                 <Clock size={15} className="text-[#0071D7]" />
-                Situation · {moisCourantStr}
+                Situation, {moisCourantStr}
               </div>
               {echeanceMoisCourant &&
                 (estEnRetard(echeanceMoisCourant, dateRef) &&
@@ -433,7 +443,7 @@ export const TenantDetailPage: React.FC = () => {
                                 N° {derniereQuittance.numero.toString().padStart(7, '0')}
                               </span>
                             ) : (
-                              <span className="text-[12px] text-slate-400">—</span>
+                              <span className="text-[12px] text-slate-400">Aucune</span>
                             )}
                           </td>
                         </tr>
@@ -499,7 +509,7 @@ export const TenantDetailPage: React.FC = () => {
                   {
                     icon: <FileText size={18} className="text-[#0071D7]" />,
                     title: 'Contrat de bail',
-                    meta: `Signé le ${bail?.dateEntree ?? '—'}`,
+                    meta: bail?.dateEntree ? `Signé le ${bail.dateEntree}` : 'Date non renseignée',
                   },
                   {
                     icon: <Shield size={18} className="text-[#0071D7]" />,
@@ -514,7 +524,7 @@ export const TenantDetailPage: React.FC = () => {
                         : null,
                     ]
                       .filter(Boolean)
-                      .join(' · '),
+                      .join(', '),
                   },
                 ].map((doc) => (
                   <div
@@ -539,7 +549,7 @@ export const TenantDetailPage: React.FC = () => {
         </div>
       </div>
 
-      {showEditTenant && (
+      {!apiConfigured && showEditTenant && (
         <TenantModalForm
           isOpen={showEditTenant}
           onClose={() => setShowEditTenant(false)}
@@ -548,7 +558,7 @@ export const TenantDetailPage: React.FC = () => {
         />
       )}
 
-      {showRentRevision && bail && (
+      {!apiConfigured && showRentRevision && bail && (
         <RentRevisionModal
           isOpen={showRentRevision}
           onClose={() => setShowRentRevision(false)}
@@ -572,7 +582,7 @@ export const TenantDetailPage: React.FC = () => {
         />
       )}
 
-      {showInspection && bail && logement && (
+      {!apiConfigured && showInspection && bail && logement && (
         <InspectionModal
           isOpen={showInspection}
           onClose={() => setShowInspection(false)}
@@ -582,12 +592,14 @@ export const TenantDetailPage: React.FC = () => {
           locataireNom={`${tenant.nom} ${tenant.prenom}`}
         />
       )}
-      <UnitLiberationDrawer
-        open={showLiberation}
-        onOpenChange={setShowLiberation}
-        logementId={liberationLogementId}
-        permission="LOCATAIRES"
-      />
+      {!apiConfigured && (
+        <UnitLiberationDrawer
+          open={showLiberation}
+          onOpenChange={setShowLiberation}
+          logementId={liberationLogementId}
+          permission="LOCATAIRES"
+        />
+      )}
     </div>
   );
 };

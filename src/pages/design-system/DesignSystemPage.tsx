@@ -125,7 +125,7 @@ export const DesignSystemPage: React.FC = () => {
                 </div>
                 <div className="flex items-baseline justify-between border-b border-slate-100 pb-2">
                   <span className="text-[13px] text-slate-600">15px / 400</span>
-                  <span className="text-[15px] text-slate-700">Bail actif · 24 mois</span>
+                  <span className="text-[15px] text-slate-700">Bail actif, 24 mois</span>
                 </div>
                 <div className="flex items-baseline justify-between">
                   <span className="text-[13px] text-slate-600">13px / 500</span>
@@ -145,11 +145,11 @@ export const DesignSystemPage: React.FC = () => {
                     <span className="text-right">Montant</span>
                   </div>
                   <div className="flex justify-between items-center text-[15px]">
-                    <span className="text-slate-700">Loyer Mars · Apt A12</span>
+                    <span className="text-slate-700">Loyer Mars, Apt A12</span>
                     <span className="tabular-nums text-right font-medium text-slate-900">180 000 FCFA</span>
                   </div>
                   <div className="flex justify-between items-center text-[15px]">
-                    <span className="text-slate-700">Loyer Mars · Villa B4</span>
+                    <span className="text-slate-700">Loyer Mars, Villa B4</span>
                     <span className="tabular-nums text-right font-medium text-slate-900">450 000 FCFA</span>
                   </div>
                   <div className="flex justify-between items-center text-[15px]">

@@ -7,38 +7,38 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { TenantModalForm } from '@/components/modals/TenantModalForm';
 import { LeaseCreateModal } from '@/components/modals/LeaseCreateModal';
 import { formatFCFA } from '@/utils/currency';
-import { estEnRetard, joursDeRetard, formatMoisAnnee } from '@/utils/dateUtils';
-import { Search, Plus, Phone, ExternalLink, ShieldCheck } from 'lucide-react';
-import { Locataire } from '@/types';
+import { Search, Plus, Phone } from 'lucide-react';
 import { isApiConfigured } from '@/api/client';
 import { toast } from 'sonner';
 
 export const TenantListPage: React.FC = () => {
   const {
     state,
-    setActiveScreen,
     addLocataire,
-    updateLocataire,
     addBail,
     chargerLocataires,
     chargerBaux,
+    chargerProprietesEtLogements,
   } = useAppStore();
+  const [isLoading, setIsLoading] = useState(isApiConfigured());
+  const [loadError, setLoadError] = useState<string | null>(
+    isApiConfigured() ? null : 'Connexion au service impossible. Contactez l’administrateur.'
+  );
   useEffect(() => {
     if (!isApiConfigured()) return;
-    void Promise.all([chargerLocataires(), chargerBaux()]).catch((error: unknown) => {
-      toast.error(error instanceof Error ? error.message : 'Impossible de charger les locataires et baux via l’API.');
-    });
-  }, [chargerLocataires, chargerBaux]);
-  const dateRef = state.config.dateReferenceSimulation;
-  const dateParts = dateRef.split('-');
-  const moisRef = parseInt(dateParts[1], 10);
-  const anneeRef = parseInt(dateParts[0], 10);
-  const moisCourantStr = formatMoisAnnee(moisRef, anneeRef);
+    void Promise.all([chargerLocataires(), chargerBaux(), chargerProprietesEtLogements()])
+      .then(() => setLoadError(null))
+      .catch(() => {
+        const message = 'Impossible de charger les locataires et baux.';
+        setLoadError(message);
+        toast.error(message);
+      })
+      .finally(() => setIsLoading(false));
+  }, [chargerLocataires, chargerBaux, chargerProprietesEtLogements]);
 
   const [search, setSearch] = useState('');
   const [filterSituation, setFilterSituation] = useState('TOUS');
   const [showAddTenant, setShowAddTenant] = useState(false);
-  const [editingTenant, setEditingTenant] = useState<Locataire | null>(null);
   const [leaseForTenant, setLeaseForTenant] = useState<number | null>(null);
 
   const filteredTenants = state.locataires.filter((loc) => {
@@ -49,41 +49,23 @@ export const TenantListPage: React.FC = () => {
       loc.telephone.includes(search) ||
       (loc.profession && loc.profession.toLowerCase().includes(search.toLowerCase()));
 
-    const bail = state.baux.find((b) => b.locataireId === loc.id && b.statut === 'ACTIF');
-    const echeanceMois = bail
-      ? state.echeances.find(
-          (e) => e.bailId === bail.id && e.mois === moisRef && e.annee === anneeRef
-        )
-      : null;
-
-    let situation = 'SANS_BAIL';
-    if (bail) {
-      if (!echeanceMois || echeanceMois.statut === 'SOLDEE') {
-        situation = 'A_JOUR';
-      } else if (estEnRetard(echeanceMois, dateRef)) {
-        situation = 'EN_RETARD';
-      } else if (echeanceMois.statut === 'PARTIELLE') {
-        situation = 'PARTIEL';
-      } else {
-        situation = 'A_ECHOIR';
-      }
-    }
-
-    return matchesSearch && (filterSituation === 'TOUS' || filterSituation === situation);
+    const bailActif = state.baux.some((b) => b.locataireId === loc.id && b.statut === 'ACTIF');
+    const matchesSituation = filterSituation === 'TOUS' ||
+      (filterSituation === 'SANS_BAIL' && !bailActif);
+    return matchesSearch && matchesSituation;
   });
 
   return (
     <div className="rentila-page">
       <PageHeader
         title="Locataires"
-        subtitle={`${state.locataires.length} locataires · ${state.baux.filter((b) => b.statut === 'ACTIF').length} baux actifs · ${moisCourantStr}`}
+        subtitle={isLoading ? 'Chargement des données…' : `${state.locataires.length} locataires, ${state.baux.filter((b) => b.statut === 'ACTIF').length} baux actifs`}
         actions={
           <Button
             variant="accent"
             size="sm"
             iconLeft={<Plus size={15} />}
             onClick={() => {
-              setEditingTenant(null);
               setShowAddTenant(true);
             }}
           >
@@ -113,10 +95,6 @@ export const TenantListPage: React.FC = () => {
             className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-[13px] text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#0071D7] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           >
             <option value="TOUS">Toutes les situations</option>
-            <option value="A_JOUR">À jour (Soldé)</option>
-            <option value="PARTIEL">Paiement partiel</option>
-            <option value="EN_RETARD">En retard</option>
-            <option value="A_ECHOIR">À échoir</option>
             <option value="SANS_BAIL">Sans bail actif</option>
           </select>
         </CardContent>
@@ -147,20 +125,6 @@ export const TenantListPage: React.FC = () => {
                   const propriete = logement
                     ? state.proprietes.find((p) => p.id === logement.proprieteId)
                     : null;
-                  const echeanceMois = bail
-                    ? state.echeances.find(
-                        (e) =>
-                          e.bailId === bail.id && e.mois === moisRef && e.annee === anneeRef
-                      )
-                    : null;
-                  const estRetard =
-                    echeanceMois &&
-                    echeanceMois.statut !== 'SOLDEE' &&
-                    estEnRetard(echeanceMois, dateRef);
-                  const retardJours = estRetard
-                    ? joursDeRetard(echeanceMois, dateRef)
-                    : 0;
-
                   return (
                     <tr
                       key={loc.id}
@@ -174,7 +138,7 @@ export const TenantListPage: React.FC = () => {
                           {loc.profession || 'Profession non renseignée'}
                         </div>
                         <div className="text-[11px] text-slate-400">
-                          {loc.code} · {loc.typeIdentite} {loc.numeroIdentite}
+                          {loc.code}, {loc.typeIdentite} {loc.numeroIdentite}
                         </div>
                       </td>
                       <td className="px-5 py-3.5 text-[13px] text-slate-600">
@@ -192,7 +156,7 @@ export const TenantListPage: React.FC = () => {
                         {logement && propriete ? (
                           <div>
                             <div className="text-[13px] font-medium text-slate-900 dark:text-white">
-                              {logement.designation} · {propriete.nom}
+                              {logement.designation}, {propriete.nom}
                             </div>
                             <div className="text-[12px] text-slate-500">
                               {propriete.localite} ({logement.type})
@@ -206,44 +170,16 @@ export const TenantListPage: React.FC = () => {
                       </td>
                       <td className="px-5 py-3.5">
                         {bail ? (
-                          <div>
-                            <div className="text-[13px] font-semibold tabular-nums text-slate-900 dark:text-white">
-                              {formatFCFA(bail.loyerConvenu)}
-                            </div>
-                            <div className="text-[12px] text-slate-500">Limite le 10</div>
-                          </div>
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
+                          <span className="text-[13px] font-semibold tabular-nums text-slate-900 dark:text-white">
+                            {formatFCFA(bail.loyerConvenu)}
+                          </span>
+                        ) : <span className="text-slate-400">Non renseigné</span>}
                       </td>
                       <td className="px-5 py-3.5">
-                        {!bail ? (
-                          <Badge variant="neutre">Sans bail</Badge>
-                        ) : estRetard ? (
-                          <Badge variant="retard">{retardJours}j retard</Badge>
-                        ) : echeanceMois?.statut === 'SOLDEE' ? (
-                          <Badge variant="solde">Soldé</Badge>
-                        ) : echeanceMois?.statut === 'PARTIELLE' ? (
-                          <Badge variant="partiel" className="tabular-nums">
-                            Partiel · {formatFCFA(echeanceMois.resteDu)}
-                          </Badge>
-                        ) : (
-                          <Badge variant="a_echoir">À échoir</Badge>
-                        )}
+                        {bail ? <Badge variant="neutre">{bail.statut === 'ACTIF' ? 'Bail actif' : bail.statut}</Badge> : <Badge variant="neutre">Sans bail</Badge>}
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 px-2.5 text-xs"
-                            onClick={() => {
-                              setEditingTenant(loc);
-                              setShowAddTenant(true);
-                            }}
-                          >
-                            Modifier
-                          </Button>
                           {!bail && (
                             <Button
                               variant="outline"
@@ -254,17 +190,6 @@ export const TenantListPage: React.FC = () => {
                               Établir un bail
                             </Button>
                           )}
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 gap-1 border-blue-200 bg-blue-50/50 px-2.5 text-xs text-[#0071D7] hover:bg-blue-50"
-                            onClick={() =>
-                              setActiveScreen('tenant_detail', { tenantId: loc.id })
-                            }
-                          >
-                            Dossier
-                            <ExternalLink size={12} />
-                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -272,32 +197,34 @@ export const TenantListPage: React.FC = () => {
                 })}
               </tbody>
             </table>
-            {filteredTenants.length === 0 && (
+            {isLoading && (
+              <div role="status" className="py-12 text-center text-sm text-slate-500">
+                Chargement des locataires et baux…
+              </div>
+            )}
+            {!isLoading && loadError && (
+              <div role="alert" className="py-12 text-center text-sm text-red-600">
+                {loadError}
+              </div>
+            )}
+            {!isLoading && !loadError && filteredTenants.length === 0 && (
               <div className="py-12 text-center text-sm text-slate-500">
-                Aucun locataire ne correspond à vos critères.
+                {state.locataires.length === 0
+                  ? 'Aucun locataire enregistré.'
+                  : 'Aucun locataire ne correspond à vos critères.'}
               </div>
             )}
           </div>
         </CardContent>
       </Card>
 
-      <div className="rentila-card flex items-start gap-2.5 px-4 py-3 text-[12px] text-slate-600 dark:text-slate-400">
-        <ShieldCheck size={16} className="mt-0.5 shrink-0 text-[#0071D7]" />
-        <span>
-          Données protégées (Loi n° 2013-450). Pièces d&apos;identité et coordonnées conservées
-          dans le respect du secret professionnel de l&apos;agence.
-        </span>
-      </div>
-
       {showAddTenant && (
         <TenantModalForm
           isOpen={showAddTenant}
           onClose={() => setShowAddTenant(false)}
           onSubmit={async (data) => {
-            if (editingTenant) await updateLocataire(editingTenant.id, data);
-            else await addLocataire(data);
+            await addLocataire(data);
           }}
-          initialData={editingTenant}
         />
       )}
 

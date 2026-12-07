@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Printer, Copy, XCircle, X } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
-import ramiaLogo from '@/assets/logo/ramia-logo.png';
 
 type AgencyIdentity = Pick<
   ConfigurationApp,
@@ -123,7 +122,6 @@ export const QuittancePreview: React.FC<QuittancePreviewProps> = ({
 
                 <div className="quittance-ticket-inner relative z-10 flex h-full flex-col border-l-2 border-dotted border-[#d64a42]">
                   <header className="quittance-ticket-header flex items-start gap-3 border-b border-dotted border-[#0872bd] pb-2">
-                    <img src={ramiaLogo} alt="RAMIA GROUP" className="quittance-logo object-contain" />
                     <div className="min-w-0 flex-1 text-center leading-tight">
                       <div className="quittance-agency-name text-[#0869a9]">{agence.nomAgence}</div>
                       <div className="quittance-agency-activities text-[#d64a42]">
@@ -162,7 +160,7 @@ export const QuittancePreview: React.FC<QuittancePreviewProps> = ({
                   <section className="quittance-fields flex min-h-0 flex-1 flex-col justify-between text-[#0869a9]">
                     <div className="quittance-field">
                       <span className="quittance-label">Reçu de :</span>
-                      <span className="quittance-value">{locataire ? `${locataire.prenom} ${locataire.nom}` : '—'}</span>
+                      <span className="quittance-value">{locataire ? `${locataire.prenom} ${locataire.nom}` : 'Non renseigné'}</span>
                     </div>
                     <div className="quittance-field quittance-words-field">
                       <span className="quittance-label">Montant Total (en lettres) :</span>

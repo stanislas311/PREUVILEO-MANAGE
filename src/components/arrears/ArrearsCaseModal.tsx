@@ -137,8 +137,8 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Dossier d'impayé #${dossier.id} · ${locataire.prenom} ${locataire.nom}`}
-      subtitle={`${logement.designation} (${proprietaire.nom}) · Dette initiale : ${formatFCFA(dossier.montantDu)}`}
+      title={`Dossier d'impayé #${dossier.id}, ${locataire.prenom} ${locataire.nom}`}
+      subtitle={`${logement.designation} (${proprietaire.nom}), Dette initiale : ${formatFCFA(dossier.montantDu)}`}
       maxWidth="max-w-3xl"
       footer={
         <Button variant="outline" onClick={onClose}>
@@ -205,7 +205,7 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
             <div className="mt-1 text-[14px] font-semibold">
               {dossier.clos ? (
                 <Badge variant="solde">
-                  Clos · {dossier.issue === 'REGLEMENT' ? 'Dette soldée' : dossier.issue === 'EXPULSION_SANS_RECOUVREMENT' ? 'Expulsion' : 'Poursuite'}
+                  Clos, {dossier.issue === 'REGLEMENT' ? 'Dette soldée' : dossier.issue === 'EXPULSION_SANS_RECOUVREMENT' ? 'Expulsion' : 'Poursuite'}
                 </Badge>
               ) : (
                 <Badge variant="partiel">
@@ -252,7 +252,7 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
                             {etape.document}
                           </span>
                         ) : (
-                          <span className="text-slate-400 dark:text-slate-500">—</span>
+                          <span className="text-slate-400 dark:text-slate-500">Aucun</span>
                         )}
                       </td>
                       <td className="py-2 px-3 text-slate-700 dark:text-slate-300">
@@ -325,11 +325,7 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
                     { value: 'ISSUE', label: '5. Constat issue finale' },
                   ]}
                 />
-                {isApiConfigured() ? (
-                  <p className="self-center text-[12px] text-amber-700 dark:text-amber-300">
-                    Les frais de procédure restent simulés et ne seront pas enregistrés par l’API.
-                  </p>
-                ) : (
+                {!isApiConfigured() && (
                   <Input
                     label="Frais de procédure engagés (FCFA)"
                     type="number"
@@ -350,7 +346,7 @@ export const ArrearsCaseModal: React.FC<ArrearsCaseModalProps> = ({
                 />
                 <Input
                   label="Commentaire de transmission"
-                  placeholder="ex: Signifié par Maître Koffi à Bonoua"
+                  placeholder="ex: Signifié par huissier de justice"
                   value={commentaireActe}
                   onChange={(e) => setCommentaireActe(e.target.value)}
                 />

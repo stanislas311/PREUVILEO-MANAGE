@@ -16,6 +16,7 @@ import type { StoreContext } from '../storeContext';
 import { isApiConfigured } from '@/api/client';
 import {
   chargerVersementsApi,
+  cloturerMoisApi,
   genererVersementApi,
   validerVersementApi,
 } from '@/api/disbursements';
@@ -23,7 +24,7 @@ import {
 export function createAccountingActions(ctx: StoreContext) {
   const actualiserVersementsMois = async (mois: number, annee: number): Promise<Versement[]> => {
     if (isApiConfigured()) {
-      ctx.state.versements = await chargerVersementsApi();
+      ctx.state.versements = await chargerVersementsApi(mois, annee);
       ctx.notify();
       return ctx.state.versements.filter(
         (versement) => versement.moisConcerne === mois && versement.anneeConcernee === annee
@@ -110,7 +111,7 @@ export function createAccountingActions(ctx: StoreContext) {
 
     if (hasChanges) {
       ctx.state.versements = updatedVersements;
-      ctx.logAction('Génération versements', 'Versement', 0, `Calcul dynamique · ${mois}/${annee}`);
+      ctx.logAction('Génération versements', 'Versement', 0, `Calcul dynamique, ${mois}/${annee}`);
       ctx.notify();
     }
     return updatedVersements.filter(
@@ -130,10 +131,10 @@ export function createAccountingActions(ctx: StoreContext) {
         );
         ctx.notify();
         return { success: true };
-      } catch (error) {
+      } catch {
         return {
           success: false,
-          message: error instanceof Error ? error.message : 'La validation API du versement a échoué.',
+          message: 'Enregistrement du versement impossible. Réessayez plus tard.',
         };
       }
     }
@@ -146,7 +147,7 @@ export function createAccountingActions(ctx: StoreContext) {
     );
     if (!result.ok) return { success: false, message: result.error };
     ctx.state.versements = result.versements;
-    ctx.logAction('Versement validé', 'Versement', versementId, `${data.mode} · ${data.dateVersement}`);
+    ctx.logAction('Versement validé', 'Versement', versementId, `${data.mode}, ${data.dateVersement}`);
     ctx.notify();
     return { success: true };
   };
@@ -178,7 +179,7 @@ export function createAccountingActions(ctx: StoreContext) {
       montant: Math.round(data.montant),
     };
     ctx.state.travaux = [...ctx.state.travaux, t];
-    ctx.logAction('Enregistrement travaux', 'Travaux', t.id, `${t.description} · ${t.montant} FCFA`);
+    ctx.logAction('Enregistrement travaux', 'Travaux', t.id, `${t.description}, ${t.montant} FCFA`);
     ctx.notify();
     return { success: true, travaux: t };
   };
@@ -213,15 +214,27 @@ export function createAccountingActions(ctx: StoreContext) {
       'Modification travaux',
       'Travaux',
       updated.id,
-      `${updated.description} · ${updated.montant} FCFA`
+      `${updated.description}, ${updated.montant} FCFA`
     );
     ctx.notify();
     return { success: true, travaux: updated };
   };
 
-  const cloturerMois = (mois: number, annee: number): { success: boolean; message?: string } => {
+  const cloturerMois = async (
+    mois: number,
+    annee: number,
+  ): Promise<{ success: boolean; message?: string }> => {
     if (isApiConfigured()) {
-      return { success: false, message: 'La clôture API n’est pas branchée à un endpoint de lecture compatible.' };
+      try {
+        await cloturerMoisApi(mois, annee);
+        ctx.notify();
+        return { success: true };
+      } catch (error) {
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'La clôture du mois a échoué.',
+        };
+      }
     }
     if (ctx.state.moisClotures.some((c) => c.mois === mois && c.annee === annee)) {
       return { success: false, message: 'Mois déjà clôturé.' };
@@ -242,7 +255,7 @@ export function createAccountingActions(ctx: StoreContext) {
       'Clôture de mois',
       'Mois',
       0,
-      `${mois}/${annee} · attendu ${totauxFiges.attendu} · encaissé ${totauxFiges.encaisse}`
+      `${mois}/${annee}, attendu ${totauxFiges.attendu}, encaissé ${totauxFiges.encaisse}`
     );
     ctx.notify();
     return { success: true };
@@ -255,7 +268,7 @@ export function createAccountingActions(ctx: StoreContext) {
     totaux: FrozenMonthTotals
   ): { success: boolean; message?: string } => {
     if (isApiConfigured()) {
-      return { success: false, message: 'La correction d’une clôture n’est pas disponible en mode API.' };
+      return { success: false, message: 'La correction d’une clôture est indisponible pour le moment.' };
     }
     const index = ctx.state.moisClotures.findIndex(
       (closure) => closure.mois === mois && closure.annee === annee

@@ -1,539 +1,72 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
-import * as XLSX from 'xlsx';
-import { toast } from 'sonner';
-import { Download, Eye, FileSpreadsheet, Printer, RotateCcw, Save, X } from 'lucide-react';
-import { useAppStore } from '@/store/useAppStore';
+import React, { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Modal } from '@/components/ui/Modal';
-import { ChartTooltip } from '@/components/ui/ChartTooltip';
 import { formatFCFA } from '@/utils/currency';
-import { formatDateFR } from '@/utils/dateUtils';
-import { useConfirmation } from '@/components/ui/confirmContext';
-import {
-  calculerRecapitulatifJournalier,
-  creerClasseurRapportEntreprise,
-  formatModePaiement,
-} from '@/services/reportService';
-import { ReportPrintSheet } from '@/components/reports/ReportPrintSheet';
-import { estProprieteAutorisee, verifierDroit } from '@/utils/permissions';
-import type { NiveauDroit } from '@/types';
 import { isApiConfigured } from '@/api/client';
 import { chargerSyntheseFinanciereApi, type SyntheseFinanciereApi } from '@/api/reports';
-import {
-  buildReportDatasets,
-  monthLabel,
-  type ExportDataset,
-  type ExportKey,
-} from './reportDatasets';
-
-
-const DONUT_COLORS = ['#0071D7', '#FC5A0F'];
 
 export const ReportsPage: React.FC = () => {
-  const {
-    state,
-    creerSauvegarde,
-    restaurerSauvegarde,
-  } = useAppStore();
-  const requestConfirmation = useConfirmation();
-  const restoreInput = useRef<HTMLInputElement>(null);
-  const [selectedDate, setSelectedDate] = useState(state.config.dateReferenceSimulation);
-  const [journalUser, setJournalUser] = useState('TOUS');
-  const [journalDate, setJournalDate] = useState('');
-  const [journalAction, setJournalAction] = useState('');
-  const [printSelection, setPrintSelection] = useState<ExportKey | null>(null);
-  const [previewSelection, setPreviewSelection] = useState<ExportKey | null>(null);
-  const [apiSummary, setApiSummary] = useState<SyntheseFinanciereApi | null>(null);
-  const [apiSummaryLoading, setApiSummaryLoading] = useState(false);
-  const [apiSummaryError, setApiSummaryError] = useState<string | null>(null);
-
-  const can = (functionName: string, level: NiveauDroit = 'LECTURE') =>
-    verifierDroit(state.currentUser, functionName, level);
+  const [summary, setSummary] = useState<SyntheseFinanciereApi | null>(null);
+  const [loading, setLoading] = useState(isApiConfigured());
+  const [error, setError] = useState<string | null>(
+    isApiConfigured() ? null : 'Connexion au service impossible. Contactez l’administrateur.'
+  );
 
   useEffect(() => {
-    if (!isApiConfigured() || !can('RAPPORTS')) return;
+    if (!isApiConfigured()) return;
     let active = true;
-    setApiSummaryLoading(true);
-    setApiSummaryError(null);
     void chargerSyntheseFinanciereApi()
-      .then((summary) => {
-        if (active) setApiSummary(summary);
+      .then((result) => {
+        if (active) {
+          setSummary(result);
+          setError(null);
+        }
       })
-      .catch((error: unknown) => {
-        if (active) setApiSummaryError(error instanceof Error ? error.message : 'Chargement du rapport API impossible.');
+      .catch(() => {
+        if (active) setError('Connexion au service impossible. Contactez l’administrateur.');
       })
       .finally(() => {
-        if (active) setApiSummaryLoading(false);
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [state.currentUser]);
-
-  const allowedPropertyIds = useMemo(
-    () =>
-      new Set(
-        state.proprietes
-          .filter((property) => estProprieteAutorisee(state.currentUser, property.id))
-          .map((property) => property.id)
-      ),
-    [state.currentUser, state.proprietes]
-  );
-  const allowedBailIds = useMemo(
-    () =>
-      new Set(
-        state.baux
-          .filter((bail) => {
-            const unit = state.logements.find((item) => item.id === bail.logementId);
-            return Boolean(unit && allowedPropertyIds.has(unit.proprieteId));
-          })
-          .map((bail) => bail.id)
-      ),
-    [state.baux, state.logements, allowedPropertyIds]
-  );
-  const scopedDailyState = useMemo(
-    () => ({
-      ...state,
-      paiements: state.paiements.filter((payment) => allowedBailIds.has(payment.bailId)),
-      encaissementsVisites: state.encaissementsVisites.filter((fee) => {
-        const candidate = state.candidats.find((item) => item.id === fee.candidatId);
-        const unit = candidate && state.logements.find((item) => item.id === candidate.logementViseId);
-        return Boolean(unit && allowedPropertyIds.has(unit.proprieteId));
-      }),
-    }),
-    [state, allowedBailIds, allowedPropertyIds]
-  );
-
-  const daily = useMemo(
-    () => calculerRecapitulatifJournalier(scopedDailyState, selectedDate),
-    [scopedDailyState, selectedDate]
-  );
-
-  const datasets = useMemo(
-    () =>
-      buildReportDatasets({
-        state,
-        daily,
-        selectedDate,
-        allowedPropertyIds,
-        allowedBailIds,
-      }),
-    [state, daily, selectedDate, allowedPropertyIds, allowedBailIds]
-  );
-
-  const visibleDatasets = datasets.filter(
-    (dataset) =>
-      can(dataset.permission) &&
-      (!dataset.secondaryPermission || can(dataset.secondaryPermission))
-  );
-
-  const filteredJournal = state.journal.filter((entry) => {
-    const matchesUser = journalUser === 'TOUS' || String(entry.utilisateurId) === journalUser;
-    const matchesDate = !journalDate || entry.dateHeure.slice(0, 10) === journalDate;
-    const matchesAction =
-      !journalAction || entry.action.toLocaleLowerCase('fr-FR').includes(journalAction.toLocaleLowerCase('fr-FR'));
-    return matchesUser && matchesDate && matchesAction;
-  });
-
-  const currentAuthor = state.currentUser
-    ? `${state.currentUser.prenom} ${state.currentUser.nom}`.trim()
-    : state.config.nomAgence;
-  const editionDateLabel = formatDateFR(state.config.dateReferenceSimulation);
-
-  const exportExcel = (dataset: ExportDataset) => {
-    try {
-      const workbook = creerClasseurRapportEntreprise({
-        key: dataset.key,
-        title: dataset.title,
-        subtitle: dataset.subtitle,
-        reference: dataset.reference,
-        dateEdition: editionDateLabel,
-        auteur: currentAuthor,
-        agence: state.config,
-        headers: dataset.headers,
-        columnTypes: dataset.columnTypes,
-        rows: dataset.rows,
-        kpis: dataset.excelKpis,
-        includeTotalsRow: true,
-      });
-      XLSX.writeFile(
-        workbook,
-        `preuvileo-${dataset.key}-${selectedDate}.xlsx`,
-        { compression: true }
-      );
-      toast.success(`Export Excel structuré créé : ${dataset.title}.`);
-    } catch (error) {
-      console.error('Échec de création du classeur Excel :', error);
-      toast.error('L’export Excel a échoué. Vérifiez le stockage local et réessayez.');
-    }
-  };
-
-  const printDataset = (key: ExportKey) => {
-    const dataset = datasets.find((item) => item.key === key);
-    if (!dataset) return;
-    setPrintSelection(key);
-    document.body.dataset.reportPrint = key;
-    window.setTimeout(() => {
-      window.print();
-      delete document.body.dataset.reportPrint;
-      setPrintSelection(null);
-    }, 80);
-  };
-
-  const downloadBackup = async () => {
-    try {
-      const contents = await creerSauvegarde();
-      const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `preuvileo-sauvegarde-${state.config.dateReferenceSimulation}.json`;
-      anchor.click();
-      URL.revokeObjectURL(url);
-      toast.success('Sauvegarde locale téléchargée.');
-    } catch (error) {
-      console.error('Échec de génération de la sauvegarde :', error);
-      toast.error('La sauvegarde n’a pas pu être créée.');
-    }
-  };
-
-  const restoreBackup = async (file?: File) => {
-    if (!file) return;
-    try {
-      const contents = await file.text();
-      const confirmed = await requestConfirmation({
-        title: 'Confirmation solennelle',
-        message: 'Cette opération remplacera immédiatement toutes les données et tous les paramètres actuels. Elle ne peut pas être annulée. Une trace sera inscrite au journal. Voulez-vous réellement restaurer cette sauvegarde ?',
-        cancelLabel: 'Conserver les données actuelles',
-        confirmLabel: 'Restaurer la sauvegarde',
-      });
-      if (!confirmed) return;
-      const result = await restaurerSauvegarde(contents);
-      if (!result.success) {
-        toast.error(result.message ?? 'La restauration a échoué.');
-        return;
-      }
-      toast.success('Sauvegarde restaurée ; tous les écrans ont été actualisés sans rechargement.');
-    } catch (error) {
-      console.error('Lecture du fichier de sauvegarde impossible :', error);
-      toast.error('Impossible de lire ce fichier de sauvegarde.');
-    } finally {
-      if (restoreInput.current) restoreInput.current.value = '';
-    }
-  };
-
-  const printDatasetContent = datasets.find((dataset) => dataset.key === printSelection);
-  const previewDatasetContent = datasets.find((dataset) => dataset.key === previewSelection);
+  }, []);
 
   return (
     <div className="rentila-page space-y-5">
-      <PageHeader
-        title="Rapports & sauvegardes"
-        subtitle={isApiConfigured()
-          ? 'Synthèse financière API; exports détaillés, journal et sauvegardes restent locaux.'
-          : 'États de caisse, exports autorisés, relevés et journal local.'}
-      />
+      <PageHeader title="Rapports" subtitle="Synthèse cumulée" />
 
-      {isApiConfigured() ? (
-        <Card>
-          <CardHeader><CardTitle>Synthèse financière API · cumul global</CardTitle></CardHeader>
-          <CardContent>
-            {apiSummaryLoading ? (
-              <p className="text-[13px] text-slate-500">Chargement de la synthèse…</p>
-            ) : apiSummaryError ? (
-              <p role="alert" className="text-[13px] text-red-600">{apiSummaryError}</p>
-            ) : apiSummary ? (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <MetricCard title="Loyers encaissés" value={formatFCFA(apiSummary.loyersEncaisses)} />
-                <MetricCard title="Cautions encaissées" value={formatFCFA(apiSummary.cautionsEncaissees)} />
-                <MetricCard title="Versements propriétaires" value={formatFCFA(apiSummary.versements)} />
-                <MetricCard title="Baux" value={String(apiSummary.nombreBaux)} />
-              </div>
-            ) : (
-              <p className="text-[13px] text-slate-500">Aucune synthèse API disponible.</p>
-            )}
-          </CardContent>
-        </Card>
-      ) : (
       <Card>
         <CardHeader>
-          <CardTitle>État journalier des encaissements</CardTitle>
+          <CardTitle>Synthèse financière</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <label className="flex flex-col gap-1 text-[12px] font-medium text-slate-600 dark:text-slate-300">
-              Date du rapport
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(event) => setSelectedDate(event.target.value)}
-                className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-[13px] dark:border-slate-700 dark:bg-slate-900"
-              />
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {can('PAIEMENTS') && (
-                <>
-                  <Button size="sm" variant="outline" iconLeft={<Eye size={15} />} onClick={() => setPreviewSelection('daily')}>
-                    Aperçu A4
-                  </Button>
-                  <Button size="sm" variant="outline" iconLeft={<Printer size={15} />} onClick={() => printDataset('daily')}>
-                    Imprimer fiche A4
-                  </Button>
-                  <Button size="sm" variant="outline" iconLeft={<FileSpreadsheet size={15} />} onClick={() => {
-                    const dataset = datasets.find((item) => item.key === 'daily');
-                    if (dataset) exportExcel(dataset);
-                  }}>
-                    Excel
-                  </Button>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="grid gap-3 md:grid-cols-3">
-            <MetricCard title="Total du jour" value={formatFCFA(daily.totalJour)} />
-            <MetricCard title={`Cumul de ${monthLabel(selectedDate)}`} value={formatFCFA(daily.totalMois)} />
-            <div className="flex min-h-[118px] items-center gap-3 rounded-xl border border-slate-100 p-3 dark:border-slate-800">
-              {daily.totalJour > 0 ? (
-                <>
-                  <div className="h-[96px] w-[96px] shrink-0" aria-label="Ventilation espèces et Mobile Money">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie data={[
-                          { name: 'Espèces', value: daily.especes },
-                          { name: 'Mobile Money', value: daily.mobileMoney },
-                        ]} dataKey="value" innerRadius={27} outerRadius={42} stroke="none">
-                          {DONUT_COLORS.map((color) => <Cell key={color} fill={color} />)}
-                        </Pie>
-                        <ChartTooltip formatter={(value) => formatFCFA(Number(value))} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <div className="space-y-1 text-[12px]">
-                    <div className="font-semibold text-slate-800 dark:text-white">Modes de paiement</div>
-                    <div className="tabular-nums text-[#0071D7]">Espèces · {formatFCFA(daily.especes)}</div>
-                    <div className="tabular-nums text-[#FC5A0F]">Mobile Money · {formatFCFA(daily.mobileMoney)}</div>
-                  </div>
-                </>
-              ) : (
-                <p className="text-[13px] text-slate-500">Aucun encaissement à ventiler pour cette date.</p>
-              )}
-            </div>
-          </div>
-
-          {daily.encaissements.length ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-[13px]">
-                <thead><tr className="border-b text-[11px] uppercase text-slate-500">
-                  <th className="py-2 pr-3">Payeur</th><th className="py-2 pr-3">Logement</th>
-                  <th className="py-2 pr-3">Origine</th><th className="py-2 pr-3">Mode</th>
-                  <th className="py-2 text-right">Montant</th>
-                </tr></thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {daily.encaissements.map((entry) => (
-                    <tr key={entry.id}>
-                      <td className="py-2 pr-3 font-medium">{entry.nom}</td>
-                      <td className="py-2 pr-3">{entry.logement}</td>
-                      <td className="py-2 pr-3">{entry.origine === 'VISITE' ? 'Frais de visite' : 'Loyer'}</td>
-                      <td className="py-2 pr-3">{formatModePaiement(entry.mode)}</td>
-                      <td className="py-2 text-right tabular-nums">{formatFCFA(entry.montant)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+        <CardContent>
+          {loading ? (
+            <p role="status" className="text-sm text-slate-500">Chargement de la synthèse…</p>
+          ) : error ? (
+            <p role="alert" className="text-sm text-red-600">Impossible de charger la synthèse. {error}</p>
+          ) : summary ? (
+            <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <Metric title="Loyers encaissés" value={formatFCFA(summary.loyersEncaisses)} />
+              <Metric title="Cautions encaissées" value={formatFCFA(summary.cautionsEncaissees)} />
+              <Metric title="Versements propriétaires" value={formatFCFA(summary.versements)} />
+              <Metric title="Baux" value={String(summary.nombreBaux)} />
+            </dl>
           ) : (
-            <EmptyState title="Aucun encaissement" description={`Aucun paiement ni frais de visite encaissé le ${formatDateFR(selectedDate)}.`} />
+            <p className="text-sm text-slate-500">Aucune synthèse disponible.</p>
           )}
         </CardContent>
       </Card>
-      )}
-
-      {!isApiConfigured() ? <Card>
-        <CardHeader><CardTitle>Exports des listes et relevés</CardTitle></CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {visibleDatasets.filter((dataset) => dataset.key !== 'daily').map((dataset) => (
-            <div key={dataset.key} className="rounded-xl border border-slate-100 p-3 dark:border-slate-800">
-              <div className="mb-3 text-[13px] font-semibold">{dataset.title}</div>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" iconLeft={<Download size={14} />} onClick={() => exportExcel(dataset)}>
-                  Excel
-                </Button>
-                <Button size="sm" variant="outline" iconLeft={<Eye size={14} />} onClick={() => setPreviewSelection(dataset.key)}>
-                  Aperçu
-                </Button>
-                <Button size="sm" variant="outline" iconLeft={<Printer size={14} />} onClick={() => printDataset(dataset.key)}>
-                  PDF / Imprimer
-                </Button>
-              </div>
-            </div>
-          ))}
-          {!visibleDatasets.length && (
-            <div className="sm:col-span-2 xl:col-span-4">
-              <EmptyState title="Aucun export autorisé" description="Votre rôle ne dispose d’aucun droit de lecture sur ces listes." />
-            </div>
-          )}
-        </CardContent>
-      </Card>
-      : <Card>
-        <CardHeader><CardTitle>Exports détaillés</CardTitle></CardHeader>
-        <CardContent className="text-[13px] text-amber-700 dark:text-amber-300">
-          Les jeux de données détaillés utilisent encore des données locales; leur export, aperçu et impression sont désactivés en mode API pour éviter de produire des états incomplets.
-        </CardContent>
-      </Card>}
-
-      {can('JOURNAL') && !isApiConfigured() && (
-        <Card>
-          <CardHeader><CardTitle>Journal des opérations</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
-            <div className="grid gap-2 sm:grid-cols-3">
-              <select aria-label="Filtrer par utilisateur" value={journalUser} onChange={(event) => setJournalUser(event.target.value)} className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-[12px] dark:border-slate-700 dark:bg-slate-900">
-                <option value="TOUS">Tous les utilisateurs</option>
-                {state.utilisateurs.map((user) => <option key={user.id} value={user.id}>{user.prenom} {user.nom}</option>)}
-              </select>
-              <input aria-label="Filtrer par date" type="date" value={journalDate} onChange={(event) => setJournalDate(event.target.value)} className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-[12px] dark:border-slate-700 dark:bg-slate-900" />
-              <input aria-label="Filtrer par action" value={journalAction} onChange={(event) => setJournalAction(event.target.value)} placeholder="Filtrer par action…" className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-[12px] dark:border-slate-700 dark:bg-slate-900" />
-            </div>
-            {filteredJournal.length ? (
-              <div className="max-h-[340px] overflow-auto">
-                <table className="w-full text-left text-[12px]">
-                  <thead className="sticky top-0 bg-white dark:bg-slate-900"><tr className="border-b text-slate-500"><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Utilisateur</th><th className="py-2 pr-3">Action</th><th className="py-2">Détails</th></tr></thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {filteredJournal.map((entry) => <tr key={entry.id}><td className="py-2 pr-3 whitespace-nowrap">{new Date(entry.dateHeure).toLocaleString('fr-FR')}</td><td className="py-2 pr-3">{entry.utilisateurNom}</td><td className="py-2 pr-3">{entry.action}</td><td className="py-2">{entry.details}</td></tr>)}
-                  </tbody>
-                </table>
-              </div>
-            ) : <EmptyState title="Aucune opération" description="Aucune entrée ne correspond à ces filtres." />}
-          </CardContent>
-        </Card>
-      )}
-
-      {can('SAUVEGARDES', 'MODIFICATION') && (
-        <Card>
-          <CardHeader><CardTitle>Sauvegarde et restauration locales</CardTitle></CardHeader>
-          <CardContent className="flex flex-wrap items-center gap-3">
-            <Button size="sm" variant="primary" iconLeft={<Save size={15} />} onClick={downloadBackup} disabled={isApiConfigured()}>
-              Télécharger une sauvegarde
-            </Button>
-            <Button size="sm" variant="outline" iconLeft={<RotateCcw size={15} />} onClick={() => restoreInput.current?.click()} disabled={isApiConfigured()}>
-              Restaurer une sauvegarde
-            </Button>
-            <input ref={restoreInput} type="file" accept="application/json,.json" className="hidden" onChange={(event) => void restoreBackup(event.target.files?.[0])} />
-            <p className="basis-full text-[12px] text-amber-700 dark:text-amber-400">
-              {isApiConfigured()
-                ? 'La sauvegarde/restauration API n’est pas branchée; les actions locales sont désactivées en mode API.'
-                : 'Le fichier local contient les données de l’agence et les comptes de démonstration ; conservez-le dans un emplacement protégé.'}
-            </p>
-          </CardContent>
-        </Card>
-      )}
-
-      {previewDatasetContent && (
-        <Modal
-          isOpen
-          onClose={() => setPreviewSelection(null)}
-          title={`${previewDatasetContent.title} · Réf. ${previewDatasetContent.reference}`}
-          maxWidth="max-w-5xl"
-          showCloseButton={false}
-          confirmOnDirty={false}
-          bodyClassName="bg-slate-100/80 p-4 sm:p-6 md:p-8 dark:bg-slate-950/80 print:overflow-visible print:bg-white print:p-0"
-          header={
-            <div data-modal-header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900 print:hidden">
-              <div>
-                <h2 className="text-[16px] font-semibold text-slate-900 dark:text-white">
-                  {previewDatasetContent.title}
-                </h2>
-                <p className="text-[12px] text-slate-500">
-                  {previewDatasetContent.subtitle}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  iconLeft={<FileSpreadsheet size={14} />}
-                  onClick={() => exportExcel(previewDatasetContent)}
-                >
-                  Excel (.xlsx)
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  iconLeft={<Printer size={14} />}
-                  onClick={() => window.print()}
-                >
-                  Imprimer A4 / PDF
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setPreviewSelection(null)}
-                  aria-label="Fermer"
-                >
-                  <X size={18} />
-                </Button>
-              </div>
-            </div>
-          }
-          footer={
-            <div className="flex items-center justify-end gap-3 print:hidden">
-              <Button variant="outline" size="sm" onClick={() => setPreviewSelection(null)}>
-                Fermer
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                iconLeft={<FileSpreadsheet size={14} />}
-                onClick={() => exportExcel(previewDatasetContent)}
-              >
-                Excel (.xlsx)
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                iconLeft={<Printer size={15} />}
-                onClick={() => window.print()}
-              >
-                Imprimer A4 / PDF
-              </Button>
-            </div>
-          }
-        >
-          <ReportPrintSheet
-            dataset={previewDatasetContent}
-            agence={state.config}
-            auteur={currentAuthor}
-            dateEdition={editionDateLabel}
-            withPrintId={!printDatasetContent}
-          />
-        </Modal>
-      )}
-
-      {printDatasetContent &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <ReportPrintSheet
-            dataset={printDatasetContent}
-            agence={state.config}
-            auteur={currentAuthor}
-            dateEdition={editionDateLabel}
-            withPrintId
-          />,
-          document.body
-        )}
     </div>
   );
 };
 
-function MetricCard({ title, value }: { title: string; value: string }) {
+function Metric({ title, value }: { title: string; value: string }) {
   return (
-    <div className="rounded-xl border border-slate-100 p-3 dark:border-slate-800">
-      <div className="text-[12px] text-slate-500">{title}</div>
-      <div className="mt-1 text-[18px] font-semibold tabular-nums">{value}</div>
+    <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+      <dt className="text-xs text-slate-500">{title}</dt>
+      <dd className="mt-2 text-lg font-semibold tabular-nums text-slate-900 dark:text-white">{value}</dd>
     </div>
   );
 }

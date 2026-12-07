@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ChartTooltip, ChartTooltipCard } from '@/components/ui/ChartTooltip';
 import { useTheme } from '@/hooks/useTheme';
 import { formatFCFA } from '@/utils/currency';
+import { isApiConfigured } from '@/api/client';
 import type { StatutEcheanceMetric } from '@/utils/dashboardMetrics';
 
 export interface StatutEcheancesCardProps {
@@ -42,7 +43,7 @@ const StatutTooltip: React.FC<CustomTooltipProps> = ({ active, payload }) => {
         <span>{item.name}</span>
       </div>
       <div className="mt-1 tabular-nums text-slate-600 dark:text-slate-300">
-        {item.value} échéance{item.value > 1 ? 's' : ''} · {formatFCFA(item.montant)} ·{' '}
+        {item.value} échéance{item.value > 1 ? 's' : ''}, {formatFCFA(item.montant)}, {' '}
         {item.pourcentage} %
       </div>
     </ChartTooltipCard>
@@ -62,8 +63,11 @@ export const StatutEcheancesCard: React.FC<StatutEcheancesCardProps> = ({
   className,
 }) => {
   const { isDark } = useTheme();
+  const apiConfigured = isApiConfigured();
   const totalCount = statuts.reduce((s, item) => s + item.value, 0);
   const activeSlices = statuts.filter((s) => s.value > 0);
+
+  if (apiConfigured) return null;
 
   return (
     <Card className={className}>
@@ -165,7 +169,7 @@ export const StatutEcheancesCard: React.FC<StatutEcheancesCardProps> = ({
                     {formatFCFA(s.montant)}
                   </span>
                   <span className="ml-1.5 text-slate-500 dark:text-slate-400">
-                    · {s.pourcentage} %
+                   ({s.pourcentage} %)
                   </span>
                 </div>
               </div>

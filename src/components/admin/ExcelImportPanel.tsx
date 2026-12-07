@@ -11,7 +11,6 @@ import {
   FileSpreadsheet,
   AlertTriangle,
   CheckCircle2,
-  Download,
   RotateCcw,
   UploadCloud,
   ShieldAlert,
@@ -68,27 +67,6 @@ export const ExcelImportPanel: React.FC = () => {
     }
   };
 
-  const handleLoadDemoFile = async () => {
-    try {
-      setIsProcessing(true);
-      const resp = await fetch('/sample-import-ramia.xlsx');
-      const buffer = await resp.arrayBuffer();
-      const res = analyserFichierExcel(buffer, 'sample-import-ramia.xlsx');
-      setAnalyseResult(res);
-
-      const defaultRes: Record<string, string> = {};
-      res.anomalies.forEach((a) => {
-        defaultRes[a.id] = a.resolutionChoisie;
-      });
-      setResolutions(defaultRes);
-      toast.success('Exemple de démonstration chargé et analysé avec anomalies représentatives.');
-    } catch {
-      toast.error('Impossible de charger le fichier modèle d’exemple.');
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
   const handleValiderImport = () => {
     if (!analyseResult) return;
     const batchId = `BATCH-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -105,7 +83,7 @@ export const ExcelImportPanel: React.FC = () => {
       return;
     }
 
-    toast.success(`Lot ${batchId} importé avec succès dans la base locale.`);
+    toast.success(`Lot ${batchId} importé avec succès.`);
     setDernierImportSucces(batchId);
     setAnalyseResult(null);
   };
@@ -139,21 +117,11 @@ export const ExcelImportPanel: React.FC = () => {
               Reprise de données & Import Excel (.xlsx)
             </h3>
             <p className="text-[12px] text-slate-500 mt-0.5">
-              Analyse en 2 temps sans écriture préalable · Arbitrage des 5 anomalies métier · Annulation en bloc
+              Analyse en deux étapes, sans écriture préalable. Arbitrage des anomalies. Annulation en bloc.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <a
-            href="/sample-import-ramia.xlsx"
-            download="modele_import_ramia_2026.xlsx"
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            <Download size={14} />
-            <span>Télécharger le modèle .xlsx</span>
-          </a>
-        </div>
       </div>
 
       {/* Étape 1 : Zone de sélection / Drag & Drop de fichier */}
@@ -164,7 +132,7 @@ export const ExcelImportPanel: React.FC = () => {
             Sélectionner un fichier Excel (.xlsx) à analyser
           </h4>
           <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-            L&apos;analyse est exécutée intégralement en local dans votre navigateur. Aucune donnée n&apos;est transmise sur internet ni écrite dans votre base sans votre accord.
+            L&apos;analyse est effectuée dans l&apos;application. Aucune donnée n&apos;est transmise ni enregistrée sans votre accord.
           </p>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
@@ -180,14 +148,6 @@ export const ExcelImportPanel: React.FC = () => {
               />
             </label>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleLoadDemoFile}
-              disabled={isProcessing}
-            >
-              Charger l&apos;exemple de démonstration
-            </Button>
           </div>
         </Card>
       )}
@@ -207,7 +167,7 @@ export const ExcelImportPanel: React.FC = () => {
               </div>
               <div className="flex items-center gap-3">
                 <div className="text-xs text-slate-500">
-                  Total : <strong className="text-slate-900 dark:text-white">{analyseResult.totalLignes}</strong> lignes ·{' '}
+                  Total : <strong className="text-slate-900 dark:text-white">{analyseResult.totalLignes}</strong> lignes, {' '}
                   <span className="text-red-600 font-semibold">{analyseResult.anomalies.length}</span> anomalie(s) à trancher
                 </div>
                 <Button variant="outline" size="sm" onClick={() => setAnalyseResult(null)}>
@@ -306,10 +266,10 @@ export const ExcelImportPanel: React.FC = () => {
             <CheckCircle2 size={22} className="text-emerald-600" />
             <div>
               <div className="text-[13px] font-semibold">
-                Importation réussie · Lot #{dernierImportSucces}
+                Importation réussie, Lot #{dernierImportSucces}
               </div>
               <div className="text-xs text-emerald-800 dark:text-emerald-300">
-                Les enregistrements ont été écrits dans la base locale et tracés au journal d&apos;audit.
+                Les enregistrements ont été ajoutés et tracés au journal d&apos;audit.
               </div>
             </div>
           </div>
@@ -331,7 +291,7 @@ export const ExcelImportPanel: React.FC = () => {
               Historique des imports & Annulation en bloc (Rollback)
             </CardTitle>
             <p className="text-[12px] text-slate-500 mt-0.5">
-              Possibilité d&apos;annuler l&apos;intégralité d&apos;un lot d&apos;importation en un clic
+              Annuler tout un lot d&apos;importation en un clic
             </p>
           </div>
           <span className="text-xs text-slate-500">

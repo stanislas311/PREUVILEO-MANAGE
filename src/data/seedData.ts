@@ -57,7 +57,7 @@ export const SEED_ROLES: Role[] = [
       { fonction: 'VACANTS', niveau: 'MODIFICATION' },
       { fonction: 'RAPPORTS', niveau: 'LECTURE' },
       { fonction: 'ADMINISTRATION', niveau: 'AUCUN' },
-      { fonction: 'PARAMETRES', niveau: 'AUCUN' },
+      { fonction: 'PARAMETRES', niveau: 'LECTURE' },
       { fonction: 'JOURNAL', niveau: 'AUCUN' },
       { fonction: 'SAUVEGARDES', niveau: 'AUCUN' },
     ],
@@ -214,7 +214,7 @@ export const SEED_PROPRIETES: Propriete[] = [
 
 /* ==========================================================================
    4. LOGEMENTS — cohérence : OCCUPE ⇔ bail ACTIF
-   17 logements · 11 occupés · 6 vacants
+   17 logements, 11 occupés, 6 vacants
    ========================================================================== */
 
 export const SEED_LOGEMENTS: Logement[] = [
@@ -239,7 +239,7 @@ export const SEED_LOGEMENTS: Logement[] = [
 
 /* ==========================================================================
    5. LOCATAIRES & BAUX — 11 locataires / 11 baux = 11 logements OCCUPE
-   Occupés : 1,2,3,4,6,7,8,9,10,13,15 · Vacants : 5,11,12,14,16,17
+   Occupés : 1,2,3,4,6,7,8,9,10,13,15, Vacants : 5,11,12,14,16,17
    ========================================================================== */
 
 export const SEED_LOCATAIRES: Locataire[] = [
@@ -369,7 +369,7 @@ export const SEED_PAIEMENTS: Paiement[] = [
 ];
 
 export const SEED_QUITTANCES: Quittance[] = [
-  { id: 1, numero: 4521, paiementId: 1, dateEmission: '2026-10-28', locataireId: 1, logementId: 1, proprietaireId: 1, periodeCouverte: 'Octobre 2026', montant: 35000, montantEnLettres: 'trente-cinq mille francs CFA', motif: 'Loyer d’octobre 2026 · Résidence Les Palmiers, PAL-01', avance: 35000, reste: 25000, modePaiement: 'MOBILE_MONEY', referenceMM: 'OM-281026-781', soldeRestantDu: 25000, annulee: false, estDuplicata: false },
+  { id: 1, numero: 4521, paiementId: 1, dateEmission: '2026-10-28', locataireId: 1, logementId: 1, proprietaireId: 1, periodeCouverte: 'Octobre 2026', montant: 35000, montantEnLettres: 'trente-cinq mille francs CFA', motif: 'Loyer d’octobre 2026, Résidence Les Palmiers, PAL-01', avance: 35000, reste: 25000, modePaiement: 'MOBILE_MONEY', referenceMM: 'OM-281026-781', soldeRestantDu: 25000, annulee: false, estDuplicata: false },
   { id: 2, numero: 4517, paiementId: 2, dateEmission: '2026-10-08', locataireId: 2, logementId: 2, proprietaireId: 1, periodeCouverte: 'Octobre 2026', montant: 60000, montantEnLettres: 'soixante mille francs CFA', modePaiement: 'ESPECES', soldeRestantDu: 0, annulee: false, estDuplicata: false },
   { id: 3, numero: 4520, paiementId: 3, dateEmission: '2026-10-09', locataireId: 3, logementId: 3, proprietaireId: 1, periodeCouverte: 'Octobre 2026', montant: 65000, montantEnLettres: 'soixante-cinq mille francs CFA', modePaiement: 'ESPECES', soldeRestantDu: 0, annulee: false, estDuplicata: false },
   { id: 4, numero: 4519, paiementId: 4, dateEmission: '2026-10-27', locataireId: 5, logementId: 7, proprietaireId: 3, periodeCouverte: 'Octobre 2026', montant: 80000, montantEnLettres: 'quatre-vingt mille francs CFA', modePaiement: 'MOBILE_MONEY', referenceMM: 'WAV-271026-442', soldeRestantDu: 0, annulee: false, estDuplicata: false },

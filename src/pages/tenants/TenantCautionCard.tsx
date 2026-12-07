@@ -93,7 +93,7 @@ export const TenantCautionCard: React.FC<TenantCautionCardProps> = ({
                   ? 'Restituée'
                   : caution?.statut === 'RESTITUEE_PARTIELLEMENT'
                     ? 'Restituée partiellement'
-                    : '—'}
+                    : 'Non renseigné'}
             </span>
           </div>
           {caution?.statut === 'ACTIVE' && (
@@ -126,7 +126,7 @@ export const TenantCautionCard: React.FC<TenantCautionCardProps> = ({
                     return;
                   }
                   setRestitutionMsg(
-                    `Reçu de restitution · ${formatFCFA(res.montantRestitue ?? 0)}`
+                    `Reçu de restitution, ${formatFCFA(res.montantRestitue ?? 0)}`
                   );
                   const montant = res.montantRestitue ?? 0;
                   setRestitutionPreview({
@@ -140,7 +140,7 @@ export const TenantCautionCard: React.FC<TenantCautionCardProps> = ({
                     periodeCouverte: 'Restitution de caution',
                     montant,
                     montantEnLettres: numberToFrenchWords(montant),
-                    motif: `Restitution de caution · ${propriete.nom}, ${logement.designation}`,
+                    motif: `Restitution de caution, ${propriete.nom}, ${logement.designation}`,
                     modePaiement: 'ESPECES',
                     soldeRestantDu: 0,
                     annulee: false,

@@ -32,6 +32,8 @@ import type { AppState } from '@/store/useAppStore';
 import type { Candidat } from '@/types';
 import { formatFCFA } from '@/utils/currency';
 
+const TEST_INITIAL_RECEIPT_NUMBER = 4522;
+
 function makeSnapshot(): UnitLifecycleSnapshot {
   return {
     logements: structuredClone(SEED_LOGEMENTS),
@@ -49,7 +51,7 @@ function makeSnapshot(): UnitLifecycleSnapshot {
     travaux: [],
     moisClotures: [],
     journal: [],
-    prochainNumeroQuittance: DEFAULT_CONFIG.prochainNumeroQuittance,
+    prochainNumeroQuittance: TEST_INITIAL_RECEIPT_NUMBER,
     dateReference: '2026-11-15',
   };
 }

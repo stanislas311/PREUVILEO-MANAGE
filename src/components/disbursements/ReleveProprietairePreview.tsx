@@ -71,7 +71,7 @@ export const ReleveProprietairePreview: React.FC<ReleveProprietairePreviewProps>
     <Modal
       isOpen
       onClose={onClose}
-      title={`Relevé de gestion propriétaire · ${formatMoisAnnee(mois, annee)}`}
+      title={`Relevé de gestion propriétaire, ${formatMoisAnnee(mois, annee)}`}
       maxWidth="max-w-4xl"
       showCloseButton={false}
       bodyClassName="bg-slate-100/80 p-4 sm:p-6 md:p-8 dark:bg-slate-950/80 print:overflow-visible print:bg-white print:p-0"
@@ -83,10 +83,10 @@ export const ReleveProprietairePreview: React.FC<ReleveProprietairePreviewProps>
             </div>
             <div>
               <h2 className="text-[16px] font-semibold text-slate-900 dark:text-white">
-                Relevé de gestion propriétaire · {formatMoisAnnee(mois, annee)}
+                Relevé de gestion propriétaire, {formatMoisAnnee(mois, annee)}
               </h2>
               <p className="text-[12px] text-slate-500">
-                {proprietaire.prenom || ''} {proprietaire.nom} · Réf. {numReleve}
+                {proprietaire.prenom || ''} {proprietaire.nom}, Réf. {numReleve}
               </p>
             </div>
           </div>
@@ -163,10 +163,10 @@ export const ReleveProprietairePreview: React.FC<ReleveProprietairePreviewProps>
                       {state.config.nomAgence}
                     </div>
                     <div className="text-[11.5px] text-slate-500">
-                      {state.config.adresseAgence} · {state.config.localite}
+                      {state.config.adresseAgence}, {state.config.localite}
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      CC N° {state.config.ccAgence} · RCCM : {state.config.rccmAgence} · Tél. {state.config.telephoneAgence}
+                      CC N° {state.config.ccAgence}, RCCM : {state.config.rccmAgence}, Tél. {state.config.telephoneAgence}
                     </div>
                   </div>
                 </div>
@@ -236,7 +236,7 @@ export const ReleveProprietairePreview: React.FC<ReleveProprietairePreviewProps>
                   <div key={st.proprieteId} className="space-y-2.5">
                     <div className="flex items-center justify-between border-b border-slate-200 pb-1 dark:border-slate-700">
                       <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
-                        {prop?.nom} · {prop?.localite}
+                        {prop?.nom}, {prop?.localite}
                       </div>
                       <div className="text-[11px] text-slate-500">
                         {st.lignes.length} logement(s) sous gestion
@@ -362,7 +362,7 @@ export const ReleveProprietairePreview: React.FC<ReleveProprietairePreviewProps>
               <div>
                 <div>Document établi par {state.config.nomAgence}</div>
                 <div className="text-[11px] text-slate-400">
-                  {state.config.localite} · Tél. {state.config.telephoneAgence} · CC {state.config.ccAgence} · RCCM {state.config.rccmAgence}
+                  {state.config.localite}, Tél. {state.config.telephoneAgence}, CC {state.config.ccAgence}, RCCM {state.config.rccmAgence}
                 </div>
               </div>
               <div className="text-right">

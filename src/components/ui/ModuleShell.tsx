@@ -19,7 +19,7 @@ export const ModuleShell: React.FC<ModuleShellProps> = ({
   title,
   subtitle,
   image,
-  statusLabel = 'Interface frontend · données simulées',
+  statusLabel = 'Espace en préparation',
   children,
   primaryAction,
 }) => {
@@ -47,11 +47,10 @@ export const ModuleShell: React.FC<ModuleShellProps> = ({
               {statusLabel}
             </div>
             <h2 className="text-[16px] font-semibold text-slate-900 dark:text-white">
-              Maquette interactive
+              Espace en préparation
             </h2>
             <p className="text-[13px] leading-relaxed text-slate-600 dark:text-slate-400">
-              Structure visuelle et navigation. Les parcours métier complets seront branchés au fil
-              des lots.
+              Cet espace sera disponible prochainement.
             </p>
             {children}
           </CardContent>

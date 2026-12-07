@@ -16,7 +16,7 @@ export const WorksPage: React.FC = () => {
     <div className="rentila-page">
       <PageHeader
         title="Travaux"
-        subtitle={`${state.travaux.length} intervention(s) · déduction versement ou caution`}
+        subtitle={`${state.travaux.length} intervention(s), déduction versement ou caution`}
         actions={
           <Button
             variant="accent"

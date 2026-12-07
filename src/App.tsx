@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/hooks/useTheme';
@@ -11,20 +11,21 @@ import { ConfirmationProvider } from '@/components/ui/ConfirmationProvider';
 import { verifierDroit } from '@/utils/permissions';
 import type { Utilisateur } from '@/types';
 import { Toaster } from 'sonner';
+import { isApiConfigured } from '@/api/client';
 
 const DashboardPage = lazy(() => import('@/pages/dashboard/DashboardPage').then((module) => ({ default: module.DashboardPage })));
 const OwnerListPage = lazy(() => import('@/pages/owners/OwnerListPage').then((module) => ({ default: module.OwnerListPage })));
 const PropertyDetailPage = lazy(() => import('@/pages/owners/PropertyDetailPage').then((module) => ({ default: module.PropertyDetailPage })));
 const TenantListPage = lazy(() => import('@/pages/tenants/TenantListPage').then((module) => ({ default: module.TenantListPage })));
 const TenantDetailPage = lazy(() => import('@/pages/tenants/TenantDetailPage').then((module) => ({ default: module.TenantDetailPage })));
-const SettingsPage = lazy(() => import('@/pages/settings/SettingsPage').then((module) => ({ default: module.SettingsPage })));
-const AdministrationPage = lazy(() => import('@/pages/admin/AdministrationPage').then((module) => ({ default: module.AdministrationPage })));
 const RentsPage = lazy(() => import('@/pages/rents/RentsPage').then((module) => ({ default: module.RentsPage })));
 const DisbursementsPage = lazy(() => import('@/pages/disbursements/DisbursementsPage').then((module) => ({ default: module.DisbursementsPage })));
 const WorksPage = lazy(() => import('@/pages/works/WorksPage').then((module) => ({ default: module.WorksPage })));
 const WorkOrderPage = lazy(() => import('@/pages/works/WorkOrderPage').then((module) => ({ default: module.WorkOrderPage })));
 const ArrearsPage = lazy(() => import('@/pages/arrears/ArrearsPage').then((module) => ({ default: module.ArrearsPage })));
 const VacanciesPage = lazy(() => import('@/pages/vacancies/VacanciesPage').then((module) => ({ default: module.VacanciesPage })));
+const AdministrationPage = lazy(() => import('@/pages/admin/AdministrationPage').then((module) => ({ default: module.AdministrationPage })));
+const SettingsPage = lazy(() => import('@/pages/settings/SettingsPage').then((module) => ({ default: module.SettingsPage })));
 const ReportsPage = lazy(() => import('@/pages/reports/ReportsPage').then((module) => ({ default: module.ReportsPage })));
 const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import('@/pages/design-system/DesignSystemPage').then((module) => ({ default: module.DesignSystemPage })))
@@ -94,9 +95,9 @@ function ActivePage({ screen, user }: { screen: string; user: Utilisateur | null
     case 'disbursements':
       return <DisbursementsPage />;
     case 'works':
-      return <WorksPage />;
+      return isApiConfigured() ? <DashboardPage /> : <WorksPage />;
     case 'work_order':
-      return <WorkOrderPage />;
+      return isApiConfigured() ? <DashboardPage /> : <WorkOrderPage />;
     case 'arrears':
       return <ArrearsPage />;
     case 'vacancies':
@@ -147,8 +148,13 @@ class PageErrorBoundary extends React.Component<
 }
 
 export const App: React.FC = () => {
-  const { state } = useAppStore();
+  const { state, chargerDonnees } = useAppStore();
   useTheme();
+
+  const userId = state.currentUser?.id;
+  useEffect(() => {
+    if (userId) void chargerDonnees();
+  }, [userId, chargerDonnees]);
 
   const isDesignSystemUrl =
     import.meta.env.DEV &&

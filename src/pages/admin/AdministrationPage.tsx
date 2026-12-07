@@ -8,6 +8,7 @@ import { PropertyAssignmentModal } from '@/components/modals/PropertyAssignmentM
 import { TemporaryPasswordModal } from '@/components/modals/TemporaryPasswordModal';
 import { ExcelImportPanel } from '@/components/admin/ExcelImportPanel';
 import { verifierDroit } from '@/utils/permissions';
+import { isApiConfigured } from '@/api/client';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import {
@@ -37,6 +38,7 @@ export const AdministrationPage: React.FC = () => {
   const [temporaryAction, setTemporaryAction] = useState<TemporaryAction | null>(null);
 
   const canModifyAdmin = verifierDroit(state.currentUser, 'ADMINISTRATION', 'MODIFICATION');
+  const peutAdministrer = canModifyAdmin && !isApiConfigured();
 
   const handleToggleActive = (user: Utilisateur) => {
     if (user.role.protege) {
@@ -64,7 +66,7 @@ export const AdministrationPage: React.FC = () => {
         title="Administration"
         subtitle="Comptes, matrice des droits, journal d'audit et reprise Excel"
         actions={
-          activeTab === 'utilisateurs' && canModifyAdmin ? (
+          activeTab === 'utilisateurs' && peutAdministrer ? (
             <Button
               variant="primary"
               size="sm"
@@ -126,7 +128,7 @@ export const AdministrationPage: React.FC = () => {
                         </div>
                         <div className="text-[12px] text-slate-400">
                           {u.derniereConnexion
-                            ? `Dernière connexion · ${new Date(u.derniereConnexion).toLocaleDateString('fr-FR')}`
+                            ? `Dernière connexion, ${new Date(u.derniereConnexion).toLocaleDateString('fr-FR')}`
                             : 'Compte agence'}
                         </div>
                       </td>
@@ -160,7 +162,7 @@ export const AdministrationPage: React.FC = () => {
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="flex flex-wrap items-center justify-end gap-1">
-                          {u.bloque && canModifyAdmin && (
+                          {u.bloque && peutAdministrer && (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -170,7 +172,7 @@ export const AdministrationPage: React.FC = () => {
                               Débloquer
                             </Button>
                           )}
-                          {!u.role.protege && canModifyAdmin && (
+                          {!u.role.protege && peutAdministrer && (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -180,7 +182,7 @@ export const AdministrationPage: React.FC = () => {
                               Périmètre
                             </Button>
                           )}
-                          {canModifyAdmin && (
+                          {peutAdministrer && (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -190,7 +192,7 @@ export const AdministrationPage: React.FC = () => {
                               Réinitialiser le mot de passe
                             </Button>
                           )}
-                          {canModifyAdmin && (
+                          {peutAdministrer && (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -203,7 +205,7 @@ export const AdministrationPage: React.FC = () => {
                               Modifier
                             </Button>
                           )}
-                          {!u.role.protege && canModifyAdmin && (
+                          {!u.role.protege && peutAdministrer && (
                             <Button
                               variant="ghost"
                               size="sm"

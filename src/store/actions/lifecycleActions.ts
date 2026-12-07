@@ -128,7 +128,7 @@ export function createLifecycleActions(ctx: StoreContext) {
         unit.id === created.logementId ? { ...unit, statut: 'OCCUPE' } : unit
       );
       ctx.notify();
-      toast.warning('Le bail est créé sur le serveur; les paiements, quittances et justificatifs financiers d’entrée restent à enregistrer.');
+      toast.warning('Le bail est créé. Enregistrez ensuite les paiements et justificatifs d’entrée.');
       return created;
     }
     const bailData = 'bail' in payload ? payload.bail : payload;
@@ -182,6 +182,7 @@ export function createLifecycleActions(ctx: StoreContext) {
   };
 
   const ensureMonthOpen = (mois?: number, annee?: number) => {
+    if (isApiConfigured()) return 0;
     const [yDef, mDef] = ctx.state.config.dateReferenceSimulation.split('-').map(Number);
     const m = mois ?? mDef;
     const y = annee ?? yDef;

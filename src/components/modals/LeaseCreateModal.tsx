@@ -130,9 +130,9 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
     combinee:
       `Avance ${moisAvance} mois + Caution ${moisCaution} mois` +
       (moisAvanceNoms.length ? ` : ${moisAvanceNoms.join(' / ')}` : '') +
-      ` · ${logementLabel}`,
-    caution: `Caution (${moisCaution} mois) · ${logementLabel}`,
-    avance: `Avance ${moisAvance} mois : ${moisAvanceNoms.join(' / ')} · ${logementLabel}`,
+      `, ${logementLabel}`,
+    caution: `Caution (${moisCaution} mois), ${logementLabel}`,
+    avance: `Avance ${moisAvance} mois : ${moisAvanceNoms.join(' / ')}, ${logementLabel}`,
   };
 
   useEffect(() => {
@@ -229,7 +229,7 @@ export const LeaseCreateModal: React.FC<LeaseCreateModalProps> = ({
               const prop = proprietes.find((p) => p.id === log.proprieteId);
               return {
                 value: log.id,
-                label: `${log.designation} · ${prop ? prop.nom : ''} (${formatFCFA(log.loyerMensuel)})`,
+                label: `${log.designation}, ${prop ? prop.nom : ''} (${formatFCFA(log.loyerMensuel)})`,
               };
             })}
           />

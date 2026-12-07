@@ -127,10 +127,10 @@ export const PropertyInfoTab: React.FC<PropertyInfoTabProps> = ({
           />
           <div>
             <span className="text-[14px] font-semibold text-slate-900 dark:text-white">
-              Propriété de RAMIA GROUP elle-même (patrimoine propre)
+              Propriété de l&apos;agence elle-même (patrimoine propre)
             </span>
             <p className="text-[12px] text-slate-500 dark:text-slate-400">
-              Cochez si cet immeuble appartient directement à l’agence RAMIA GROUP SARLU.
+              Cochez si cet immeuble appartient directement à l’agence.
             </p>
           </div>
         </label>
@@ -172,7 +172,7 @@ export const PropertyInfoTab: React.FC<PropertyInfoTabProps> = ({
               <option value="">-- Sélectionner un propriétaire --</option>
               {proprietairesTiers.map((proprietaire) => (
                 <option key={proprietaire.id} value={proprietaire.id}>
-                  {proprietaire.nom} {proprietaire.prenom || ''} ({proprietaire.code} ·{' '}
+                  {proprietaire.nom} {proprietaire.prenom || ''} ({proprietaire.code}, {' '}
                   {proprietaire.telephone})
                 </option>
               ))}
@@ -184,7 +184,7 @@ export const PropertyInfoTab: React.FC<PropertyInfoTabProps> = ({
                 <div>
                   {mandatActif ? (
                     <span>
-                      Mandat actif <strong>#{mandatActif.id}</strong> · Taux de commission
+                      Mandat actif <strong>#{mandatActif.id}</strong>, Taux de commission
                       de gestion : <strong>{mandatActif.tauxCommission}%</strong> (valable
                       jusqu’au {mandatActif.dateFin})
                     </span>

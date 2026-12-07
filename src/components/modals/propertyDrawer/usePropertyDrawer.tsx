@@ -33,7 +33,7 @@ export function usePropertyDrawer({
 
   const [nom, setNom] = useState('');
   const [code, setCode] = useState('');
-  const [localite, setLocalite] = useState('Bonoua');
+  const [localite, setLocalite] = useState('');
   const [adresse, setAdresse] = useState('');
   const [etatGeneral, setEtatGeneral] = useState('Bon état');
   const [notes, setNotes] = useState('');
@@ -63,7 +63,7 @@ export function usePropertyDrawer({
     if (propertyToEdit) {
       setNom(propertyToEdit.nom);
       setCode(propertyToEdit.code);
-      setLocalite(propertyToEdit.localite || 'Bonoua');
+      setLocalite(propertyToEdit.localite || '');
       setAdresse(propertyToEdit.adresse || '');
       setEtatGeneral(propertyToEdit.etatGeneral || 'Bon état');
       setNotes(propertyToEdit.notes || '');
@@ -148,7 +148,7 @@ export function usePropertyDrawer({
 
     setNom('');
     setCode(defaultCode);
-    setLocalite('Bonoua');
+    setLocalite('');
     setAdresse('');
     setEtatGeneral('Bon état');
     setNotes('');

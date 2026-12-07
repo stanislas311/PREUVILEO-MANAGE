@@ -33,7 +33,7 @@ export function createPropertyActions(ctx: StoreContext) {
       ) {
         return {
           success: false as const,
-          message: 'Photos, état général, notes et certains détails de logement ne sont pas encore pris en charge par l’API.',
+          message: 'Certains détails ne peuvent pas être enregistrés. Renseignez uniquement les informations principales.',
         };
       }
       const created = await creerProprieteApi(donnees);
@@ -78,7 +78,7 @@ export function createPropertyActions(ctx: StoreContext) {
     if (isApiConfigured()) {
       return {
         success: false as const,
-        message: 'La modification de propriété et de logements n’est pas encore disponible dans l’API.',
+        message: 'La modification de cette propriété est indisponible pour le moment.',
       };
     }
     const result = await modifierProprieteAvecLogementsService({

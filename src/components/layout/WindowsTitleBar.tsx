@@ -60,7 +60,7 @@ export const WindowsTitleBar: React.FC<WindowsTitleBarProps> = ({
 
   const handleClose = useCallback(async () => {
     const confirmed = await requestConfirmation({
-      title: 'Fermer PREUVILEO-MANAGE',
+      title: 'Fermer Preuvileo Manage',
       message: 'La session sera terminée.',
       confirmLabel: 'Fermer l’application',
     });
@@ -78,9 +78,7 @@ export const WindowsTitleBar: React.FC<WindowsTitleBarProps> = ({
   return (
     <div className="z-[var(--z-header)] flex h-8 shrink-0 select-none items-center justify-between border-b border-white/5 bg-[#001D40] px-3 text-[12px] text-slate-400">
       <div className="flex items-center gap-2 font-medium">
-        <span className="text-white">PREUVILEO-MANAGE</span>
-        <span>/</span>
-        <span>RAMIA GROUP SARLU</span>
+        <span className="text-white">Preuvileo Manage</span>
       </div>
 
       <div className="flex h-full items-center">

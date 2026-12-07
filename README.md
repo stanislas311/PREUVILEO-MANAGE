@@ -1,17 +1,31 @@
 # PREUVILEO-MANAGE
 
-Application locale de gestion immobilière de RAMIA GROUP SARLU : propriétaires, logements, baux, loyers, quittances, versements, impayés, rapports et candidats.
+Application de gestion immobilière de RAMIA GROUP SARLU (frontend React + API Express/PostgreSQL) : propriétaires, logements, baux, loyers, quittances, versements, impayés, rapports et candidats.
 
 ## Installation et démarrage
 
-Prérequis : Node.js 20 ou plus récent et npm.
+Prérequis : Node.js 20 ou plus récent, npm et PostgreSQL (rôle et base déjà provisionnés).
+
+L’application fonctionne uniquement avec l’API : sans `VITE_API_URL`, elle affiche « API non configurée » et ne propose aucun état métier local.
+
+1. Configurer `backend/.env` depuis `backend/.env.example` (`DATABASE_URL`, `CORS_ORIGIN`, `PORT`, `PREUVILEO_SEED_PASSWORD`).
+2. Configurer `.env.local` (ou `.env`) depuis `.env.example` (`VITE_API_URL=http://localhost:4000/api`).
+3. Installer, migrer et créer le compte serveur :
 
 ```powershell
 npm ci
+npm run backend:migrate
+npm run backend:seed
+```
+
+4. Démarrer l’API puis le front, dans deux terminaux :
+
+```powershell
+npm run backend:dev
 npm run dev
 ```
 
-Vite indique ensuite l’adresse locale à ouvrir (port configuré : `http://localhost:3000`).
+Vite indique l’adresse locale à ouvrir (port configuré : `http://localhost:3000`) et l’API écoute sur `http://localhost:4000`.
 
 ## Commandes
 
@@ -28,17 +42,19 @@ Vite indique ensuite l’adresse locale à ouvrir (port configuré : `http://loc
 | `node scripts/recette-playwright.mjs` | Lance les scénarios Playwright de recette (Chrome requis). |
 | `node scripts/audit-ui-pages.mjs` | Capture 16 écrans en thème clair et sombre à 1440×900 (Chrome requis). |
 
-## Comptes de démonstration
+## Comptes et connexion (API)
 
-Les identifiants sont fournis uniquement pour le jeu local de démonstration. Changez-les avant tout usage réel.
+L’authentification est vérifiée par l’API dans la table `users` : le compte doit exister en base avant la connexion.
+
+`npm run backend:seed` crée un unique compte Administrateur :
 
 | Rôle | Identifiant | Mot de passe |
 |---|---|---|
-| Directrice / Administrateur | `direction.demo` | `direction2026` |
-| Gestionnaire | `gestionnaire.demo` | `gestion2026` |
-| Agent | `agent.bonoua` | `bonoua2026` |
+| Administrateur | `admin.demo` | valeur de `PREUVILEO_SEED_PASSWORD` dans `backend/.env` |
 
-Le compte Agent est limité à la fonction Vacants (logements, demandes de visite et candidats). Les fonctions et données accessibles sont contrôlées par les droits et le périmètre de biens.
+Le mot de passe doit contenir au moins 10 caractères. Relancer `npm run backend:seed` réinitialise le mot de passe de `admin.demo` à la valeur courante de `PREUVILEO_SEED_PASSWORD`. Les anciens comptes locaux (`direction.demo`, `gestionnaire.demo`, `agent.bonoua`) ne sont plus créés et ne permettent pas de se connecter en mode API.
+
+Les fonctions et données accessibles sont contrôlées par les droits du rôle et le périmètre de biens.
 
 ## Structure du dépôt
 
@@ -47,9 +63,9 @@ Le compte Agent est limité à la fonction Vacants (logements, demandes de visit
 | `src/pages/` | Écrans par fonction, chargés à la demande depuis `src/App.tsx`. Les gros écrans délèguent leurs sous-vues et modèles à des fichiers voisins (ex. `reports/reportDatasets.ts`, `settings/forms/`). |
 | `src/components/` | Composants communs, formulaires, modales et aperçus imprimables. Les tiroirs complexes sont découpés (ex. `propertyDrawer/`, `unitAttribution/`). |
 | `src/services/` | Règles métier et transitions de données, prévues comme frontière d'accès aux données. `unitLifecycleModel.ts` contient les types et helpers du cycle de vie des logements. |
-| `src/store/` | État applicatif et persistance locale dans le navigateur. `useAppStore.ts` est un façade mince ; les actions sont réparties dans `src/store/actions/`. |
+| `src/store/` | État applicatif chargé depuis l’API (seules les préférences de thème et le jeton de session restent dans le navigateur). `useAppStore.ts` est une façade mince ; les actions sont réparties dans `src/store/actions/`. |
 | `src/types/` | Modèles métier TypeScript. |
-| `src/data/` | Données fictives de démonstration. |
+| `src/data/` | Médias et données fictives résiduelles ; non utilisées comme état métier en mode API. |
 | `src/tests/` | Tests Vitest des services, calculs et cohérences. |
 | `scripts/` | Génération d'exemple, captures et scénarios Playwright. |
 | `docs/` | Recette, documentation de conception, contrats de services et modèles publiables. |
@@ -76,11 +92,11 @@ Une partie du code, des tests et de la documentation a été produite avec l'ass
 
 ## Limites connues
 
-- Sans `VITE_API_URL`, le front reste en mode local : l'état est conservé dans `localStorage` et IndexedDB, sans synchronisation multi-postes. En mode API, l’authentification et certains modules sont branchés; consulter [`docs/Front_API.md`](./docs/Front_API.md) pour les limites module par module.
+- Le front fonctionne uniquement en mode API : sans `VITE_API_URL`, il affiche « API non configurée » et aucun état métier local n’est utilisé. L’authentification et une partie des modules sont branchés ; consulter [`docs/Front_API.md`](./docs/Front_API.md) pour les limites module par module.
 - Le serveur Express/PostgreSQL fournit les routes et migrations décrites par le contrat API; les migrations et scénarios nécessitant PostgreSQL doivent être exécutés avec un rôle de base configuré.
 - Les fichiers justificatifs de travaux et de procédure sont des références locales saisies, pas des fichiers téléversés vers un stockage central.
 - Les relances sont proposées/copier-coller; aucun SMS, WhatsApp ou courriel n'est envoyé automatiquement.
-- La récupération de mot de passe est une simulation locale. Les comptes de démonstration et leurs mots de passe ne constituent pas une configuration de production.
+- La réinitialisation/déverrouillage de mot de passe n’est pas exposée dans l’interface en mode API. Le compte de démonstration et son mot de passe ne constituent pas une configuration de production.
 - La restauration reconnaît le format courant `PREUVILEO_BACKUP_V1`; la migration de sauvegardes historiques n'est pas garantie.
 - Les exports Excel sont générés localement. Les PDF sont produits par l'impression du navigateur.
 - La recette des critères de performance sur 500 logements et des essais concurrents sur plusieurs postes doit être réalisée avec la direction.
@@ -88,9 +104,9 @@ Une partie du code, des tests et de la documentation a été produite avec l'ass
 
 ## Back-end et documentation API
 
-Le contrat OpenAPI est dans [`docs/openapi.yaml`](./docs/openapi.yaml); Swagger UI est servi localement sur `/api/docs` et le rendu Redoc est généré dans [`docs/api.html`](./docs/api.html). Le front utilise le stockage local par défaut; l’authentification et les modules actuellement branchés passent à l’API lorsque `VITE_API_URL` est renseignée.
+Le contrat OpenAPI est dans [`docs/openapi.yaml`](./docs/openapi.yaml); Swagger UI est servi localement sur `/api/docs` et le rendu Redoc est généré dans [`docs/api.html`](./docs/api.html). Le front consomme l’API configurée par `VITE_API_URL`; l’authentification et les modules branchés passent par les routes du serveur.
 
-Pour démarrer le serveur, créer `backend/.env` depuis `backend/.env.example` et configurer `DATABASE_URL` avec un rôle PostgreSQL déjà provisionné. Pour le front, créer `.env` depuis `.env.example`. Puis :
+Pour démarrer le serveur, créer `backend/.env` depuis `backend/.env.example` et configurer `DATABASE_URL` avec un rôle PostgreSQL déjà provisionné, ainsi que `PREUVILEO_SEED_PASSWORD`. Pour le front, créer `.env` depuis `.env.example` avec `VITE_API_URL`. Puis :
 
 | Commande | Fonction |
 |---|---|
@@ -109,4 +125,4 @@ Pour démarrer le serveur, créer `backend/.env` depuis `backend/.env.example` e
 
 Le rapport qualité et les sorties brutes des recettes sont conservés dans [`docs/Rapport_QA.md`](./docs/Rapport_QA.md) et [`docs/qa/`](./docs/qa/). Le benchmark de 500 logements utilise des données synthétiques dans un navigateur isolé; il ne mesure ni la recherche fonctionnelle ni les parcours de paiement et de relevé.
 
-Les scripts PostgreSQL ne créent pas le rôle ni la base de données. Le compte de démonstration serveur est distinct des comptes de démonstration du front local. `npm run db:clear-demo -- --execute --confirm=EFFACER_DEMO_PREUVILEO` ne supprime que les marqueurs seed `PROP-DEMO`, `BIEN-DEMO` et `DEMO-01`; le script refuse toute autre base et s’arrête si les données sont référencées. Il conserve tous les rôles, comptes, permissions, sessions et journaux, et exige qu’un compte Administrateur actif existe. Ne l’exécutez qu’après une confirmation explicite et une sauvegarde vérifiée. `npm run db:backup` exige `pg_dump`, cible uniquement `preuvileo` et refuse un dossier de sauvegarde situé dans le dépôt; `PREUVILEO_BACKUP_DIR` peut choisir un autre dossier hors dépôt.
+Les scripts PostgreSQL ne créent pas le rôle ni la base de données. Le compte de démonstration serveur est `admin.demo`, créé par `backend:seed` avec `PREUVILEO_SEED_PASSWORD`; il n’existe plus de comptes de démonstration côté front local. `npm run db:clear-demo -- --execute --confirm=EFFACER_DEMO_PREUVILEO` ne supprime que les marqueurs seed `PROP-DEMO`, `BIEN-DEMO` et `DEMO-01`; le script refuse toute autre base et s’arrête si les données sont référencées. Il conserve tous les rôles, comptes, permissions, sessions et journaux, et exige qu’un compte Administrateur actif existe. Ne l’exécutez qu’après une confirmation explicite et une sauvegarde vérifiée. `npm run db:backup` exige `pg_dump`, cible uniquement `preuvileo` et refuse un dossier de sauvegarde situé dans le dépôt; `PREUVILEO_BACKUP_DIR` peut choisir un autre dossier hors dépôt.

@@ -16,6 +16,7 @@ import {
   creerPaiementApi,
   dupliquerQuittanceApi,
 } from '@/api/payments';
+import { chargerEcheancesApi, type DueDateFilters } from '@/api/dueDates';
 import { formatNumeroQuittance } from '@/services/quittanceNumberService';
 
 export function createPaymentActions(ctx: StoreContext) {
@@ -38,6 +39,12 @@ export function createPaymentActions(ctx: StoreContext) {
     const result = await chargerPaiementsApi();
     ctx.state.paiements = result.payments;
     ctx.state.quittances = result.receipts;
+    ctx.notify();
+  };
+
+  const chargerEcheances = async (filters?: DueDateFilters) => {
+    if (!isApiConfigured()) return;
+    ctx.state.echeances = await chargerEcheancesApi(filters);
     ctx.notify();
   };
 
@@ -87,6 +94,7 @@ export function createPaymentActions(ctx: StoreContext) {
         });
         ctx.state.paiements = [...ctx.state.paiements, result.payment];
         ctx.state.quittances = [...ctx.state.quittances, result.receipt];
+        await chargerEcheances().catch(() => undefined);
         ctx.notify();
         return {
           success: true,
@@ -97,7 +105,7 @@ export function createPaymentActions(ctx: StoreContext) {
         return {
           success: false,
           duplicate: error instanceof ApiClientError && error.code === 'PAYMENT_DUPLICATE',
-          message: error instanceof Error ? error.message : 'L’enregistrement du paiement API a échoué.',
+          message: error instanceof Error ? error.message : 'L’enregistrement du paiement a échoué.',
         };
       }
     }
@@ -163,12 +171,13 @@ export function createPaymentActions(ctx: StoreContext) {
             ? { ...receipt, annulee: true, motifAnnulation: motif }
             : receipt
         );
+        await chargerEcheances().catch(() => undefined);
         ctx.notify();
         return { success: true };
       } catch (error) {
         return {
           success: false,
-          message: error instanceof Error ? error.message : 'L’annulation API du paiement a échoué.',
+          message: error instanceof Error ? error.message : 'L’annulation du paiement a échoué.',
         };
       }
     }
@@ -258,6 +267,7 @@ export function createPaymentActions(ctx: StoreContext) {
     toPaymentSnapshot,
     applyPaymentSnapshot,
     chargerPaiements,
+    chargerEcheances,
     enregistrerPaiement,
     annulerPaiement,
     annulerQuittance,

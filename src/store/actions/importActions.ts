@@ -99,7 +99,7 @@ export function createImportActions(ctx: StoreContext) {
     ctx.state.baux = [...ctx.state.baux, ...newBaux];
     ctx.state.importBatches = [...ctx.state.importBatches, newBatch];
 
-    ctx.logAction('Import Excel validé', 'ImportBatch', 0, `Lot ${batchId} · ${rows.length} lignes écrites`);
+    ctx.logAction('Import Excel validé', 'ImportBatch', 0, `Lot ${batchId}, ${rows.length} lignes écrites`);
     ctx.notify();
     return { success: true };
   };
@@ -126,7 +126,7 @@ export function createImportActions(ctx: StoreContext) {
       b.id === batchId ? rollback.batch : b
     );
 
-    ctx.logAction('Rollback Import Excel', 'ImportBatch', 0, `Lot ${batchId} annulé · enregistrements supprimés`);
+    ctx.logAction('Rollback Import Excel', 'ImportBatch', 0, `Lot ${batchId} annulé, enregistrements supprimés`);
     ctx.notify();
     return { success: true };
   };

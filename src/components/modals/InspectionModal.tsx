@@ -47,7 +47,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={type === 'ENTREE' ? "État des lieux d'entrée" : "État des lieux de sortie"}
-      subtitle={`Logement ${logementDesignation} · Locataire ${locataireNom}`}
+      subtitle={`Logement ${logementDesignation}, Locataire ${locataireNom}`}
       maxWidth="600px"
       footer={
         <>
@@ -92,7 +92,7 @@ export const InspectionModal: React.FC<InspectionModalProps> = ({
           <Camera size={22} className="mx-auto mb-2 text-[#0071D7]" />
           <div className="font-semibold text-slate-900 dark:text-white">Photos de l&apos;état des lieux</div>
           <div className="mt-1">
-            En simulation, des clichés horodatés sont rattachés automatiquement.
+            Des clichés horodatés sont rattachés à l&apos;état des lieux.
           </div>
         </div>
       </form>

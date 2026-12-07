@@ -40,7 +40,7 @@ export function createArrearsActions(ctx: StoreContext) {
       } catch (error) {
         return {
           success: false,
-          message: error instanceof Error ? error.message : 'L’ouverture API du dossier a échoué.',
+          message: error instanceof Error ? error.message : 'L’ouverture du dossier a échoué.',
         };
       }
     }
@@ -48,7 +48,7 @@ export function createArrearsActions(ctx: StoreContext) {
       ctx.state.echeances,
       data.bailId,
       dateOuverture,
-      ctx.state.config.toleranceRetardJours
+      ctx.state.config.toleranceRetardJours ?? 0
     );
     if (montantEligible <= 0) {
       return {
@@ -75,7 +75,7 @@ export function createArrearsActions(ctx: StoreContext) {
     ctx.state.dossiersImpayes = [...ctx.state.dossiersImpayes, result.dossier];
     ctx.state.etapesImpayes = [...ctx.state.etapesImpayes, result.premiereEtape];
 
-    ctx.logAction('Ouverture dossier impayé', 'DossierImpaye', nextId, `Bail #${data.bailId} · Montant: ${montantEligible} FCFA`);
+    ctx.logAction('Ouverture dossier impayé', 'DossierImpaye', nextId, `Bail #${data.bailId}, Montant: ${montantEligible} FCFA`);
     ctx.notify();
     return { success: true, dossierId: nextId };
   };
@@ -101,7 +101,7 @@ export function createArrearsActions(ctx: StoreContext) {
     const frais = Number(data.frais) || 0;
     if (isApiConfigured()) {
       if (frais > 0) {
-        return { success: false, message: 'Les frais de procédure ne sont pas pris en charge par la route API.' };
+        return { success: false, message: 'Les frais de procédure ne peuvent pas être enregistrés.' };
       }
       if (data.etape === 'ISSUE') {
         return { success: false, message: 'Utilisez le formulaire de clôture pour enregistrer l’issue du dossier.' };
@@ -123,7 +123,7 @@ export function createArrearsActions(ctx: StoreContext) {
       } catch (error) {
         return {
           success: false,
-          message: error instanceof Error ? error.message : 'La mise à jour API du dossier a échoué.',
+          message: error instanceof Error ? error.message : 'La mise à jour du dossier a échoué.',
         };
       }
     }
@@ -148,7 +148,7 @@ export function createArrearsActions(ctx: StoreContext) {
     ctx.state.dossiersImpayes = result.dossiers;
     ctx.state.etapesImpayes = result.historique;
 
-    ctx.logAction('Étape procédure impayé', 'DossierImpaye', dossierId, `Passage à l'étape ${data.etape} · Frais: ${frais} FCFA`);
+    ctx.logAction('Étape procédure impayé', 'DossierImpaye', dossierId, `Passage à l'étape ${data.etape}, Frais: ${frais} FCFA`);
     ctx.notify();
     return { success: true };
   };
@@ -186,7 +186,7 @@ export function createArrearsActions(ctx: StoreContext) {
       } catch (error) {
         return {
           success: false,
-          message: error instanceof Error ? error.message : 'La clôture API du dossier a échoué.',
+          message: error instanceof Error ? error.message : 'La clôture du dossier a échoué.',
         };
       }
     }
@@ -200,7 +200,7 @@ export function createArrearsActions(ctx: StoreContext) {
     if (!result.ok) return { success: false, message: result.error };
     ctx.state.dossiersImpayes = result.dossiers;
 
-    ctx.logAction('Clôture dossier impayé', 'DossierImpaye', dossierId, `Issue: ${data.issue} · ${data.commentaire || ''}`);
+    ctx.logAction('Clôture dossier impayé', 'DossierImpaye', dossierId, `Issue: ${data.issue}, ${data.commentaire || ''}`);
     ctx.notify();
     return { success: true };
   };

@@ -64,7 +64,7 @@ function formatStatusLabel(value: string | number): string {
 }
 
 function formatCellValue(value: string | number, kind: ExcelColumnKind): string {
-  if (value === '' || value === null || value === undefined) return '—';
+  if (value === '' || value === null || value === undefined) return 'Non renseigné';
   if (kind === 'currency' && typeof value === 'number') {
     return formatFCFA(value);
   }
@@ -136,10 +136,10 @@ export const ReportPrintSheet: React.FC<ReportPrintSheetProps> = ({
               {agence.activitesAgence}
             </div>
             <div className="mt-0.5 text-[10.5px] text-slate-600">
-              {agence.adresseAgence} · {agence.localite}
+              {agence.adresseAgence}, {agence.localite}
             </div>
             <div className="text-[10px] text-slate-500">
-              CC N° {agence.ccAgence} · RCCM : {agence.rccmAgence} · Tél. {agence.telephoneAgence} · {agence.emailAgence}
+              CC N° {agence.ccAgence}, RCCM : {agence.rccmAgence}, Tél. {agence.telephoneAgence}, {agence.emailAgence}
             </div>
           </div>
         </div>
@@ -274,10 +274,10 @@ export const ReportPrintSheet: React.FC<ReportPrintSheetProps> = ({
       <footer className="report-footer-signature mt-7 flex items-end justify-between gap-6 border-t border-slate-200 pt-4 text-[10.5px] text-slate-500">
         <div>
           <div className="font-semibold text-slate-700">
-            {agence.nomAgence} · Agence de {agence.localite}
+            {agence.nomAgence}, Agence de {agence.localite}
           </div>
           <div className="mt-0.5 text-[9.5px] text-slate-400">
-            Document généré localement par PREUVILEO-MANAGE · CC {agence.ccAgence} · RCCM {agence.rccmAgence}
+            Document établi par Preuvileo Manage, CC {agence.ccAgence}, RCCM {agence.rccmAgence}
           </div>
         </div>
         <div className="shrink-0 text-right">
@@ -286,7 +286,7 @@ export const ReportPrintSheet: React.FC<ReportPrintSheetProps> = ({
           </div>
           <div className="mt-2 inline-block h-11 w-44 border-b border-dashed border-slate-400" />
           <div className="mt-0.5 text-[9px] text-slate-400">
-            Signature autorisée · Date : {dateEdition}
+            Signature autorisée, le {dateEdition}
           </div>
         </div>
       </footer>

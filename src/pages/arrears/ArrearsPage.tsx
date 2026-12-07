@@ -24,20 +24,20 @@ import { montantEligiblePourDossier } from '@/services/arrearsService';
 import { isApiConfigured } from '@/api/client';
 
 export const ArrearsPage: React.FC = () => {
-  const { state, ouvrirDossierImpaye, chargerDossiersImpayes } = useAppStore();
+  const { state, ouvrirDossierImpaye, chargerDossiersImpayes, chargerEcheances } = useAppStore();
   const { isDark } = useTheme();
   const dateRef = state.config.dateReferenceSimulation;
   const [apiLoaded, setApiLoaded] = useState(!isApiConfigured());
 
   useEffect(() => {
     if (!isApiConfigured()) return;
-    void chargerDossiersImpayes()
+    void Promise.all([chargerDossiersImpayes(), chargerEcheances()])
       .then(() => setApiLoaded(true))
       .catch((error: unknown) => {
         setApiLoaded(true);
         toast.error(error instanceof Error ? error.message : 'Chargement des dossiers impossible');
       });
-  }, [chargerDossiersImpayes]);
+  }, [chargerDossiersImpayes, chargerEcheances]);
 
   // Modales
   const [reminderTarget, setReminderTarget] = useState<{
@@ -89,7 +89,7 @@ export const ArrearsPage: React.FC = () => {
         state.echeances,
         bail.id,
         dateRef,
-        state.config.toleranceRetardJours
+        state.config.toleranceRetardJours ?? 0
       ) > 0
   );
   const bauxPourOuverture = isApiConfigured()
@@ -156,9 +156,11 @@ export const ArrearsPage: React.FC = () => {
         title="Impayés & procédures"
         subtitle={isApiConfigured()
           ? apiLoaded
-            ? `Suivi des procédures API · ${dossiersEnCours.length} dossier(s) ouvert(s)`
+            ? `Suivi des procédures : ${dossiersEnCours.length} dossier${
+                dossiersEnCours.length > 1 ? 's' : ''
+              } ouvert${dossiersEnCours.length > 1 ? 's' : ''}`
             : 'Chargement des dossiers de procédure…'
-          : `Suivi dynamique des retards · ${echeancesEnRetard.length} échéance(s) en retard · ${dossiersEnCours.length} dossier(s) ouvert(s)`}
+          : 'Suivi dynamique des retards'}
         actions={
           <Button
             variant="accent"
@@ -171,11 +173,7 @@ export const ArrearsPage: React.FC = () => {
         }
       />
 
-      {isApiConfigured() ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-          Seuls les dossiers de procédure sont chargés depuis l’API. Les échéances en retard, pénalités, frais de procédure et historique détaillé ne sont pas fournis par les routes actuelles.
-        </div>
-      ) : (
+      {!isApiConfigured() && (
       <>
       {/* 1. Grille des 3 Cartes KPI Financières & Opérationnelles */}
       <ArrearsKpiGrid
@@ -238,10 +236,10 @@ export const ArrearsPage: React.FC = () => {
                     <tr key={ech.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
                       <td className="px-4 py-3">
                         <div className="font-medium text-slate-900 dark:text-white">
-                          {ech.locataire ? `${ech.locataire.prenom} ${ech.locataire.nom}` : '—'}
+                          {ech.locataire ? `${ech.locataire.prenom} ${ech.locataire.nom}` : 'Non renseigné'}
                         </div>
                         <div className="text-[12px] text-slate-500 dark:text-slate-400">
-                          {ech.logement?.designation} · {ech.propriete?.nom}
+                          {ech.logement?.designation}, {ech.propriete?.nom}
                         </div>
                       </td>
                       <td className="px-4 py-3">
@@ -379,7 +377,7 @@ export const ArrearsPage: React.FC = () => {
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-medium text-slate-900 dark:text-white">
-                          {loc ? `${loc.prenom} ${loc.nom}` : '—'}
+                          {loc ? `${loc.prenom} ${loc.nom}` : 'Non renseigné'}
                         </div>
                         <div className="text-[12px] text-slate-500 dark:text-slate-400">
                           {log?.designation}
@@ -436,6 +434,9 @@ export const ArrearsPage: React.FC = () => {
           montantRestant={reminderTarget.montant}
           joursRetard={reminderTarget.jours}
           periode={reminderTarget.periode}
+          nomAgence={state.config.nomAgence}
+          telephoneAgence={state.config.telephoneAgence}
+          localite={state.config.localite}
         />
       )}
 
@@ -476,23 +477,19 @@ export const ArrearsPage: React.FC = () => {
 
                   return {
                     value: b.id,
-                    label: `${loc?.prenom || ''} ${loc?.nom || ''} · ${log?.designation || ''} (${formatFCFA(unpaidSum || b.loyerConvenu)} après tolérance)`,
+                    label: `${loc?.prenom || ''} ${loc?.nom || ''}, ${log?.designation || ''} (${formatFCFA(unpaidSum || b.loyerConvenu)} après tolérance)`,
                   };
                 })}
             />
             {!bauxPourOuverture.length && (
               <p className="text-[12px] text-slate-500 dark:text-slate-400">
                 {isApiConfigured()
-                  ? 'Aucun bail actif disponible pour vérification par le serveur.'
-                  : `Aucun bail actif ne dépasse la tolérance de ${state.config.toleranceRetardJours} jours.`}
+                  ? 'Aucun bail actif disponible.'
+                  : `Aucun bail actif ne dépasse la tolérance de ${state.config.toleranceRetardJours ?? 0} jours.`}
               </p>
             )}
 
-            {isApiConfigured() ? (
-              <p className="text-[12px] text-amber-700 dark:text-amber-300">
-                La route API n’enregistre pas de note d’ouverture; le dossier est créé à partir du solde vérifié côté serveur.
-              </p>
-            ) : (
+            {!isApiConfigured() && (
               <Input
                 label="Motif / Note d'ouverture"
                 placeholder="ex: Tolérance contractuelle de 30 jours dépassée sans retour locataire"
@@ -502,7 +499,7 @@ export const ArrearsPage: React.FC = () => {
             )}
 
             <p className="text-[11.5px] text-slate-500 dark:text-slate-400">
-              📌 L&apos;ouverture crée le dossier au statut initial « RELANCE » et consigne l&apos;opération dans le journal d&apos;audit.
+              L&apos;ouverture crée le dossier au statut initial « RELANCE » et consigne l&apos;opération dans le journal d&apos;audit.
             </p>
           </div>
         </Modal>

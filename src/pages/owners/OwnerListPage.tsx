@@ -1,15 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { OwnerModalForm } from '@/components/modals/OwnerModalForm';
 import { PropertyDrawer } from '@/components/modals/PropertyDrawer';
-import { MandatFormModal } from '@/components/modals/MandatFormModal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Search, Plus, Building2, Phone, ChevronRight } from 'lucide-react';
-import { Proprietaire } from '@/types';
-import { propertyImage } from '@/data/media';
 import { verifierDroit } from '@/utils/permissions';
 import { isApiConfigured } from '@/api/client';
 import { toast } from 'sonner';
@@ -19,8 +15,6 @@ export const OwnerListPage: React.FC = () => {
     state,
     setActiveScreen,
     addProprietaire,
-    updateProprietaire,
-    addMandat,
     chargerProprietaires,
     chargerProprietesEtLogements,
   } = useAppStore();
@@ -28,18 +22,24 @@ export const OwnerListPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [filterLocalite, setFilterLocalite] = useState('TOUS');
   const [filterPatrimoine, setFilterPatrimoine] = useState('TOUS');
+  const [isLoading, setIsLoading] = useState(isApiConfigured());
+  const [loadError, setLoadError] = useState<string | null>(
+    isApiConfigured() ? null : 'Connexion au service impossible. Contactez l’administrateur.'
+  );
 
-  // Modales
   const [showAddOwner, setShowAddOwner] = useState(false);
-  const [editingOwner, setEditingOwner] = useState<Proprietaire | null>(null);
   const [showAddProperty, setShowAddProperty] = useState(false);
-  const [showAddMandat, setShowAddMandat] = useState(false);
 
   useEffect(() => {
     if (!isApiConfigured()) return;
-    void Promise.all([chargerProprietaires(), chargerProprietesEtLogements()]).catch((error: unknown) => {
-      toast.error(error instanceof Error ? error.message : 'Impossible de charger les référentiels via l’API.');
-    });
+    void Promise.all([chargerProprietaires(), chargerProprietesEtLogements()])
+      .then(() => setLoadError(null))
+      .catch(() => {
+        const message = 'Impossible de charger les propriétaires et propriétés.';
+        setLoadError(message);
+        toast.error(message);
+      })
+      .finally(() => setIsLoading(false));
   }, [chargerProprietaires, chargerProprietesEtLogements]);
 
   const peutModifierProprietaires = verifierDroit(
@@ -80,7 +80,7 @@ export const OwnerListPage: React.FC = () => {
     <div className="rentila-page">
       <PageHeader
         title="Propriétaires & Mandats"
-        subtitle={`${state.proprietaires.filter((p) => !p.archive).length} propriétaires · ${state.proprietes.length} biens · ${totalLogementsCount} lots`}
+        subtitle={isLoading ? 'Chargement des données…' : `${state.proprietaires.filter((p) => !p.archive).length} propriétaires, ${state.proprietes.length} biens, ${totalLogementsCount} lots`}
         actions={
           <>
             {peutModifierProprietaires && (
@@ -98,7 +98,6 @@ export const OwnerListPage: React.FC = () => {
               size="sm"
               iconLeft={<Plus size={15} />}
               onClick={() => {
-                setEditingOwner(null);
                 setShowAddOwner(true);
               }}
             >
@@ -119,18 +118,20 @@ export const OwnerListPage: React.FC = () => {
               className="overflow-hidden rounded-xl border border-slate-200/70 bg-white text-left shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:border-slate-800 dark:bg-slate-900"
             >
               <div className="aspect-[16/10] overflow-hidden">
-                <img
-                  src={prop.photoUrl || propertyImage(prop.id)}
-                  alt={prop.nom}
-                  className="h-full w-full object-cover"
-                />
+                {prop.photoUrl ? (
+                  <img src={prop.photoUrl} alt={prop.nom} className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full items-center justify-center bg-slate-100 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                    Aucune photo
+                  </div>
+                )}
               </div>
               <div className="p-2.5">
                 <div className="truncate text-[13px] font-semibold text-slate-900 dark:text-white">
                   {prop.nom}
                 </div>
                 <div className="text-[12px] text-slate-500">
-                  {prop.localite} · {units.length} lots
+                  {prop.localite}, {units.length} lots
                 </div>
               </div>
             </button>
@@ -174,7 +175,7 @@ export const OwnerListPage: React.FC = () => {
           >
             <option value="TOUS">Tous les patrimoines</option>
             <option value="TIERS">Propriétaires tiers (Mandats)</option>
-            <option value="PROPRE">Patrimoine propre RAMIA GROUP</option>
+            <option value="PROPRE">Patrimoine propre</option>
           </select>
         </CardContent>
       </Card>
@@ -199,10 +200,6 @@ export const OwnerListPage: React.FC = () => {
                   const unitsCount = state.logements.filter((l) =>
                     propertyIds.includes(l.proprieteId)
                   ).length;
-                  const ownerMandat = state.mandats.find(
-                    (m) => m.proprietaireId === owner.id && m.actif
-                  );
-
                   return (
                     <tr
                       key={owner.id}
@@ -248,38 +245,12 @@ export const OwnerListPage: React.FC = () => {
                         </div>
                       </td>
 
-                      <td className="px-5 py-3.5">
-                        {owner.estRamiaGroup ? (
-                          <Badge variant="neutre">Patrimoine propre</Badge>
-                        ) : ownerMandat ? (
-                          <Badge variant="actif">
-                            Actif · {ownerMandat.tauxCommission}% com.
-                          </Badge>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setShowAddMandat(true)}
-                            className="text-[13px] font-medium text-[#FC5A0F] hover:underline"
-                          >
-                            + Établir mandat
-                          </button>
-                        )}
+                      <td className="px-5 py-3.5 text-[12px] text-slate-500">
+                        {owner.estRamiaGroup ? 'Patrimoine propre' : 'Non renseigné'}
                       </td>
 
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setEditingOwner(owner);
-                              setShowAddOwner(true);
-                            }}
-                            className="h-8 px-2.5 text-xs text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-                          >
-                            Modifier
-                          </Button>
-
                           {properties.length > 0 && (
                             <Button
                               variant="outline"
@@ -303,30 +274,34 @@ export const OwnerListPage: React.FC = () => {
               </tbody>
             </table>
 
-            {filteredOwners.length === 0 && (
+            {isLoading && (
+              <div role="status" className="py-12 text-center text-sm text-slate-500">
+                Chargement des propriétaires et propriétés…
+              </div>
+            )}
+            {!isLoading && loadError && (
+              <div role="alert" className="py-12 text-center text-sm text-red-600">
+                {loadError}
+              </div>
+            )}
+            {!isLoading && !loadError && filteredOwners.length === 0 && (
               <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
-                Aucun propriétaire ne correspond à votre recherche.
+                {state.proprietaires.length === 0
+                  ? 'Aucun propriétaire enregistré.'
+                  : 'Aucun propriétaire ne correspond à votre recherche.'}
               </div>
             )}
           </div>
         </CardContent>
       </Card>
 
-      <div className="rentila-card px-4 py-3 text-[13px] text-slate-600 dark:text-slate-400">
-        <span className="font-medium text-slate-800 dark:text-slate-200">Gestion des mandats · </span>
-        Honoraires prélevés sur les loyers (10 % par défaut). Versements aux propriétaires avant le 15.
-      </div>
-
-      {/* Modales */}
       {showAddOwner && (
         <OwnerModalForm
           isOpen={showAddOwner}
           onClose={() => setShowAddOwner(false)}
           onSubmit={async (data) => {
-            if (editingOwner) await updateProprietaire(editingOwner.id, data);
-            else await addProprietaire(data);
+            await addProprietaire(data);
           }}
-          initialData={editingOwner}
         />
       )}
 
@@ -335,23 +310,11 @@ export const OwnerListPage: React.FC = () => {
           open={showAddProperty}
           onOpenChange={setShowAddProperty}
           onRequestNewOwner={() => {
-            setEditingOwner(null);
             setShowAddOwner(true);
           }}
         />
       )}
 
-      {showAddMandat && (
-        <MandatFormModal
-          isOpen={showAddMandat}
-          onClose={() => setShowAddMandat(false)}
-          onSubmit={async (data) => {
-            await addMandat(data);
-          }}
-          proprietaires={state.proprietaires}
-          proprietes={state.proprietes}
-        />
-      )}
     </div>
   );
 };

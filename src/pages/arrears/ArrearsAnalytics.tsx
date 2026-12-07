@@ -21,21 +21,21 @@ interface EcheanceEnRetard {
 export const TRANCHE_METADATA = [
   {
     key: 'j1_15',
-    tranche: '1–15 jours',
+    tranche: '1 à 15 jours',
     color: '#F59E0B',
     niveau: 'Rappel amiable',
     action: 'SMS / Appel de courtoisie',
   },
   {
     key: 'j16_30',
-    tranche: '16–30 jours',
+    tranche: '16 à 30 jours',
     color: '#EA580C',
     niveau: 'Relance formelle',
     action: 'Courrier de relance',
   },
   {
     key: 'j31_60',
-    tranche: '31–60 jours',
+    tranche: '31 à 60 jours',
     color: '#DC2626',
     niveau: 'Mise en demeure',
     action: 'Sommation par huissier',
@@ -90,7 +90,7 @@ export interface ArrearsKpiGridProps {
   nbEcheances: number;
   nbDossiers: number;
   nbBauxEligibles: number;
-  toleranceJours: number;
+  toleranceJours: number | null;
   penaliteActive: boolean;
   penaliteTaux: number;
 }
@@ -157,12 +157,12 @@ export const ArrearsKpiGrid: React.FC<ArrearsKpiGridProps> = ({
         </div>
       </div>
       <div className="mt-2 text-xl font-bold text-slate-900 dark:text-white">
-        Tolérance : {toleranceJours} jours
+        Tolérance : {toleranceJours === null ? 'À définir' : `${toleranceJours} jours`}
       </div>
       <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">
         Pénalités :{' '}
         <span className="font-medium text-slate-700 dark:text-slate-200">
-          {penaliteActive ? `Actives (${penaliteTaux} %)` : 'Inactives (0 %)'}
+          {penaliteActive ? `Actives (${penaliteTaux} %)` : 'Inactives'}
         </span>
       </p>
     </div>
@@ -230,7 +230,7 @@ export const ArrearsDistributionCard: React.FC<ArrearsDistributionCardProps> = (
             />
             <ChartTooltip
               formatter={(val, _name, item) => [
-                `${Number(val || 0).toLocaleString('fr-FR')} FCFA (${item.payload.pct} % · ${item.payload.niveau})`,
+                `${Number(val || 0).toLocaleString('fr-FR')} FCFA (${item.payload.pct} %, ${item.payload.niveau})`,
                 'Montant dû',
               ]}
             />
@@ -269,7 +269,7 @@ export const ArrearsDistributionCard: React.FC<ArrearsDistributionCardProps> = (
                 </span>
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                {item.niveau} · {item.count} cas ({item.pct} %)
+                {item.niveau}, {item.count} cas ({item.pct} %)
               </div>
             </div>
           </div>

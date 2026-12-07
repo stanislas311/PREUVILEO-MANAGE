@@ -102,7 +102,7 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
     if (!logement || !propriete) return '';
     const periode = preview.periodeCouverte.toLocaleLowerCase('fr-FR');
     const articlePeriode = /^[aeiouàâäéèêëïîôöùûü]/i.test(periode) ? "d'" : 'de ';
-    return `Loyer ${articlePeriode}${periode} · ${propriete.nom}, ${logement.designation}`;
+    return `Loyer ${articlePeriode}${periode}, ${propriete.nom}, ${logement.designation}`;
   }, [bail, preview, state.logements, state.proprietes]);
 
   useEffect(() => {
@@ -146,7 +146,7 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
         setError(res.message || 'Échec de l’enregistrement.');
         return;
       }
-      toast.success(`Paiement enregistré · Quittance N° ${res.numero}`);
+      toast.success(`Paiement enregistré, Quittance N° ${res.numero}`);
       onOpenChange(false);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Échec de l’enregistrement.');
@@ -169,7 +169,7 @@ export const PaymentDrawer: React.FC<PaymentDrawerProps> = ({
             Enregistrer un paiement
           </SheetTitle>
           <SheetDescription>
-            Répartition automatique FIFO · quittance séquentielle
+            Affectation automatique aux échéances les plus anciennes. Quittance numérotée.
           </SheetDescription>
         </SheetHeader>
 

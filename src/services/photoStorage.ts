@@ -264,7 +264,7 @@ export async function compresserImage(
     throw new Error('Format non supporté. Choisissez une image JPG, PNG ou WebP.');
   }
   if (typeof document === 'undefined' || typeof Image === 'undefined') {
-    throw new Error('La compression d’image nécessite un navigateur.');
+    throw new Error('La compression de l’image est indisponible pour le moment.');
   }
 
   const dataUrlSource = await new Promise<string>((resolve, reject) => {

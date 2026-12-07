@@ -62,7 +62,7 @@ export const MandatFormModal: React.FC<MandatFormModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Établir un mandat de gestion locative"
-      subtitle="Contrat confiant la gestion d'un bien immobilier à l'agence RAMIA GROUP."
+      subtitle="Contrat confiant la gestion d'un bien immobilier à l'agence."
       maxWidth="580px"
       footer={
         <>

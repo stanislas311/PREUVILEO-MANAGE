@@ -321,7 +321,7 @@ export const UnitAttributionDrawer: React.FC<UnitAttributionDrawerProps> = ({
             <SheetTitle>Attribuer un logement</SheetTitle>
             <SheetDescription>
               {selectedLogement
-                ? `${selectedLogement.designation} · ${selectedPropriete?.nom ?? 'Propriété'}`
+                ? `${selectedLogement.designation}, ${selectedPropriete?.nom ?? 'Propriété'}`
                 : 'Sélectionnez un logement vacant et son futur locataire.'}
             </SheetDescription>
             <div className="flex flex-wrap gap-2 pt-2">
@@ -371,7 +371,7 @@ export const UnitAttributionDrawer: React.FC<UnitAttributionDrawerProps> = ({
                   </div>
                   <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
                     <dt className="text-slate-500">Bail</dt>
-                    <dd className="mt-1 font-semibold">#{result.bail.id} · entrée {formatDateFR(result.bail.dateEntree)}</dd>
+                    <dd className="mt-1 font-semibold">#{result.bail.id}, entrée {formatDateFR(result.bail.dateEntree)}</dd>
                   </div>
                   <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
                     <dt className="text-slate-500">Caution / avance</dt>
@@ -472,7 +472,7 @@ export const UnitAttributionDrawer: React.FC<UnitAttributionDrawerProps> = ({
                     <div><dt className="text-slate-500">Logement</dt><dd className="font-medium">{selectedLogement?.designation}</dd></div>
                     <div><dt className="text-slate-500">Propriété</dt><dd className="font-medium">{selectedPropriete?.nom}</dd></div>
                     <div><dt className="text-slate-500">Locataire</dt><dd className="font-medium">{tenantLabel}</dd></div>
-                    <div><dt className="text-slate-500">Entrée / fin</dt><dd className="font-medium">{formatDateFR(dateEntree)} · {dateSortie ? formatDateFR(dateSortie) : 'indéterminée'}</dd></div>
+                    <div><dt className="text-slate-500">Entrée / fin</dt><dd className="font-medium">{formatDateFR(dateEntree)}, {dateSortie ? formatDateFR(dateSortie) : 'indéterminée'}</dd></div>
                     <div><dt className="text-slate-500">Loyer</dt><dd className="font-medium tabular-nums">{formatFCFA(loyerConvenu)}</dd></div>
                     <div><dt className="text-slate-500">Caution / avance</dt><dd className="font-medium tabular-nums">{formatFCFA(montantCaution)} / {formatFCFA(montantAvance)}</dd></div>
                     <div><dt className="text-slate-500">Frais d&apos;entrée</dt><dd className="font-medium tabular-nums">{formatFCFA(fraisEntree)}</dd></div>

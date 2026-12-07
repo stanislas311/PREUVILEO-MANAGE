@@ -66,11 +66,11 @@ export const AttributionTenantStep: React.FC<AttributionTenantStepProps> = ({
         onChange={(event) => setLogementId(Number(event.target.value))}
         options={vacantUnits.map((unit) => ({
           value: unit.id,
-          label: `${unit.designation} · ${formatFCFA(unit.loyerMensuel)}`,
+          label: `${unit.designation}, ${formatFCFA(unit.loyerMensuel)}`,
         }))}
         helper={
           selectedProprietaire
-            ? `${selectedProprietaire.estRamiaGroup ? 'Propriété de RAMIA GROUP' : selectedProprietaire.nom} · ${selectedPropriete?.localite ?? ''}`
+            ? `${selectedProprietaire.estRamiaGroup ? 'Patrimoine propre' : selectedProprietaire.nom}, ${selectedPropriete?.localite ?? ''}`
             : undefined
         }
       />
@@ -122,7 +122,7 @@ export const AttributionTenantStep: React.FC<AttributionTenantStepProps> = ({
                     <Badge variant="actif">Accord</Badge>
                   </span>
                   <span className="mt-0.5 block text-[12px] text-slate-500">
-                    {candidat.telephone} · visite {formatDateFR(candidat.dateVisite)} à{' '}
+                    {candidat.telephone}, visite {formatDateFR(candidat.dateVisite)} à{' '}
                     {candidat.heureVisite}
                   </span>
                 </span>
@@ -169,7 +169,7 @@ export const AttributionTenantStep: React.FC<AttributionTenantStepProps> = ({
                       {formatNom(locataire.prenom, locataire.nom)}
                     </span>
                     <span className="text-[12px] text-slate-500">
-                      {locataire.code} · {locataire.telephone}
+                      {locataire.code}, {locataire.telephone}
                     </span>
                   </span>
                 </label>

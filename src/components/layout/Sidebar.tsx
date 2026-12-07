@@ -13,13 +13,12 @@ import {
   ShieldCheck,
   Settings,
   FileText,
-  WifiOff,
   X,
 } from 'lucide-react';
 import ramiaIcon from '@/assets/logo/ramia-icon.png';
 import { cn } from '@/lib/utils';
-import { estEnRetard } from '@/utils/dateUtils';
 import { verifierDroit } from '@/utils/permissions';
+import { isApiConfigured } from '@/api/client';
 
 interface NavItem {
   id: string;
@@ -36,28 +35,16 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate }) => {
   const { state, setActiveScreen } = useAppStore();
 
-  const dateRef = state.config.dateReferenceSimulation;
-  const arrearsCount = state.echeances.filter(
-    (e) => e.statut !== 'SOLDEE' && e.resteDu > 0 && estEnRetard(e, dateRef)
-  ).length;
-  const aVerserCount = state.versements.filter((v) => v.statut === 'A_VERSER').length;
-
   const navItems: NavItem[] = [
     { id: 'dashboard', label: 'Tableau de bord', icon: <LayoutDashboard size={18} strokeWidth={1.75} /> },
     { id: 'owners', label: 'Propriétaires', icon: <Building2 size={18} strokeWidth={1.75} /> },
     { id: 'tenants', label: 'Locataires', icon: <Users size={18} strokeWidth={1.75} /> },
     { id: 'rents', label: 'Loyers', icon: <Wallet size={18} strokeWidth={1.75} /> },
-    {
-      id: 'disbursements',
-      label: 'Versements',
-      icon: <ArrowLeftRight size={18} strokeWidth={1.75} />,
-      badge: aVerserCount > 0 ? aVerserCount : undefined,
-    },
+    { id: 'disbursements', label: 'Versements', icon: <ArrowLeftRight size={18} strokeWidth={1.75} /> },
     {
       id: 'arrears',
       label: 'Impayés',
       icon: <AlertTriangle size={18} strokeWidth={1.75} />,
-      badge: arrearsCount > 0 ? arrearsCount : undefined,
     },
     { id: 'works', label: 'Travaux', icon: <Wrench size={18} strokeWidth={1.75} /> },
     { id: 'vacancies', label: 'Vacants', icon: <Home size={18} strokeWidth={1.75} /> },
@@ -79,8 +66,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
     administration: 'ADMINISTRATION',
     settings: 'PARAMETRES',
   };
-  const permittedNavItems = navItems.filter((item) =>
-    verifierDroit(state.currentUser, navPermissions[item.id], 'LECTURE')
+  const permittedNavItems = navItems.filter(
+    (item) =>
+      (item.id !== 'works' || !isApiConfigured()) &&
+      verifierDroit(state.currentUser, navPermissions[item.id], 'LECTURE')
   );
 
   const go = (id: string) => {
@@ -99,14 +88,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
     >
       <div className="flex h-14 items-center gap-2.5 border-b border-slate-100 px-4 dark:border-slate-800">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-50 p-1 dark:bg-slate-800">
-          <img src={ramiaIcon} alt="RAMIA GROUP" className="h-full w-full object-contain" />
+          <img src={ramiaIcon} alt="PREUVILEO" className="h-full w-full object-contain" />
         </div>
         <div className="min-w-0 flex-1 leading-tight">
           <div className="truncate text-[13px] font-semibold text-slate-900 dark:text-white">
             PREUVILEO
           </div>
           <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-            RAMIA · Bonoua
+            Gestion immobilière
           </div>
         </div>
         <button
@@ -182,10 +171,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
         </div>
         <div className="text-[12px] text-slate-500 dark:text-slate-400">
           {state.currentUser?.role?.nom || 'Administrateur'}
-        </div>
-        <div className="flex items-center gap-1.5 pt-1 text-[12px] font-medium text-emerald-600 dark:text-emerald-400">
-          <WifiOff size={12} className="shrink-0" />
-          <span>Poste local</span>
         </div>
       </div>
     </aside>

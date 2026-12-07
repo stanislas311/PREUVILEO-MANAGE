@@ -27,7 +27,7 @@ export const DisbursementsCloseMonthModal: React.FC<
     isOpen={isOpen}
     onClose={onClose}
     title={`Clôturer le mois de ${formatMoisAnnee(mois, annee)}`}
-    subtitle="Validation comptable officielle · Totaux figés"
+    subtitle="Validation comptable officielle. Totaux figés."
     footer={
       <>
         <Button variant="outline" onClick={onClose}>
@@ -126,7 +126,7 @@ export const DisbursementsCloseMonthModal: React.FC<
                   : 'text-emerald-600 dark:text-emerald-400'
               )}
             >
-              {aVerserCount} versement(s) restant(s) · {formatFCFA(totalRestantAVerser)}
+              {aVerserCount} versement(s) restant(s) : {formatFCFA(totalRestantAVerser)}
             </span>
           </div>
         </div>

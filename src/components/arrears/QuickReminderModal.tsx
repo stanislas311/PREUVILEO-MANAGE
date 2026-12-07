@@ -14,6 +14,9 @@ interface QuickReminderModalProps {
   montantRestant: number;
   joursRetard: number;
   periode: string;
+  nomAgence?: string;
+  telephoneAgence?: string;
+  localite?: string;
 }
 
 export const QuickReminderModal: React.FC<QuickReminderModalProps> = ({
@@ -25,10 +28,19 @@ export const QuickReminderModal: React.FC<QuickReminderModalProps> = ({
   montantRestant,
   joursRetard,
   periode,
+  nomAgence,
+  telephoneAgence,
+  localite,
 }) => {
   const [copied, setCopied] = useState(false);
 
-  const message = `Bonjour ${locataireNom}, RAMIA GROUP vous rappelle amicalement que le règlement de votre loyer pour ${logementDesignation} (${periode}) d'un montant de ${formatFCFA(montantRestant)} est en attente depuis ${joursRetard} jour(s). Merci de régulariser par Mobile Money au +225 07 00 00 00 00 ou à l'agence de Bonoua. Si votre paiement vient d'être effectué, merci de nous transmettre la référence. Cordialement, RAMIA GROUP SARLU.`;
+  const agence = nomAgence?.trim() || 'votre agence';
+  const moyenPaiement = telephoneAgence?.trim()
+    ? ` par Mobile Money au ${telephoneAgence.trim()}`
+    : '';
+  const lieuPaiement = localite?.trim() ? ` ou à l'agence de ${localite.trim()}` : '';
+
+  const message = `Bonjour ${locataireNom}, ${agence} vous rappelle amicalement que le règlement de votre loyer pour ${logementDesignation} (${periode}) d'un montant de ${formatFCFA(montantRestant)} est en attente depuis ${joursRetard} jour(s). Merci de régulariser${moyenPaiement}${lieuPaiement}. Si votre paiement vient d'être effectué, merci de nous transmettre la référence. Cordialement, ${agence}.`;
 
   const handleCopy = async () => {
     try {
@@ -46,7 +58,7 @@ export const QuickReminderModal: React.FC<QuickReminderModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Relance amiable (SMS / WhatsApp)"
-      subtitle="Message pré-rédigé à copier manuellement — aucun envoi automatisé"
+      subtitle="Message pré-rédigé à copier manuellement. Aucun envoi automatisé."
       maxWidth="max-w-lg"
       footer={
         <>
@@ -66,7 +78,7 @@ export const QuickReminderModal: React.FC<QuickReminderModalProps> = ({
       <div className="space-y-4">
         <div className="flex items-center justify-between text-xs text-slate-500 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-lg border border-slate-200 dark:border-slate-700">
           <div>
-            <span className="font-semibold text-slate-900 dark:text-white">{locataireNom}</span> · <span className="text-slate-600 dark:text-slate-300">{locataireTelephone}</span>
+            <span className="font-semibold text-slate-900 dark:text-white">{locataireNom}</span>, <span className="text-slate-600 dark:text-slate-300">{locataireTelephone}</span>
           </div>
           <div className="text-red-600 dark:text-red-400 font-semibold tabular-nums">
             {formatFCFA(montantRestant)} ({joursRetard} j. de retard)

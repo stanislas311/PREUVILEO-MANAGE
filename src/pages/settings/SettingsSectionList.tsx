@@ -20,7 +20,7 @@ const SECTION_ICONS: Record<SettingsSectionId, React.ReactNode> = {
 };
 
 interface SettingsSectionListProps {
-  sections: { id: SettingsSectionId; title: string; summary: string }[];
+  sections: { id: SettingsSectionId; title: string }[];
   onOpen: (id: SettingsSectionId) => void;
 }
 
@@ -48,9 +48,6 @@ export const SettingsSectionList: React.FC<SettingsSectionListProps> = ({
         <span className="min-w-0 flex-1">
           <span className="block text-[14px] font-semibold text-slate-900 dark:text-white">
             {section.title}
-          </span>
-          <span className="mt-0.5 block truncate text-[12.5px] text-slate-500 dark:text-slate-400">
-            {section.summary}
           </span>
         </span>
         <ChevronRight

@@ -60,7 +60,7 @@ export const RentRevisionModal: React.FC<RentRevisionModalProps> = ({
             Locataire : {locataire ? `${locataire.nom} ${locataire.prenom}` : 'Non défini'}
           </div>
           <div className="mt-0.5 text-slate-500">
-            Logement : {logement ? `${logement.designation}` : ''} · Loyer actuel :{' '}
+            Logement : {logement ? `${logement.designation}` : ''}, Loyer actuel :{' '}
             <strong className="text-slate-800 dark:text-slate-200">
               {formatFCFA(bail.loyerConvenu)}
             </strong>

@@ -196,9 +196,9 @@ export const UnitLiberationDrawer: React.FC<UnitLiberationDrawerProps> = ({
           <SheetTitle>Libérer le logement</SheetTitle>
           <SheetDescription>
             {result
-              ? `${result.logement.designation} · ${propriete?.nom ?? 'Propriété'} · libéré le ${formatDateFR(result.logement.dateLiberation ?? dateSortie)}`
+              ? `${result.logement.designation}, ${propriete?.nom ?? 'Propriété'}, libéré le ${formatDateFR(result.logement.dateLiberation ?? dateSortie)}`
               : logement && bail
-                ? `${logement.designation} · ${propriete?.nom ?? 'Propriété'} · ${locataire ? `${locataire.prenom} ${locataire.nom}` : 'Locataire'}`
+                ? `${logement.designation}, ${propriete?.nom ?? 'Propriété'}, ${locataire ? `${locataire.prenom} ${locataire.nom}` : 'Locataire'}`
                 : 'Aucun bail actif sélectionné.'}
           </SheetDescription>
         </SheetHeader>

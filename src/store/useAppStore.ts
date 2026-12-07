@@ -1,14 +1,6 @@
 import { useState, useEffect } from 'react';
-import type { JournalOperation, PhotoPropriete } from '@/types';
-import { estMotDePasseHache, hasherMotDePasse } from '@/services/passwordService';
-import { construireDocumentSauvegarde, restaurerEtatSauvegarde } from '@/services/backupService';
-import { obtenirToutesPhotos, restaurerPhotos } from '@/services/photoStorage';
-import {
-  STORAGE_KEY,
-  getInitialState,
-  setLegacyPasswords,
-  takeLegacyPasswords,
-} from './appState';
+import type { JournalOperation } from '@/types';
+import { getInitialState, PREFERENCES_KEY } from './appState';
 import type { AppState } from './appStateTypes';
 import type { StoreContext } from './storeContext';
 import { createAuthActions } from './actions/authActions';
@@ -20,6 +12,7 @@ import { createAccountingActions } from './actions/accountingActions';
 import { createArrearsActions } from './actions/arrearsActions';
 import { createImportActions } from './actions/importActions';
 import { createVacancyActions } from './actions/vacancyActions';
+import { createSettingsActions } from './actions/settingsActions';
 import { isApiConfigured } from '@/api/client';
 
 export type { AppState, MoisCloture } from './appStateTypes';
@@ -35,17 +28,20 @@ const listeners = new Set<(state: AppState) => void>();
 
 function notify() {
   try {
-    const stateToPersist = isApiConfigured()
-      ? { ...globalState, currentUser: null, isLocked: false, activeScreen: 'login' }
-      : globalState;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(stateToPersist));
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(
+        PREFERENCES_KEY,
+        JSON.stringify({ theme: globalState.config.theme })
+      );
+    }
   } catch (e) {
-    console.warn('Impossible de persister dans le localStorage :', e);
+    console.warn('Impossible de persister les préférences locales :', e);
   }
   listeners.forEach((listener) => listener(globalState));
 }
 
 function logAction(action: string, entite: string, entiteId: number, details: string) {
+  if (isApiConfigured()) return;
   const newEntry: JournalOperation = {
     id: Date.now(),
     utilisateurId: globalState.currentUser?.id || 1,
@@ -72,26 +68,7 @@ const ctx: StoreContext = {
   logAction,
 };
 
-async function migrerMotsDePasseLegacy(): Promise<void> {
-  const entrées = [...takeLegacyPasswords().entries()];
-  if (entrées.length === 0) return;
-  let modifie = false;
-  for (const [utilisateurId, motDePasse] of entrées) {
-    const utilisateur = globalState.utilisateurs.find((item) => item.id === utilisateurId);
-    if (!utilisateur) continue;
-    try {
-      utilisateur.motDePasse = await hasherMotDePasse(motDePasse);
-      modifie = true;
-    } catch (e) {
-      console.error('Impossible de migrer un mot de passe existant :', e);
-    }
-  }
-  if (modifie) notify();
-}
-
-const migrationMotsDePasse = migrerMotsDePasseLegacy();
-
-const authActions = createAuthActions(ctx, migrationMotsDePasse);
+const authActions = createAuthActions(ctx);
 const referenceActions = createReferenceActions(ctx);
 const propertyActions = createPropertyActions(ctx);
 const lifecycleActions = createLifecycleActions(ctx);
@@ -100,72 +77,20 @@ const accountingActions = createAccountingActions(ctx);
 const arrearsActions = createArrearsActions(ctx);
 const importActions = createImportActions(ctx);
 const vacancyActions = createVacancyActions(ctx);
+const settingsActions = createSettingsActions(ctx);
 
-const creerSauvegarde = async (): Promise<string> => {
-  logAction('Sauvegarde manuelle', 'Sauvegarde', 0, 'Export complet de l’état local.');
-  const photos = await obtenirToutesPhotos();
-  return construireDocumentSauvegarde(globalState, photos);
-};
-
-const restaurerSauvegarde = async (
-  contents: string
-): Promise<{ success: boolean; message?: string }> => {
-  const restoredResult = restaurerEtatSauvegarde(
-    contents,
-    {
-      currentUser: globalState.currentUser,
-      activeScreen: globalState.activeScreen,
-    },
-    new Date().toISOString()
-  );
-  if (!restoredResult.ok) return { success: false, message: restoredResult.error };
-  if (typeof window === 'undefined') {
-    return { success: false, message: 'La restauration locale est indisponible hors navigateur.' };
-  }
-
-  let photosActuelles: PhotoPropriete[] = [];
-  try {
-    photosActuelles = await obtenirToutesPhotos();
-    await restaurerPhotos(restoredResult.photos);
-  } catch (error) {
-    await restaurerPhotos(photosActuelles).catch(() => undefined);
-    return {
-      success: false,
-      message: error instanceof Error ? `Impossible de restaurer les photos : ${error.message}` : 'Impossible de restaurer les photos.',
-    };
-  }
-
-  const restored = restoredResult.state;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
-  } catch (error) {
-    await restaurerPhotos(photosActuelles).catch(() => undefined);
-    return {
-      success: false,
-      message: error instanceof Error ? `Impossible d’enregistrer la restauration : ${error.message}` : 'Impossible d’enregistrer la restauration.',
-    };
-  }
-  globalState = restored;
-  const legacy = new Map<number, string>();
-  globalState.utilisateurs = globalState.utilisateurs.map((utilisateur) => {
-    if (utilisateur.motDePasse && !estMotDePasseHache(utilisateur.motDePasse)) {
-      legacy.set(utilisateur.id, utilisateur.motDePasse);
-      return { ...utilisateur, motDePasse: '' };
-    }
-    return utilisateur;
-  });
-  if (globalState.currentUser) {
-    globalState.currentUser =
-      globalState.utilisateurs.find(
-        (utilisateur) => utilisateur.id === globalState.currentUser!.id
-      ) ?? null;
-  }
-  setLegacyPasswords(legacy);
-  if (legacy.size > 0) {
-    await migrerMotsDePasseLegacy();
-  }
-  listeners.forEach((listener) => listener(globalState));
-  return { success: true };
+const chargerDonnees = async (): Promise<void> => {
+  if (!isApiConfigured() || !globalState.currentUser) return;
+  await Promise.allSettled([
+    authActions.chargerConfig(),
+    referenceActions.chargerProprietaires(),
+    propertyActions.chargerProprietesEtLogements(),
+    referenceActions.chargerLocataires(),
+    lifecycleActions.chargerBaux(),
+    paymentActions.chargerPaiements(),
+    paymentActions.chargerEcheances(),
+    arrearsActions.chargerDossiersImpayes(),
+  ]);
 };
 
 export function useAppStore() {
@@ -190,7 +115,7 @@ export function useAppStore() {
     ...arrearsActions,
     ...importActions,
     ...vacancyActions,
-    creerSauvegarde,
-    restaurerSauvegarde,
+    ...settingsActions,
+    chargerDonnees,
   };
 }

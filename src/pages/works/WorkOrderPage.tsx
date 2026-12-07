@@ -185,7 +185,7 @@ export const WorkOrderPage: React.FC = () => {
     toast.success(
       modeEdition ? 'Ordre de travail modifié' : 'Ordre de travail enregistré',
       {
-        description: `${donnees.nature} · ${formatFCFA(donnees.montant)} · ${formatDateCourte(
+        description: `${donnees.nature}, ${formatFCFA(donnees.montant)}, ${formatDateCourte(
           donnees.date
         )}`,
       }
@@ -241,7 +241,7 @@ export const WorkOrderPage: React.FC = () => {
               }}
               options={unites.map((item) => ({
                 value: item.id,
-                label: `${item.designation} · ${formatFCFA(item.loyerMensuel)}`,
+                label: `${item.designation}, ${formatFCFA(item.loyerMensuel)}`,
               }))}
             />
           </div>
@@ -249,7 +249,7 @@ export const WorkOrderPage: React.FC = () => {
             <p>
               Propriétaire :{' '}
               <strong className="font-medium text-slate-900 dark:text-white">
-                {proprietaire ? `${proprietaire.nom} ${proprietaire.prenom || ''}`.trim() : '—'}
+                {proprietaire ? `${proprietaire.nom} ${proprietaire.prenom || ''}`.trim() : 'Non renseigné'}
               </strong>
             </p>
             <p>
@@ -403,7 +403,7 @@ export const WorkOrderPage: React.FC = () => {
                   <span className="pl-5 text-[12px] text-slate-500 dark:text-slate-400">
                     {cautionDisponible
                       ? `Retenu sur la restitution de caution${bail ? ` du bail n° ${bail.id}` : ''}.`
-                      : 'Aucun bail actif pour ce logement : imputation indisponible.'}
+                      : 'Aucun bail actif pour ce logement.'}
                   </span>
                 </label>
               </div>

@@ -9,7 +9,6 @@ import {
   SEED_LOGEMENTS,
   SEED_PROPRIETES,
 } from '@/data/seedData';
-import { DEFAULT_CONFIG } from '@/config/appConfig';
 import {
   cancelPaymentAtomic,
   checkDuplicatePayment,
@@ -20,6 +19,8 @@ import {
 import { createQuittanceNumberCounter } from '@/services/quittanceNumberService';
 import { affecterPaiementFIFO } from '@/utils/financialCalculations';
 import type { Echeance } from '@/types';
+
+const TEST_INITIAL_RECEIPT_NUMBER = 4522;
 
 function baseSnapshot(overrides?: Partial<PaymentSnapshot>): PaymentSnapshot {
   return {
@@ -32,7 +33,7 @@ function baseSnapshot(overrides?: Partial<PaymentSnapshot>): PaymentSnapshot {
     locataires: SEED_LOCATAIRES,
     logements: SEED_LOGEMENTS,
     proprietes: SEED_PROPRIETES,
-    prochainNumeroQuittance: DEFAULT_CONFIG.prochainNumeroQuittance,
+    prochainNumeroQuittance: TEST_INITIAL_RECEIPT_NUMBER,
     journal: [],
     ...overrides,
   };
@@ -78,7 +79,7 @@ describe('Lot 2 — Paiements & quittances', () => {
     expect(echFinal.statut).toBe('SOLDEE');
     expect(echFinal.resteDu).toBe(0);
     expect(complement.snapshot.prochainNumeroQuittance).toBe(
-      DEFAULT_CONFIG.prochainNumeroQuittance + 2
+      TEST_INITIAL_RECEIPT_NUMBER + 2
     );
   });
 

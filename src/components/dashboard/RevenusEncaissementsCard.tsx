@@ -51,7 +51,7 @@ const RevenusTooltip: React.FC<CustomTooltipProps> = ({ active, payload }) => {
   return (
     <ChartTooltipCard>
       <div className="mb-1.5 font-semibold text-slate-900 dark:text-white">
-        {point.moisAnnee} · {taux} %
+        {point.moisAnnee}, {taux} %
       </div>
       <div className="space-y-1 tabular-nums">
         <div className="flex items-center justify-between gap-4">
@@ -109,7 +109,7 @@ export const RevenusEncaissementsCard: React.FC<RevenusEncaissementsCardProps> =
           </CardTitle>
           <p className="mt-0.5 text-[12px] font-medium text-slate-600 tabular-nums dark:text-slate-300">
             {moisCourant} : {formatFCFA(totalEncaisseMois)} encaissés sur{' '}
-            {formatMontantEspace(totalAttenduMois)} attendus · {tauxRecouvrement} %
+            {formatMontantEspace(totalAttenduMois)} attendus
           </p>
         </div>
         <Badge variant={tauxRecouvrement >= 80 ? 'solde' : 'partiel'}>

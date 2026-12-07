@@ -387,9 +387,9 @@ export function activateLease(input: LeaseActivationInput): LeaseActivationResul
       .sort((a, b) => a.dateLimite.localeCompare(b.dateLimite));
     let periode = 'Avance sur loyer';
     if (covered.length === 1) {
-      periode = `Avance · ${formatMoisAnnee(covered[0].mois, covered[0].annee)}`;
+      periode = `Avance, ${formatMoisAnnee(covered[0].mois, covered[0].annee)}`;
     } else if (covered.length > 1) {
-      periode = `Avance · ${formatMoisAnnee(covered[0].mois, covered[0].annee)} – ${formatMoisAnnee(covered[covered.length - 1].mois, covered[covered.length - 1].annee)}`;
+      periode = `Avance, de ${formatMoisAnnee(covered[0].mois, covered[0].annee)} à ${formatMoisAnnee(covered[covered.length - 1].mois, covered[covered.length - 1].annee)}`;
     }
 
     if (versementCombine && paiementCombine) {
@@ -403,7 +403,7 @@ export function activateLease(input: LeaseActivationInput): LeaseActivationResul
         (moisAvance.length ? ` : ${moisAvance.join(' / ')}` : '');
       const motifCombine =
         input.motifsQuittancesEntree?.combinee?.trim() ||
-        `${periodeCombinee} · ${propriete.nom}, ${logement.designation}`;
+        `${periodeCombinee}, ${propriete.nom}, ${logement.designation}`;
       emitQuittance(
         paiementCombine,
         paiementCombine.montant,
@@ -419,8 +419,8 @@ export function activateLease(input: LeaseActivationInput): LeaseActivationResul
         motif:
           input.motifsQuittancesEntree?.avance?.trim() ||
           (moisCouverts.length
-            ? `Avance ${moisCouverts.length} mois : ${moisCouverts.join(' / ')} · ${propriete.nom}, ${logement.designation}`
-            : `Avance · ${propriete.nom}, ${logement.designation}`),
+            ? `Avance ${moisCouverts.length} mois : ${moisCouverts.join(' / ')}, ${propriete.nom}, ${logement.designation}`
+            : `Avance, ${propriete.nom}, ${logement.designation}`),
         avance: bail.montantAvance,
         reste: fifo.soldeRestantDuTotal > 0 ? fifo.soldeRestantDuTotal : undefined,
       });
@@ -449,7 +449,7 @@ export function activateLease(input: LeaseActivationInput): LeaseActivationResul
     action: 'Création bail',
     entite: 'Bail',
     entiteId: bailId,
-    details: `Caution ${bail.montantCaution} · Avance ${bail.montantAvance} · Quittances ${quittances.map((q) => formatNumeroQuittance(q.numero)).join(', ')}`,
+    details: `Caution ${bail.montantCaution}, Avance ${bail.montantAvance}, Quittances ${quittances.map((q) => formatNumeroQuittance(q.numero)).join(', ')}`,
   });
 
   return {

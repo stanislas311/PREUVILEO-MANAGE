@@ -115,7 +115,7 @@ export function previewAllocation(
   const periodes = affectations.map((a) => formatMoisAnnee(a.mois, a.annee));
   let periodeCouverte = periodes[0] || '';
   if (periodes.length > 1) {
-    periodeCouverte = `${periodes[0]} – ${periodes[periodes.length - 1]}`;
+    periodeCouverte = `de ${periodes[0]} à ${periodes[periodes.length - 1]}`;
   }
   if (res.surplusAvance > 0) {
     periodeCouverte = periodeCouverte
@@ -170,7 +170,7 @@ export function commitPaymentAtomic(
   if (dup.isDuplicate && !input.confirmeDoublon) {
     return {
       ok: false,
-      error: dup.message || 'Doublon probable — confirmation requise.',
+      error: dup.message || 'Doublon probable. Confirmation requise.',
       consumedNumber: false,
     };
   }
@@ -274,7 +274,7 @@ export function commitPaymentAtomic(
       montantEnLettres: numberToFrenchWords(montant),
       motif:
         input.motif?.trim() ||
-        `Loyer ${articlePeriode}${periodeEnLettresMinuscules} · ${propriete.nom}, ${logement.designation}`,
+        `Loyer ${articlePeriode}${periodeEnLettresMinuscules}, ${propriete.nom}, ${logement.designation}`,
       avance: affectationPartielle?.montant,
       reste: echeancePartielle?.resteDu,
       modePaiement: input.mode,
@@ -292,7 +292,7 @@ export function commitPaymentAtomic(
       action: 'Enregistrement paiement',
       entite: 'Paiement',
       entiteId: paiementId,
-      details: `Quittance ${formatNumeroQuittance(numeroAttribue)} · ${montant.toLocaleString('fr-FR')} FCFA`,
+      details: `Quittance ${formatNumeroQuittance(numeroAttribue)}, ${montant.toLocaleString('fr-FR')} FCFA`,
     };
 
     return {

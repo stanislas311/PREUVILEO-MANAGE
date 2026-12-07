@@ -24,7 +24,7 @@ export const PropertyModalForm: React.FC<PropertyModalFormProps> = ({
   const [proprietaireId, setProprietaireId] = useState<number>(
     defaultProprietaireId || (proprietaires[0]?.id ?? 1)
   );
-  const [localite, setLocalite] = useState('Bonoua');
+  const [localite, setLocalite] = useState('');
   const [adresse, setAdresse] = useState('');
   const [nombreLogements, setNombreLogements] = useState(6);
   const [description, setDescription] = useState('');
@@ -37,7 +37,7 @@ export const PropertyModalForm: React.FC<PropertyModalFormProps> = ({
       nom: nom.trim(),
       proprietaireId: Number(proprietaireId),
       localite: localite.trim(),
-      adresse: adresse.trim() || 'Bonoua',
+      adresse: adresse.trim(),
       nombreLogements: Number(nombreLogements) || 1,
       description: description.trim() || undefined,
     });
@@ -80,7 +80,7 @@ export const PropertyModalForm: React.FC<PropertyModalFormProps> = ({
               .filter((p) => !p.archive)
               .map((p) => ({
                 value: p.id,
-                label: `${p.nom} ${p.prenom || ''} ${p.estRamiaGroup ? '(RAMIA GROUP)' : ''}`.trim(),
+                label: `${p.nom} ${p.prenom || ''} ${p.estRamiaGroup ? '(agence)' : ''}`.trim(),
               }))}
           />
           <Input
@@ -98,7 +98,7 @@ export const PropertyModalForm: React.FC<PropertyModalFormProps> = ({
             label="Localité"
             value={localite}
             onChange={(e) => setLocalite(e.target.value)}
-            placeholder="ex: Bonoua, Samo, Bassam..."
+            placeholder="ex: Quartier, ville..."
             required
           />
           <Input

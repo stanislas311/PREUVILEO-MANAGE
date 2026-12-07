@@ -53,7 +53,7 @@ export const DashboardPage: React.FC = () => {
 
   const prenom = state.currentUser
     ? `${state.currentUser.prenom} ${state.currentUser.nom}`.trim()
-    : 'Clarisse N’Guessan';
+    : '';
 
   const echeancesEnRetard = state.echeances.filter(
     (e) =>
@@ -67,9 +67,10 @@ export const DashboardPage: React.FC = () => {
       <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
-            {moisCourantStr} · Bonoua
+            {moisCourantStr}
+            {state.config.localite ? `, ${state.config.localite}` : ''}
           </div>
-          <h1 className="rentila-title">Bonjour, {prenom}</h1>
+          <h1 className="rentila-title">Bonjour{prenom ? `, ${prenom}` : ''}</h1>
         </div>
         <Button
           variant="accent"
@@ -101,7 +102,7 @@ export const DashboardPage: React.FC = () => {
                   {m.totalProprietes}
                 </div>
                 <div className="truncate text-[12px] text-slate-500">
-                  {m.totalProprietesTiers} tiers · {m.totalProprietesRamia} RAMIA ·{' '}
+                  {m.totalProprietesTiers} tiers, {m.totalProprietesRamia} agence, {' '}
                   {m.totalProprietaires} propriétaires
                 </div>
               </div>
@@ -121,7 +122,7 @@ export const DashboardPage: React.FC = () => {
                   {m.tauxOccupation}%
                 </div>
                 <div className="truncate text-[12px] text-slate-500">
-                  {m.logementsOccupes}/{m.totalLogements} lots · {m.bauxActifs} baux ·{' '}
+                  {m.logementsOccupes}/{m.totalLogements} lots, {m.bauxActifs} baux, {' '}
                   {m.logementsVacants} vacants
                 </div>
               </div>
@@ -141,7 +142,7 @@ export const DashboardPage: React.FC = () => {
                   {m.totalLocataires}
                 </div>
                 <div className="truncate text-[12px] text-slate-500">
-                  {m.bauxActifs} baux actifs · {m.echeancesEnRetard} échéances en retard
+                  {m.bauxActifs} baux actifs
                 </div>
               </div>
             </CardContent>
@@ -155,13 +156,13 @@ export const DashboardPage: React.FC = () => {
           <CardContent className="flex flex-wrap items-start justify-around gap-6 p-5 sm:flex-nowrap">
             <Gauge
               value={m.tauxOccupation}
-              label={`Occupation ${m.tauxOccupation} % · ${m.logementsOccupes} lots occupés sur ${m.totalLogements}`}
+              label={`Occupation ${m.tauxOccupation} %, ${m.logementsOccupes} lots occupés sur ${m.totalLogements}`}
               color="#0071D7"
               className="max-w-[230px] flex-1"
             />
             <Gauge
               value={m.tauxRecouvrement}
-              label={`Recouvrement ${m.tauxRecouvrement} % · ${formatFCFA(m.totalEncaisseMois)} sur ${formatFCFA(m.totalAttenduMois)}`}
+              label={`Recouvrement ${m.tauxRecouvrement} %, ${formatFCFA(m.totalEncaisseMois)} sur ${formatFCFA(m.totalAttenduMois)}`}
               sublabel={moisCourantStr}
               color="#FC5A0F"
               className="max-w-[230px] flex-1"
@@ -277,7 +278,7 @@ export const DashboardPage: React.FC = () => {
                       {prop.nom}
                     </div>
                     <div className="mt-0.5 text-[12px] text-slate-500">
-                      {prop.localite} · {occupied}/{units.length} occupés
+                      {prop.localite}, {occupied}/{units.length} occupés
                     </div>
                   </div>
                 </button>

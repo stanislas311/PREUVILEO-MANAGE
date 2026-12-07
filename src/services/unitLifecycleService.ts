@@ -309,7 +309,7 @@ export function attribuerLogementAtomic(
       action: 'Création locataire',
       entite: 'Locataire',
       entiteId: locataire.id,
-      details: `${locataire.prenom} ${locataire.nom} (${locataire.code}) · tél. ${locataire.telephone}`,
+      details: `${locataire.prenom} ${locataire.nom} (${locataire.code}), tél. ${locataire.telephone}`,
     });
   }
 
@@ -322,7 +322,7 @@ export function attribuerLogementAtomic(
       action: 'Candidat converti en locataire',
       entite: 'Candidat',
       entiteId: candidatMisAJour.id,
-      details: `${candidatMisAJour.prenom} ${candidatMisAJour.nom} → ${locataire.code} · ${logement.designation}`,
+      details: `${candidatMisAJour.prenom} ${candidatMisAJour.nom} → ${locataire.code}, ${logement.designation}`,
     });
   }
 
@@ -334,7 +334,7 @@ export function attribuerLogementAtomic(
     action: 'Attribution logement',
     entite: 'Bail',
     entiteId: leaseResult.bail.id,
-    details: `Logement ${logement.designation} (${propriete.nom}) · Locataire ${locataire.prenom} ${locataire.nom} (${locataire.code}) · Entrée ${leaseResult.bail.dateEntree} · Loyer ${formatFCFA(loyerConvenu)} · Caution ${formatFCFA(montantCaution)} · Avance ${formatFCFA(montantAvance)} · ${leaseResult.echeances.length} échéance(s) · Quittances ${quittancesStr}`,
+    details: `Logement ${logement.designation} (${propriete.nom}), Locataire ${locataire.prenom} ${locataire.nom} (${locataire.code}), Entrée ${leaseResult.bail.dateEntree}, Loyer ${formatFCFA(loyerConvenu)}, Caution ${formatFCFA(montantCaution)}, Avance ${formatFCFA(montantAvance)}, ${leaseResult.echeances.length} échéance(s), Quittances ${quittancesStr}`,
   });
 
   // Plus récent en tête, cohérent avec logAction
@@ -555,13 +555,13 @@ export function libererLogementAtomic(
     entite: 'Logement',
     entiteId: logement.id,
     details:
-      `Logement ${logement.designation} (${propriete?.nom ?? 'Propriété'}) · Bail #${bailActif.id} (${locataireNom}) clôturé le ${dateSortie} · ` +
-      `Loyer demandé ${formatFCFA(loyerDemande)} · Caution restituée ${formatFCFA(montantRestitue)} (travaux ${formatFCFA(travauxDeduits)})` +
+      `Logement ${logement.designation} (${propriete?.nom ?? 'Propriété'}), Bail #${bailActif.id} (${locataireNom}) clôturé le ${dateSortie}, ` +
+      `Loyer demandé ${formatFCFA(loyerDemande)}, Caution restituée ${formatFCFA(montantRestitue)} (travaux ${formatFCFA(travauxDeduits)})` +
       (impayesSortie.existe
-        ? ` · Impayés signalés à la sortie : ${formatFCFA(impayesSortie.montantTotal)} (${impayesSortie.nombreEcheances} échéance(s))`
+        ? `, Impayés signalés à la sortie : ${formatFCFA(impayesSortie.montantTotal)} (${impayesSortie.nombreEcheances} échéance(s))`
         : '') +
       (input.etatDesLieuxSortie?.observations?.trim()
-        ? ` · EDL sortie (${input.etatDesLieuxSortie.date ?? dateSortie}) : ${input.etatDesLieuxSortie.observations.trim()}`
+        ? `, EDL sortie (${input.etatDesLieuxSortie.date ?? dateSortie}) : ${input.etatDesLieuxSortie.observations.trim()}`
         : ''),
   };
 
