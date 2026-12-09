@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { DatabasePool } from '../db/pool.js';
+import type { DatabaseClient, DatabasePool } from '../db/pool.js';
 import { withTransaction } from '../db/transaction.js';
 import { ApiError } from '../http/errors.js';
 import { audit, requireAuth, requirePasswordChange, requirePermission, withinPropertyScope } from '../security/auth.js';
 import { ensureDisbursements } from '../services/disbursement.js';
+import { readSettingsConfig } from '../services/settings.js';
+import { assignUnit, type UnitAssignmentInput } from '../services/unitLifecycle.js';
 
 const MonthSchema = z.object({
   month: z.number().int().min(1).max(12),
@@ -25,14 +27,51 @@ const ArrearsUpdateSchema = z.object({
 });
 const WorkSchema = z.object({
   unitId: z.number().int().positive(),
+  propertyId: z.number().int().positive(),
   description: z.string().trim().min(1).max(2000),
   nature: z.string().trim().max(120).optional(),
   amount: z.number().int().nonnegative(),
   workDate: z.iso.date(),
   status: z.enum(['EN_COURS', 'TERMINE']).default('EN_COURS'),
   isMakeGood: z.boolean().default(false),
+  leaseId: z.number().int().positive().optional(),
   ownerApproval: z.boolean().default(false),
+  justifications: z.array(z.string().trim().min(1).max(500)).default([]),
 });
+const WorkQuerySchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  pageSize: z.coerce.number().int().positive().max(100).default(50),
+  proprieteId: z.coerce.number().int().positive().optional(),
+  logementId: z.coerce.number().int().positive().optional(),
+});
+const WORK_ALIASES: Record<string, string> = {
+  logementId: 'unitId',
+  proprieteId: 'propertyId',
+  montant: 'amount',
+  date: 'workDate',
+  statut: 'status',
+  estRemiseEnEtat: 'isMakeGood',
+  bailId: 'leaseId',
+  accordProprietaire: 'ownerApproval',
+  justificatifs: 'justifications',
+};
+
+async function assertOwnerApproval(
+  client: DatabaseClient,
+  work: z.infer<typeof WorkSchema>,
+): Promise<void> {
+  if (work.ownerApproval) return;
+  const settings = await readSettingsConfig(client);
+  const threshold = settings.rules.seuilAccordTravauxFCFA;
+  if (threshold > 0 && work.amount < threshold) return;
+  throw new ApiError(
+    422,
+    'OWNER_APPROVAL_REQUIRED',
+    threshold > 0
+      ? `L'accord du propriétaire est requis pour les travaux à partir de ${threshold} FCFA.`
+      : "L'accord du propriétaire est requis pour tous les travaux.",
+  );
+}
 const CandidateSchema = z.object({
   name: z.string().trim().min(1).max(160),
   firstName: z.string().trim().min(1).max(160),
@@ -42,6 +81,50 @@ const CandidateSchema = z.object({
   visitTime: z.string().regex(/^\d{2}:\d{2}$/),
   contactChannel: z.enum(['APPEL', 'WHATSAPP']),
 });
+const CandidateListSchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  pageSize: z.coerce.number().int().positive().max(100).default(50),
+  statutVisite: z.enum(['PLANIFIEE', 'EFFECTUEE', 'ANNULEE', 'ACCEPTEE']).optional(),
+  logementViseId: z.coerce.number().int().positive().optional(),
+});
+const CandidateUpdateSchema = z.object({
+  statutVisite: z.enum(['PLANIFIEE', 'EFFECTUEE', 'ANNULEE', 'ACCEPTEE']).optional(),
+  dateVisite: z.iso.date().optional(),
+  heureVisite: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  commentaire: z.string().trim().max(2000).optional(),
+}).refine((value) => Object.values(value).some((item) => item !== undefined), {
+  message: 'Au moins une modification est requise.',
+});
+const VisitFeeSchema = z.object({
+  montant: z.number().int().positive(),
+  mode: z.enum(['ESPECES', 'MOBILE_MONEY']),
+  date: z.iso.date(),
+});
+const CandidateConversionSchema = z.object({
+  bail: z.object({
+    dateEntree: z.iso.date(),
+    dateSortie: z.iso.date().optional(),
+    loyerConvenu: z.number().int().positive(),
+    moisCaution: z.number().int().nonnegative(),
+    montantCaution: z.number().int().nonnegative().optional(),
+    moisAvance: z.number().int().nonnegative(),
+    montantAvance: z.number().int().nonnegative().optional(),
+    fraisEntree: z.number().int().nonnegative().optional(),
+  }),
+  modeVersementEntree: z.enum(['COMBINE', 'SEPARE']).optional(),
+  motifsQuittancesEntree: z.object({
+    combinee: z.string().trim().max(500).optional(),
+    caution: z.string().trim().max(500).optional(),
+    avance: z.string().trim().max(500).optional(),
+  }).optional(),
+  fraisEntreeSplit: z.object({
+    nombreParties: z.union([z.literal(2), z.literal(3)]),
+    partDemarcheur: z.number().int().nonnegative(),
+    partProprietaire: z.number().int().nonnegative(),
+    partEntreprise: z.number().int().nonnegative().optional(),
+  }).optional(),
+  dureeMoisDefaut: z.number().int().positive().max(120).optional(),
+});
 const MandateSchema = z.object({
   ownerId: z.number().int().positive(),
   propertyId: z.number().int().positive(),
@@ -50,6 +133,74 @@ const MandateSchema = z.object({
   endDate: z.iso.date(),
   commissionPercent: z.number().int().min(0).max(100),
 });
+
+type Row = Record<string, any>;
+
+function withAliases(value: unknown, aliases: Record<string, string>): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const record = value as Record<string, unknown>;
+  const normalized: Record<string, unknown> = { ...record };
+  for (const [source, target] of Object.entries(aliases)) {
+    if (normalized[target] === undefined && record[source] !== undefined) normalized[target] = record[source];
+  }
+  return normalized;
+}
+
+function ymd(value: unknown): string {
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return String(value ?? '').slice(0, 10);
+}
+
+function serializeCandidate(row: Row) {
+  return {
+    id: Number(row.id),
+    nom: row.name,
+    prenom: row.first_name,
+    telephone: row.phone,
+    logementViseId: Number(row.target_unit_id),
+    dateVisite: ymd(row.visit_date),
+    heureVisite: String(row.visit_time ?? '').slice(0, 5),
+    canalContact: row.contact_channel,
+    agentId: Number(row.agent_id),
+    statutVisite: row.visit_status,
+    transformeEnLocataire: row.converted === true,
+    locataireId: row.tenant_id == null ? undefined : Number(row.tenant_id),
+    enregistreParId: Number(row.created_by),
+    dateEnregistrement: ymd(row.created_at),
+    encaissementVisiteId: row.visit_payment_id == null ? undefined : Number(row.visit_payment_id),
+    logementCode: row.unit_code,
+    logementDesignation: row.unit_designation,
+    proprieteNom: row.property_name,
+  };
+}
+
+function serializeWork(row: Row) {
+  return {
+    id: Number(row.id),
+    logementId: Number(row.unit_id),
+    proprieteId: Number(row.property_id),
+    nature: row.nature ?? undefined,
+    description: row.description,
+    montant: Number(row.amount),
+    date: ymd(row.work_date),
+    statut: row.status,
+    estRemiseEnEtat: row.is_make_good === true,
+    bailId: row.lease_id == null ? undefined : Number(row.lease_id),
+    accordProprietaire: row.owner_approval === true,
+    justificatifs: Array.isArray(row.justifications) ? row.justifications : [],
+  };
+}
+
+function serializeVisitPayment(row: Row) {
+  return {
+    id: Number(row.id),
+    candidatId: Number(row.candidate_id),
+    montant: Number(row.amount),
+    dateEncaissement: ymd(row.paid_on),
+    mode: row.mode,
+    utilisateurId: Number(row.created_by),
+  };
+}
 
 export function createOperationsRouter(pool: DatabasePool): Router {
   const router = Router();
@@ -110,8 +261,42 @@ export function createOperationsRouter(pool: DatabasePool): Router {
     response.json({ data: rows });
   });
 
+  router.get(['/works', '/travaux'], requirePermission('TRAVAUX', 'LECTURE'), async (request, response) => {
+    const query = WorkQuerySchema.parse(request.query);
+    const conditions = [
+      '(cardinality($1::bigint[]) = 0 OR w.property_id = ANY($1::bigint[]))',
+    ];
+    const values: unknown[] = [request.auth!.allowedPropertyIds];
+    if (query.proprieteId !== undefined) {
+      values.push(query.proprieteId);
+      conditions.push(`w.property_id = $${values.length}`);
+    }
+    if (query.logementId !== undefined) {
+      values.push(query.logementId);
+      conditions.push(`w.unit_id = $${values.length}`);
+    }
+    const where = `WHERE ${conditions.join(' AND ')}`;
+    const count = await pool.query<{ total: string }>(
+      `SELECT COUNT(*)::text AS total FROM works w ${where}`,
+      values,
+    );
+    values.push(query.pageSize, (query.page - 1) * query.pageSize);
+    const { rows } = await pool.query(
+      `SELECT w.* FROM works w ${where}
+       ORDER BY w.work_date DESC, w.id DESC
+       LIMIT $${values.length - 1} OFFSET $${values.length}`,
+      values,
+    );
+    response.json({
+      page: query.page,
+      pageSize: query.pageSize,
+      total: Number(count.rows[0]?.total ?? 0),
+      data: rows.map(serializeWork),
+    });
+  });
+
   router.post(['/works', '/travaux'], requirePermission('TRAVAUX', 'MODIFICATION'), async (request, response) => {
-    const work = WorkSchema.parse(request.body);
+    const work = WorkSchema.parse(withAliases(request.body, WORK_ALIASES));
     const created = await withTransaction(pool, async (client) => {
       const { rows: units } = await client.query<{ property_id: number }>(
         'SELECT property_id FROM units WHERE id = $1',
@@ -122,19 +307,94 @@ export function createOperationsRouter(pool: DatabasePool): Router {
       if (!withinPropertyScope(request.auth!, unit.property_id)) {
         throw new ApiError(403, 'FORBIDDEN', 'Ce logement est hors du périmètre autorisé.');
       }
+      if (work.propertyId !== undefined && work.propertyId !== unit.property_id) {
+        throw new ApiError(400, 'PROPERTY_UNIT_MISMATCH', 'La propriété ne correspond pas au logement.');
+      }
+      if (work.leaseId !== undefined) {
+        const { rows: leases } = await client.query<{ unit_id: number }>(
+          'SELECT unit_id FROM leases WHERE id = $1',
+          [work.leaseId],
+        );
+        if (!leases[0]) throw new ApiError(404, 'NOT_FOUND', 'Bail introuvable.');
+        if (leases[0].unit_id !== work.unitId) {
+          throw new ApiError(422, 'LEASE_UNIT_MISMATCH', 'Le bail ne correspond pas au logement.');
+        }
+      }
+      if (work.isMakeGood && work.leaseId === undefined) {
+        throw new ApiError(422, 'MAKE_GOOD_LEASE_REQUIRED', 'Une remise en état doit être rattachée à un bail.');
+      }
+      await assertOwnerApproval(client, work);
       const { rows } = await client.query(
         `INSERT INTO works
-         (unit_id, property_id, nature, description, amount, work_date, status, is_make_good, owner_approval)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+         (unit_id, property_id, nature, description, amount, work_date, status, is_make_good,
+          lease_id, owner_approval, justifications)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb) RETURNING *`,
         [
           work.unitId, unit.property_id, work.nature ?? null, work.description, work.amount,
-          work.workDate, work.status, work.isMakeGood, work.ownerApproval,
+          work.workDate, work.status, work.isMakeGood, work.leaseId ?? null, work.ownerApproval,
+          JSON.stringify(work.justifications),
         ],
       );
       await audit(client, request.auth!.userId, `${request.auth!.firstName} ${request.auth!.name}`, 'CREATION', 'works', rows[0].id);
       return rows[0];
     });
-    response.status(201).json({ data: created });
+    response.status(201).json({ data: serializeWork(created) });
+  });
+
+  router.put(['/works/:id', '/travaux/:id'], requirePermission('TRAVAUX', 'MODIFICATION'), async (request, response) => {
+    const id = z.coerce.number().int().positive().parse(request.params.id);
+    const work = WorkSchema.parse(withAliases(request.body, WORK_ALIASES));
+    const updated = await withTransaction(pool, async (client) => {
+      const { rows: existing } = await client.query<{ property_id: number }>(
+        'SELECT property_id FROM works WHERE id = $1 FOR UPDATE',
+        [id],
+      );
+      if (!existing[0]) throw new ApiError(404, 'NOT_FOUND', 'Travaux introuvables.');
+      if (!withinPropertyScope(request.auth!, existing[0].property_id)) {
+        throw new ApiError(403, 'FORBIDDEN', 'Ces travaux sont hors du périmètre autorisé.');
+      }
+      const { rows: units } = await client.query<{ property_id: number }>(
+        'SELECT property_id FROM units WHERE id = $1',
+        [work.unitId],
+      );
+      const unit = units[0];
+      if (!unit) throw new ApiError(404, 'NOT_FOUND', 'Logement introuvable.');
+      if (!withinPropertyScope(request.auth!, unit.property_id)) {
+        throw new ApiError(403, 'FORBIDDEN', 'Ce logement est hors du périmètre autorisé.');
+      }
+      if (work.propertyId !== undefined && work.propertyId !== unit.property_id) {
+        throw new ApiError(400, 'PROPERTY_UNIT_MISMATCH', 'La propriété ne correspond pas au logement.');
+      }
+      if (work.leaseId !== undefined) {
+        const { rows: leases } = await client.query<{ unit_id: number }>(
+          'SELECT unit_id FROM leases WHERE id = $1',
+          [work.leaseId],
+        );
+        if (!leases[0]) throw new ApiError(404, 'NOT_FOUND', 'Bail introuvable.');
+        if (leases[0].unit_id !== work.unitId) {
+          throw new ApiError(422, 'LEASE_UNIT_MISMATCH', 'Le bail ne correspond pas au logement.');
+        }
+      }
+      if (work.isMakeGood && work.leaseId === undefined) {
+        throw new ApiError(422, 'MAKE_GOOD_LEASE_REQUIRED', 'Une remise en état doit être rattachée à un bail.');
+      }
+      await assertOwnerApproval(client, work);
+      const { rows } = await client.query(
+        `UPDATE works
+         SET unit_id = $1, property_id = $2, nature = $3, description = $4, amount = $5,
+             work_date = $6, status = $7, is_make_good = $8, lease_id = $9,
+             owner_approval = $10, justifications = $11::jsonb
+         WHERE id = $12 RETURNING *`,
+        [
+          work.unitId, unit.property_id, work.nature ?? null, work.description, work.amount,
+          work.workDate, work.status, work.isMakeGood, work.leaseId ?? null, work.ownerApproval,
+          JSON.stringify(work.justifications), id,
+        ],
+      );
+      await audit(client, request.auth!.userId, `${request.auth!.firstName} ${request.auth!.name}`, 'MODIFICATION', 'works', id);
+      return rows[0];
+    });
+    response.json({ data: serializeWork(updated) });
   });
 
   router.get(['/arrears', '/impayes'], requirePermission('IMPAYES', 'LECTURE'), async (request, response) => {
@@ -243,8 +503,56 @@ export function createOperationsRouter(pool: DatabasePool): Router {
     response.json({ data: updated });
   });
 
+  router.get(['/candidates', '/candidats'], requirePermission('VACANTS', 'LECTURE'), async (request, response) => {
+    const query = CandidateListSchema.parse(request.query);
+    const conditions = ['(cardinality($1::bigint[]) = 0 OR u.property_id = ANY($1::bigint[]))'];
+    const values: unknown[] = [request.auth!.allowedPropertyIds];
+    if (query.statutVisite) {
+      values.push(query.statutVisite);
+      conditions.push(`c.visit_status = $${values.length}`);
+    }
+    if (query.logementViseId) {
+      values.push(query.logementViseId);
+      conditions.push(`c.target_unit_id = $${values.length}`);
+    }
+    const where = conditions.join(' AND ');
+    const totalResult = await pool.query<{ total: number }>(
+      `SELECT COUNT(*)::integer AS total
+       FROM candidates c JOIN units u ON u.id = c.target_unit_id
+       WHERE ${where}`,
+      values,
+    );
+    const offset = (query.page - 1) * query.pageSize;
+    const { rows } = await pool.query<Row>(
+      `SELECT c.*, u.code AS unit_code, u.designation AS unit_designation,
+              p.name AS property_name, vp.id AS visit_payment_id
+       FROM candidates c
+       JOIN units u ON u.id = c.target_unit_id
+       JOIN properties p ON p.id = u.property_id
+       LEFT JOIN visit_payments vp ON vp.candidate_id = c.id
+       WHERE ${where}
+       ORDER BY c.created_at DESC, c.id DESC
+       LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+      [...values, query.pageSize, offset],
+    );
+    response.json({
+      data: rows.map(serializeCandidate),
+      page: query.page,
+      pageSize: query.pageSize,
+      total: Number(totalResult.rows[0]?.total ?? 0),
+    });
+  });
+
   router.post(['/candidates', '/candidats'], requirePermission('VACANTS', 'MODIFICATION'), async (request, response) => {
-    const candidate = CandidateSchema.parse(request.body);
+    const candidate = CandidateSchema.parse(withAliases(request.body, {
+      nom: 'name',
+      prenom: 'firstName',
+      telephone: 'phone',
+      logementViseId: 'targetUnitId',
+      dateVisite: 'visitDate',
+      heureVisite: 'visitTime',
+      canalContact: 'contactChannel',
+    }));
     const created = await withTransaction(pool, async (client) => {
       const { rows: units } = await client.query<{ property_id: number; status: string }>(
         'SELECT property_id, status FROM units WHERE id = $1 FOR UPDATE',
@@ -253,14 +561,15 @@ export function createOperationsRouter(pool: DatabasePool): Router {
       const unit = units[0];
       if (!unit) throw new ApiError(404, 'NOT_FOUND', 'Logement introuvable.');
       if (!withinPropertyScope(request.auth!, unit.property_id)) {
-        throw new ApiError(403, 'FORBIDDEN', 'Ce logement est hors du périmètre autorisé.');
+        throw new ApiError(403, 'FORBIDDEN', 'Ce logement est hors du pǸrim��tre autorisǸ.');
       }
-      if (unit.status !== 'VACANT') throw new ApiError(409, 'UNIT_NOT_VACANT', 'Le logement n’est pas vacant.');
+      if (unit.status !== 'VACANT') throw new ApiError(409, 'UNIT_NOT_VACANT', 'Le logement n�?Test pas vacant.');
       const { rows } = await client.query(
         `INSERT INTO candidates
          (name, first_name, phone, target_unit_id, visit_date, visit_time, contact_channel,
           agent_id, visit_status, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PLANIFIEE', $8) RETURNING *`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PLANIFIEE', $8)
+         RETURNING *, NULL::bigint AS visit_payment_id`,
         [
           candidate.name, candidate.firstName, candidate.phone, candidate.targetUnitId,
           candidate.visitDate, candidate.visitTime, candidate.contactChannel, request.auth!.userId,
@@ -269,7 +578,143 @@ export function createOperationsRouter(pool: DatabasePool): Router {
       await audit(client, request.auth!.userId, `${request.auth!.firstName} ${request.auth!.name}`, 'CREATION', 'candidates', rows[0].id);
       return rows[0];
     });
-    response.status(201).json({ data: created });
+    response.status(201).json({ data: serializeCandidate(created) });
+  });
+
+  router.patch(
+    ['/candidates/:id', '/candidats/:id'],
+    requirePermission('VACANTS', 'MODIFICATION'),
+    async (request, response) => {
+    const candidateId = z.coerce.number().int().positive().parse(request.params.id);
+    const input = CandidateUpdateSchema.parse(withAliases(request.body, {
+      visitStatus: 'statutVisite',
+      visitDate: 'dateVisite',
+      visitTime: 'heureVisite',
+      comment: 'commentaire',
+    }));
+    const updated = await withTransaction(pool, async (client) => {
+      const { rows } = await client.query<Row>(
+        `SELECT c.*, u.property_id FROM candidates c
+         JOIN units u ON u.id = c.target_unit_id
+         WHERE c.id = $1 FOR UPDATE OF c`,
+        [candidateId],
+      );
+      const candidate = rows[0];
+      if (!candidate) throw new ApiError(404, 'NOT_FOUND', 'Candidat introuvable.');
+      if (!withinPropertyScope(request.auth!, Number(candidate.property_id))) {
+        throw new ApiError(403, 'FORBIDDEN', 'Ce candidat est hors du pǸrim��tre autorisǸ.');
+      }
+      if (candidate.converted === true) {
+        throw new ApiError(409, 'CANDIDATE_CONVERTED', 'Un candidat transformǸ ne peut plus Ǧtre modifiǸ.');
+      }
+      const before = {
+        statutVisite: candidate.visit_status,
+        dateVisite: ymd(candidate.visit_date),
+        heureVisite: String(candidate.visit_time ?? '').slice(0, 5),
+      };
+      const { rows: changed } = await client.query<Row>(
+        `UPDATE candidates SET
+           visit_status = COALESCE($1, visit_status),
+           visit_date = COALESCE($2, visit_date),
+           visit_time = COALESCE($3, visit_time)
+         WHERE id = $4
+         RETURNING *, NULL::bigint AS visit_payment_id`,
+        [input.statutVisite ?? null, input.dateVisite ?? null, input.heureVisite ?? null, candidateId],
+      );
+      const after = {
+        statutVisite: changed[0].visit_status,
+        dateVisite: ymd(changed[0].visit_date),
+        heureVisite: String(changed[0].visit_time ?? '').slice(0, 5),
+      };
+      await audit(
+        client,
+        request.auth!.userId,
+        `${request.auth!.firstName} ${request.auth!.name}`,
+        'MODIFICATION',
+        'candidates',
+        candidateId,
+        { avant: before, apres: after, commentaire: input.commentaire ?? null },
+      );
+      return changed[0];
+    });
+    response.json({ data: serializeCandidate(updated) });
+  });
+
+  router.post(
+    ['/candidates/:id/frais-visite', '/candidats/:id/frais-visite'],
+    requirePermission('VACANTS', 'MODIFICATION'),
+    async (request, response) => {
+    const candidateId = z.coerce.number().int().positive().parse(request.params.id);
+    const input = VisitFeeSchema.parse(withAliases(request.body, {
+      amount: 'montant',
+      paidOn: 'date',
+      dateEncaissement: 'date',
+    }));
+    const created = await withTransaction(pool, async (client) => {
+      const { rows } = await client.query<Row>(
+        `SELECT c.*, u.property_id FROM candidates c
+         JOIN units u ON u.id = c.target_unit_id
+         WHERE c.id = $1 FOR UPDATE OF c`,
+        [candidateId],
+      );
+      const candidate = rows[0];
+      if (!candidate) throw new ApiError(404, 'NOT_FOUND', 'Candidat introuvable.');
+      if (!withinPropertyScope(request.auth!, Number(candidate.property_id))) {
+        throw new ApiError(403, 'FORBIDDEN', 'Ce candidat est hors du pǸrim��tre autorisǸ.');
+      }
+      if (candidate.visit_status !== 'ACCEPTEE') {
+        throw new ApiError(422, 'CANDIDATE_NOT_ACCEPTED', 'Le candidat doit avoir acceptǸ la visite.');
+      }
+      if (candidate.converted === true) {
+        throw new ApiError(409, 'CANDIDATE_CONVERTED', 'Un candidat transformǸ ne peut plus Ǧtre encaissǸ.');
+      }
+      const existing = await client.query('SELECT 1 FROM visit_payments WHERE candidate_id = $1', [candidateId]);
+      if (existing.rowCount) {
+        throw new ApiError(409, 'VISIT_FEE_ALREADY_PAID', 'Les frais de visite ont dǸj�� ǸtǸ encaissǸs.');
+      }
+      const { rows: paymentRows } = await client.query<Row>(
+        `INSERT INTO visit_payments (candidate_id, amount, paid_on, mode, created_by)
+         VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+        [candidateId, input.montant, input.date, input.mode, request.auth!.userId],
+      );
+      await audit(
+        client,
+        request.auth!.userId,
+        `${request.auth!.firstName} ${request.auth!.name}`,
+        'ENCAISSEMENT_FRAIS_VISITE',
+        'visit_payments',
+        paymentRows[0].id,
+        { candidatId: candidateId, montant: input.montant, mode: input.mode, date: input.date },
+      );
+      return paymentRows[0];
+    });
+    response.status(201).json({ data: serializeVisitPayment(created) });
+  });
+
+  router.post(
+    ['/candidates/:id/transformation', '/candidats/:id/transformation'],
+    requirePermission('VACANTS', 'MODIFICATION'),
+    async (request, response) => {
+    const candidateId = z.coerce.number().int().positive().parse(request.params.id);
+    const input = CandidateConversionSchema.parse(request.body) as UnitAssignmentInput;
+    const result = await withTransaction(pool, async (client) => {
+      const { rows } = await client.query<Row>(
+        `SELECT c.target_unit_id, u.property_id FROM candidates c
+         JOIN units u ON u.id = c.target_unit_id
+         WHERE c.id = $1`,
+        [candidateId],
+      );
+      const candidate = rows[0];
+      if (!candidate) throw new ApiError(404, 'NOT_FOUND', 'Candidat introuvable.');
+      if (!withinPropertyScope(request.auth!, Number(candidate.property_id))) {
+        throw new ApiError(403, 'FORBIDDEN', 'Ce candidat est hors du pǸrim��tre autorisǸ.');
+      }
+      return assignUnit(client, request.auth!, Number(candidate.target_unit_id), {
+        ...input,
+        candidatId: candidateId,
+      });
+    });
+    response.status(201).json(result);
   });
 
   router.post(

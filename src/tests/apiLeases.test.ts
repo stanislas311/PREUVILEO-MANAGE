@@ -41,4 +41,43 @@ describe('API baux', () => {
       statut: 'ACTIF',
     });
   });
+
+  it('enregistre une révision de loyer avec la date d’effet du contrat', async () => {
+    vi.stubEnv('VITE_API_URL', 'https://api.example.test/api');
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      data: {
+        id: '5',
+        bailId: '98',
+        ancienLoyer: 75000,
+        nouveauLoyer: 80000,
+        dateEffet: '2027-01-01',
+        motif: 'Révision annuelle',
+        utilisateurId: '1',
+        dateCreation: '2026-12-09T10:00:00.000Z',
+      },
+    }), { status: 201, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.resetModules();
+
+    const { reviserLoyerApi } = await import('@/api/leases');
+    const revision = await reviserLoyerApi(98, {
+      nouveauLoyer: 80000,
+      dateEffet: '2027-01-01',
+      motif: 'Révision annuelle',
+    });
+    expect(revision).toMatchObject({
+      bailId: 98,
+      ancienLoyer: 75000,
+      nouveauLoyer: 80000,
+      dateEffet: '2027-01-01',
+      motif: 'Révision annuelle',
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.example.test/api/leases/98/revision');
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('POST');
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      nouveauLoyer: 80000,
+      dateEffet: '2027-01-01',
+      motif: 'Révision annuelle',
+    });
+  });
 });

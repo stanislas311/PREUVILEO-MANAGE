@@ -13,13 +13,22 @@ import {
 } from '@/services/vacancyService';
 import type { StoreContext } from '../storeContext';
 import { isApiConfigured } from '@/api/client';
-import { ajouterCandidatApi, chargerVacantsApi } from '@/api/vacancies';
+import {
+  ajouterCandidatApi,
+  chargerCandidatsApi,
+  chargerVacantsApi,
+  encaisserFraisVisiteApi,
+  modifierCandidatApi,
+} from '@/api/vacancies';
 
 export function createVacancyActions(ctx: StoreContext) {
   const chargerVacants = async () => {
     if (!isApiConfigured()) return [];
-    const units = await chargerVacantsApi();
-    ctx.state.candidats = [];
+    const [units, candidats] = await Promise.all([
+      chargerVacantsApi(),
+      chargerCandidatsApi(),
+    ]);
+    ctx.state.candidats = candidats;
     ctx.state.encaissementsVisites = [];
     ctx.notify();
     return units;
@@ -82,15 +91,27 @@ export function createVacancyActions(ctx: StoreContext) {
     return { success: true, candidat };
   };
 
-  const modifierStatutVisite = (
+  const modifierStatutVisite = async (
     candidatId: number,
     statutVisite: StatutVisite
-  ): { success: boolean; message?: string } => {
+  ): Promise<{ success: boolean; message?: string; candidat?: Candidat }> => {
     if (!verifierDroit(ctx.state.currentUser, 'VACANTS', 'MODIFICATION')) {
       return { success: false, message: 'Droit de gestion des visites requis.' };
     }
     if (isApiConfigured()) {
-      return { success: false, message: 'La modification des visites est indisponible pour le moment.' };
+      try {
+        const candidat = await modifierCandidatApi(candidatId, { statutVisite });
+        ctx.state.candidats = ctx.state.candidats.map((item) =>
+          item.id === candidatId ? candidat : item
+        );
+        ctx.notify();
+        return { success: true, candidat };
+      } catch (error) {
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'La modification de la visite a échoué.',
+        };
+      }
     }
     const candidat = ctx.state.candidats.find((item) => item.id === candidatId);
     if (!candidat) return { success: false, message: 'Visite introuvable.' };
@@ -101,24 +122,47 @@ export function createVacancyActions(ctx: StoreContext) {
     if (candidat.transformeEnLocataire) {
       return { success: false, message: 'Cette visite a déjà été transformée en bail.' };
     }
+    const updated = { ...candidat, statutVisite };
     ctx.state.candidats = ctx.state.candidats.map((item) =>
-      item.id === candidatId ? { ...item, statutVisite } : item
+      item.id === candidatId ? updated : item
     );
     ctx.logAction('Statut visite modifié', 'Candidat', candidatId, statutVisite);
     ctx.notify();
-    return { success: true };
+    return { success: true, candidat: updated };
   };
 
-  const encaisserFraisVisite = (
+  const encaisserFraisVisite = async (
     candidatId: number,
     montant: number,
     mode: 'ESPECES' | 'MOBILE_MONEY'
-  ): { success: boolean; message?: string; encaissement?: EncaissementVisite } => {
+  ): Promise<{ success: boolean; message?: string; encaissement?: EncaissementVisite }> => {
     if (!verifierDroit(ctx.state.currentUser, 'VACANTS', 'MODIFICATION')) {
       return { success: false, message: 'Droit de gestion des visites requis.' };
     }
     if (isApiConfigured()) {
-      return { success: false, message: 'L’encaissement des frais de visite est indisponible pour le moment.' };
+      try {
+        const encaissement = await encaisserFraisVisiteApi(candidatId, {
+          montant,
+          mode,
+          date: new Date().toISOString().slice(0, 10),
+        });
+        ctx.state.encaissementsVisites = [
+          ...ctx.state.encaissementsVisites.filter((item) => item.id !== encaissement.id),
+          encaissement,
+        ];
+        ctx.state.candidats = ctx.state.candidats.map((item) =>
+          item.id === candidatId
+            ? { ...item, encaissementVisiteId: encaissement.id }
+            : item
+        );
+        ctx.notify();
+        return { success: true, encaissement };
+      } catch (error) {
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'L’encaissement des frais de visite a échoué.',
+        };
+      }
     }
     const candidat = ctx.state.candidats.find((item) => item.id === candidatId);
     const logement = candidat
@@ -144,14 +188,17 @@ export function createVacancyActions(ctx: StoreContext) {
     return { success: true, encaissement: result.encaissement };
   };
 
-  const transformerCandidatEnLocataire = (
+  const transformerCandidatEnLocataire = async (
     candidatId: number
-  ): { success: boolean; message?: string; locataire?: Locataire } => {
+  ): Promise<{ success: boolean; message?: string; locataire?: Locataire }> => {
     if (!verifierDroit(ctx.state.currentUser, 'VACANTS', 'MODIFICATION')) {
       return { success: false, message: 'Droit de gestion des visites requis.' };
     }
     if (isApiConfigured()) {
-      return { success: false, message: 'La conversion du candidat en bail est indisponible pour le moment.' };
+      return {
+        success: false,
+        message: 'La transformation s’effectue depuis le tiroir d’attribution.',
+      };
     }
     const candidat = ctx.state.candidats.find((item) => item.id === candidatId);
     if (!candidat) return { success: false, message: 'Visite introuvable.' };

@@ -78,7 +78,7 @@ export const RentRevisionModal: React.FC<RentRevisionModalProps> = ({
             required
           />
           <Input
-            label="Date de prise d'effet"
+            label="Date de prise d'effet (1er du mois)"
             type="date"
             value={dateEffet}
             onChange={(e) => setDateEffet(e.target.value)}
@@ -121,7 +121,7 @@ export const RentRevisionModal: React.FC<RentRevisionModalProps> = ({
             lineHeight: 1.4,
           }}
         >
-          ⚠️ <strong>Règle d'intégrité comptable :</strong> La révision ne prend effet qu'à partir de la date sélectionnée. Les quittances et échéances antérieures restent strictement inchangées.
+          <strong>Règle d'intégrité comptable :</strong> Le nouveau loyer s'appliquera aux échéances créées lors du prochain renouvellement du bail. Les échéances déjà générées ne changent pas.
         </div>
       </form>
     </Modal>

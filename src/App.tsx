@@ -11,7 +11,6 @@ import { ConfirmationProvider } from '@/components/ui/ConfirmationProvider';
 import { verifierDroit } from '@/utils/permissions';
 import type { Utilisateur } from '@/types';
 import { Toaster } from 'sonner';
-import { isApiConfigured } from '@/api/client';
 
 const DashboardPage = lazy(() => import('@/pages/dashboard/DashboardPage').then((module) => ({ default: module.DashboardPage })));
 const OwnerListPage = lazy(() => import('@/pages/owners/OwnerListPage').then((module) => ({ default: module.OwnerListPage })));
@@ -95,9 +94,9 @@ function ActivePage({ screen, user }: { screen: string; user: Utilisateur | null
     case 'disbursements':
       return <DisbursementsPage />;
     case 'works':
-      return isApiConfigured() ? <DashboardPage /> : <WorksPage />;
+      return <WorksPage />;
     case 'work_order':
-      return isApiConfigured() ? <DashboardPage /> : <WorkOrderPage />;
+      return <WorkOrderPage />;
     case 'arrears':
       return <ArrearsPage />;
     case 'vacancies':

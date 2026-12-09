@@ -29,6 +29,7 @@ export async function ensureDisbursements(
        SELECT property_id, COALESCE(SUM(amount), 0)::bigint AS work
        FROM works
        WHERE status = 'TERMINE'
+         AND is_make_good = FALSE
          AND EXTRACT(YEAR FROM work_date) = $1
          AND EXTRACT(MONTH FROM work_date) = $2
        GROUP BY property_id

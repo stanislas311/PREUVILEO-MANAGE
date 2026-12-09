@@ -1,4 +1,4 @@
-import type { Candidat, Logement } from '@/types';
+import type { Candidat, EncaissementVisite, Logement, StatutVisite } from '@/types';
 import { apiRequest } from './client';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -67,8 +67,29 @@ function decodeCandidate(value: unknown): Candidat {
     statutVisite: value.visit_status as Candidat['statutVisite'],
     transformeEnLocataire: value.converted === true,
     locataireId: value.tenant_id == null ? undefined : integer(value.tenant_id, 'id locataire'),
-    enregistreParId: integer(value.created_by, 'créé par'),
+    enregistreParId: integer(value.created_by, 'crǸǸ par'),
     dateEnregistrement: typeof value.created_at === 'string' ? value.created_at : '',
+    encaissementVisiteId: value.encaissementVisiteId == null
+      ? undefined
+      : integer(value.encaissementVisiteId, 'id encaissement visite'),
+  };
+}
+
+function decodeVisitPayment(value: unknown): EncaissementVisite {
+  if (
+    !isRecord(value)
+    || typeof value.dateEncaissement !== 'string'
+    || (value.mode !== 'ESPECES' && value.mode !== 'MOBILE_MONEY')
+  ) {
+    throw new Error('DonnǸes de frais de visite API invalides.');
+  }
+  return {
+    id: integer(value.id, 'id encaissement'),
+    candidatId: integer(value.candidatId, 'id candidat encaissement'),
+    montant: integer(value.montant, 'montant encaissement'),
+    dateEncaissement: value.dateEncaissement.slice(0, 10),
+    mode: value.mode,
+    utilisateurId: integer(value.utilisateurId, 'utilisateur encaissement'),
   };
 }
 
@@ -112,4 +133,64 @@ export async function ajouterCandidatApi(
   );
   if (!candidate) throw new Error('Aucun candidat retourné après création.');
   return candidate;
+}
+
+export async function chargerCandidatsApi(
+  filtres: { statutVisite?: StatutVisite; logementViseId?: number } = {},
+): Promise<Candidat[]> {
+  const params = new URLSearchParams({ pageSize: '100' });
+  if (filtres.statutVisite) params.set('statutVisite', filtres.statutVisite);
+  if (filtres.logementViseId) params.set('logementViseId', String(filtres.logementViseId));
+  const candidats = await apiRequest(
+    `/candidates?${params.toString()}`,
+    (payload) => {
+      if (!isRecord(payload) || !Array.isArray(payload.data)) {
+        throw new Error('RǸponse de liste des candidats API invalide.');
+      }
+      return payload.data.map(decodeCandidate);
+    },
+  );
+  if (!candidats) throw new Error('Aucune liste de candidats re��ue.');
+  return candidats;
+}
+
+export async function modifierCandidatApi(
+  candidatId: number,
+  modifications: {
+    statutVisite?: StatutVisite;
+    dateVisite?: string;
+    heureVisite?: string;
+    commentaire?: string;
+  },
+): Promise<Candidat> {
+  const candidat = await apiRequest(
+    `/candidates/${candidatId}`,
+    (payload) => {
+      if (!isRecord(payload) || !('data' in payload)) {
+        throw new Error('RǸponse de modification du candidat API invalide.');
+      }
+      return decodeCandidate(payload.data);
+    },
+    { method: 'PATCH', body: JSON.stringify(modifications) },
+  );
+  if (!candidat) throw new Error('Aucun candidat re��u apr��s modification.');
+  return candidat;
+}
+
+export async function encaisserFraisVisiteApi(
+  candidatId: number,
+  paiement: { montant: number; mode: 'ESPECES' | 'MOBILE_MONEY'; date: string },
+): Promise<EncaissementVisite> {
+  const encaissement = await apiRequest(
+    `/candidates/${candidatId}/frais-visite`,
+    (payload) => {
+      if (!isRecord(payload) || !('data' in payload)) {
+        throw new Error('RǸponse d�?Tencaissement de visite API invalide.');
+      }
+      return decodeVisitPayment(payload.data);
+    },
+    { method: 'POST', body: JSON.stringify(paiement) },
+  );
+  if (!encaissement) throw new Error('Aucun encaissement re��u apr��s enregistrement.');
+  return encaissement;
 }

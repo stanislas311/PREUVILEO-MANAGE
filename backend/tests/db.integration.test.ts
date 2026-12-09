@@ -40,6 +40,16 @@ describe('PostgreSQL integration on preuvileo_essais', () => {
     return unit.rows[0].id;
   }
 
+  async function setOwnerApprovalThreshold(value: number): Promise<void> {
+    await pool.query(
+      `UPDATE app_settings
+       SET config = jsonb_set(config, '{rules,seuilAccordTravauxFCFA}', to_jsonb($1::integer), true),
+           updated_at = NOW()
+       WHERE singleton = TRUE`,
+      [value],
+    );
+  }
+
   beforeAll(async () => {
     const admin = await pool.query<{ id: number }>(
       `SELECT id FROM users WHERE identifier = 'admin.demo'`,
@@ -428,9 +438,9 @@ describe('PostgreSQL integration on preuvileo_essais', () => {
     expect(response.body.paiements[0].montant).toBe(600000);
     expect(response.body.quittances).toHaveLength(1);
     expect(response.body.quittances[0].montant).toBe(600000);
-    expect(response.body.quittances[0].motif).toContain('Caution 2 mois : 240000 FCFA');
-    expect(response.body.quittances[0].motif).toContain('Avance 2 mois : 240000 FCFA');
-    expect(response.body.quittances[0].motif).toContain("Frais d'entrée : 120000 FCFA");
+    expect(response.body.quittances[0].motif).toContain('Caution 2 mois : 240 000 FCFA');
+    expect(response.body.quittances[0].motif).toContain('Avance 2 mois : 240 000 FCFA');
+    expect(response.body.quittances[0].motif).toContain("Frais d'entrée : 120 000 FCFA");
     expect(response.body.quittances[0].montantEnLettres).toContain('six cents mille');
     expect(response.body.echeances).toHaveLength(12);
     expect(response.body.echeances[0].montantPaye).toBe(120000);
@@ -513,9 +523,9 @@ describe('PostgreSQL integration on preuvileo_essais', () => {
       .toEqual([90000, 90000, 90000]);
     expect(response.body.quittances.map((quittance: { motif: string }) => quittance.motif))
       .toEqual(expect.arrayContaining([
-        expect.stringContaining('Caution : 90000 FCFA'),
-        expect.stringContaining('Avance : 90000 FCFA'),
-        expect.stringContaining("Frais d'entrée : 90000 FCFA"),
+        expect.stringContaining('Caution : 90 000 FCFA'),
+        expect.stringContaining('Avance : 90 000 FCFA'),
+        expect.stringContaining("Frais d'entrée : 90 000 FCFA"),
       ]));
     const converted = await pool.query<{ converted: boolean; tenant_id: number }>(
       'SELECT converted, tenant_id FROM candidates WHERE id = $1',
@@ -599,6 +609,378 @@ describe('PostgreSQL integration on preuvileo_essais', () => {
     expect(Number(stored.rows[0].refunded)).toBe(150000);
     expect(stored.rows[0].work_count).toBe(1);
     expect(stored.rows[0].inspection_count).toBe(1);
+  });
+
+  it('liste, crée et modifie des travaux avec les champs du contrat', async () => {
+    const app = createApp(pool);
+    const unitId = await createVacantUnit('api-works', 90000);
+    const property = await pool.query<{ id: number }>(
+      'SELECT id FROM properties WHERE code = $1',
+      [propertyCode],
+    );
+    const propertyId = property.rows[0].id;
+
+    const created = await request(app)
+      .post('/api/travaux')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({
+        logementId: unitId,
+        proprieteId: propertyId,
+        nature: 'Peinture',
+        description: 'Réfection QA des murs',
+        montant: 45000,
+        date: '2033-01-15',
+        statut: 'EN_COURS',
+        estRemiseEnEtat: false,
+        accordProprietaire: true,
+        justificatifs: ['Devis QA'],
+      });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({
+      logementId: unitId,
+      proprieteId: propertyId,
+      description: 'Réfection QA des murs',
+      montant: 45000,
+      date: '2033-01-15',
+      statut: 'EN_COURS',
+      estRemiseEnEtat: false,
+      accordProprietaire: true,
+      justificatifs: ['Devis QA'],
+    });
+
+    const listed = await request(app)
+      .get(`/api/works?logementId=${unitId}`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(listed.status).toBe(200);
+    expect(listed.body.total).toBe(1);
+    expect(listed.body.data[0].id).toBe(created.body.data.id);
+
+    const updated = await request(app)
+      .put(`/api/works/${created.body.data.id}`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({
+        logementId: unitId,
+        proprieteId: propertyId,
+        nature: 'Peinture',
+        description: 'Réfection QA terminée',
+        montant: 47000,
+        date: '2033-01-16',
+        statut: 'TERMINE',
+        estRemiseEnEtat: false,
+        accordProprietaire: true,
+        justificatifs: ['Devis QA', 'Facture QA'],
+      });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data).toMatchObject({
+      description: 'Réfection QA terminée',
+      montant: 47000,
+      date: '2033-01-16',
+      statut: 'TERMINE',
+      justificatifs: ['Devis QA', 'Facture QA'],
+    });
+
+    const invalidLease = await request(app)
+      .post('/api/works')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({
+        unitId,
+        propertyId,
+        description: 'Travaux avec bail incohérent',
+        amount: 10000,
+        workDate: '2033-01-17',
+        isMakeGood: true,
+        leaseId,
+      });
+    expect(invalidLease.status).toBe(422);
+    expect(invalidLease.body.error.code).toBe('LEASE_UNIT_MISMATCH');
+
+    const auditEntry = await pool.query(
+      `SELECT action FROM audit_log
+       WHERE entity = 'works' AND entity_id = $1
+       ORDER BY id DESC LIMIT 1`,
+      [created.body.data.id],
+    );
+    expect(auditEntry.rows[0]?.action).toBe('MODIFICATION');
+  });
+
+  it('refuse la lecture et la modification des travaux à un rôle sans droit', async () => {
+    const app = createApp(pool);
+    const unitId = await createVacantUnit('api-works-rights', 90000);
+    const property = await pool.query<{ id: number }>(
+      'SELECT id FROM properties WHERE code = $1',
+      [propertyCode],
+    );
+    const propertyId = property.rows[0].id;
+    const body = {
+      logementId: unitId,
+      proprieteId: propertyId,
+      nature: 'Plomberie',
+      description: 'Travaux de contrôle des droits',
+      montant: 30000,
+      date: '2036-01-12',
+      statut: 'EN_COURS',
+      estRemiseEnEtat: false,
+      accordProprietaire: true,
+      justificatifs: ['Devis droits'],
+    };
+
+    const created = await request(app)
+      .post('/api/travaux')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send(body);
+    expect(created.status).toBe(201);
+
+    const listed = await request(app)
+      .get('/api/works')
+      .set('Authorization', `Bearer ${agentSession}`);
+    expect(listed.status).toBe(403);
+
+    const createRefused = await request(app)
+      .post('/api/travaux')
+      .set('Authorization', `Bearer ${agentSession}`)
+      .send(body);
+    expect(createRefused.status).toBe(403);
+
+    const updateRefused = await request(app)
+      .put(`/api/works/${created.body.data.id}`)
+      .set('Authorization', `Bearer ${agentSession}`)
+      .send({ ...body, description: 'Modification interdite' });
+    expect(updateRefused.status).toBe(403);
+  });
+
+  it("applique le seuil d'accord du propriétaire à la création et à la modification", async () => {
+    const app = createApp(pool);
+    const unitId = await createVacantUnit('api-works-approval', 90000);
+    const property = await pool.query<{ id: number }>(
+      'SELECT id FROM properties WHERE code = $1',
+      [propertyCode],
+    );
+    const propertyId = property.rows[0].id;
+    const initial = await pool.query<{ threshold: number | null }>(
+      `SELECT (config->'rules'->>'seuilAccordTravauxFCFA')::int AS threshold
+       FROM app_settings WHERE singleton = TRUE`,
+    );
+    const payload = (montant: number, accordProprietaire: boolean) => ({
+      logementId: unitId,
+      proprieteId: propertyId,
+      nature: 'Électricité',
+      description: 'Travaux de contrôle du seuil',
+      montant,
+      date: '2036-02-10',
+      statut: 'EN_COURS',
+      estRemiseEnEtat: false,
+      accordProprietaire,
+      justificatifs: ['Devis seuil'],
+    });
+
+    try {
+      await setOwnerApprovalThreshold(50000);
+
+      const refusedCreate = await request(app)
+        .post('/api/travaux')
+        .set('Authorization', `Bearer ${adminSession}`)
+        .send(payload(50000, false));
+      expect(refusedCreate.status).toBe(422);
+      expect(refusedCreate.body.error.code).toBe('OWNER_APPROVAL_REQUIRED');
+      expect(refusedCreate.body.error.message).toContain('accord du propriétaire');
+
+      const acceptedCreate = await request(app)
+        .post('/api/travaux')
+        .set('Authorization', `Bearer ${adminSession}`)
+        .send(payload(50000, true));
+      expect(acceptedCreate.status).toBe(201);
+      const workId = acceptedCreate.body.data.id;
+
+      const refusedUpdate = await request(app)
+        .put(`/api/works/${workId}`)
+        .set('Authorization', `Bearer ${adminSession}`)
+        .send(payload(60000, false));
+      expect(refusedUpdate.status).toBe(422);
+      expect(refusedUpdate.body.error.code).toBe('OWNER_APPROVAL_REQUIRED');
+
+      const acceptedUpdate = await request(app)
+        .put(`/api/works/${workId}`)
+        .set('Authorization', `Bearer ${adminSession}`)
+        .send(payload(60000, true));
+      expect(acceptedUpdate.status).toBe(200);
+
+      await setOwnerApprovalThreshold(0);
+      const refusedZero = await request(app)
+        .post('/api/travaux')
+        .set('Authorization', `Bearer ${adminSession}`)
+        .send(payload(1, false));
+      expect(refusedZero.status).toBe(422);
+      expect(refusedZero.body.error.code).toBe('OWNER_APPROVAL_REQUIRED');
+      expect(refusedZero.body.error.message).toContain('tous les travaux');
+    } finally {
+      await setOwnerApprovalThreshold(initial.rows[0]?.threshold ?? 0);
+    }
+  });
+
+  it('exclut la remise en état et ne déduit que les travaux du mois et de la propriété', async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const mainProperty = await client.query<{ id: number; owner_id: number }>(
+        'SELECT id, owner_id FROM properties WHERE code = $1',
+        [propertyCode],
+      );
+      const mainUnit = await client.query<{ id: number }>(
+        'SELECT id FROM units WHERE code = $1',
+        [unitCode],
+      );
+      const otherProperty = await client.query<{ id: number }>(
+        `INSERT INTO properties (code, owner_id, name, address, locality)
+         VALUES ($1, $2, 'QA autre propriété', 'QA adresse', 'QA')
+         RETURNING id`,
+        [`TEST-DISB-OTHER-PROP-${suffix}`, mainProperty.rows[0].owner_id],
+      );
+      const otherUnit = await client.query<{ id: number }>(
+        `INSERT INTO units (code, property_id, designation, unit_type, monthly_rent, status)
+         VALUES ($1, $2, 'QA autre logement', 'Appartement', 90000, 'VACANT')
+         RETURNING id`,
+        [`TEST-DISB-OTHER-UNIT-${suffix}`, otherProperty.rows[0].id],
+      );
+
+      await client.query(
+        `INSERT INTO works (unit_id, property_id, description, amount, work_date, status, is_make_good)
+         VALUES
+           ($1, $2, 'QA travaux ordinaires mars', 30000, '2036-03-10', 'TERMINE', FALSE),
+           ($1, $2, 'QA remise en état mars', 20000, '2036-03-11', 'TERMINE', TRUE),
+           ($1, $2, 'QA travaux ordinaires avril', 70000, '2036-04-10', 'TERMINE', FALSE),
+           ($3, $4, 'QA travaux autre propriété mars', 50000, '2036-03-12', 'TERMINE', FALSE)`,
+        [
+          mainUnit.rows[0].id,
+          mainProperty.rows[0].id,
+          otherUnit.rows[0].id,
+          otherProperty.rows[0].id,
+        ],
+      );
+
+      await ensureDisbursements(client, 2036, 3, [
+        mainProperty.rows[0].id,
+        otherProperty.rows[0].id,
+      ]);
+      const march = await client.query<{ property_id: number; work_amount: number }>(
+        `SELECT property_id, work_amount
+         FROM disbursements
+         WHERE year = 2036 AND month = 3 AND property_id = ANY($1::bigint[])
+         ORDER BY property_id`,
+        [[mainProperty.rows[0].id, otherProperty.rows[0].id]],
+      );
+      expect(march.rows).toEqual([
+        { property_id: mainProperty.rows[0].id, work_amount: 30000 },
+        { property_id: otherProperty.rows[0].id, work_amount: 50000 },
+      ]);
+
+      await ensureDisbursements(client, 2036, 4, [mainProperty.rows[0].id]);
+      const april = await client.query<{ work_amount: number }>(
+        `SELECT work_amount FROM disbursements
+         WHERE year = 2036 AND month = 4 AND property_id = $1`,
+        [mainProperty.rows[0].id],
+      );
+      expect(april.rows[0]?.work_amount).toBe(70000);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  });
+
+  it('révise le loyer sans toucher aux échéances générées et applique le nouveau loyer au renouvellement', async () => {
+    const app = createApp(pool);
+    const unitId = await createVacantUnit('revision', 100000);
+    const createdLease = await request(app)
+      .post('/api/leases')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({
+        tenantId,
+        unitId,
+        startDate: '2034-01-01',
+        endDate: '2034-12-31',
+        agreedRent: 100000,
+        depositMonths: 0,
+        depositAmount: 0,
+        advanceMonths: 0,
+        advanceAmount: 0,
+        entryFee: 0,
+      });
+    expect(createdLease.status).toBe(201);
+    const revisionLeaseId = createdLease.body.data.id;
+
+    const before = await pool.query<{ id: number; amount: number }>(
+      `SELECT id, amount FROM due_dates WHERE lease_id = $1 ORDER BY due_date, id`,
+      [revisionLeaseId],
+    );
+    expect(before.rows).toHaveLength(12);
+    expect(before.rows.every((row) => Number(row.amount) === 100000)).toBe(true);
+
+    const invalidDate = await request(app)
+      .post(`/api/baux/${revisionLeaseId}/revision`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({ nouveauLoyer: 120000, dateEffet: '2034-07-15', motif: 'Date invalide' });
+    expect(invalidDate.status).toBe(400);
+
+    const revised = await request(app)
+      .post(`/api/baux/${revisionLeaseId}/revision`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({ nouveauLoyer: 120000, dateEffet: '2034-07-01', motif: 'Révision QA' });
+    expect(revised.status).toBe(201);
+    expect(revised.body.data).toMatchObject({
+      bailId: revisionLeaseId,
+      ancienLoyer: 100000,
+      nouveauLoyer: 120000,
+      dateEffet: '2034-07-01',
+      motif: 'Révision QA',
+    });
+
+    const leaseAfterRevision = await pool.query<{ agreed_rent: number }>(
+      'SELECT agreed_rent FROM leases WHERE id = $1',
+      [revisionLeaseId],
+    );
+    expect(Number(leaseAfterRevision.rows[0].agreed_rent)).toBe(120000);
+
+    const afterRevision = await pool.query<{ id: number; amount: number }>(
+      `SELECT id, amount FROM due_dates WHERE lease_id = $1 ORDER BY due_date, id`,
+      [revisionLeaseId],
+    );
+    expect(afterRevision.rows).toEqual(before.rows);
+
+    const history = await pool.query(
+      `SELECT old_rent, new_rent, effective_date::text, reason
+       FROM lease_rent_revisions WHERE lease_id = $1`,
+      [revisionLeaseId],
+    );
+    expect(history.rows[0]).toMatchObject({
+      old_rent: 100000,
+      new_rent: 120000,
+      effective_date: '2034-07-01',
+      reason: 'Révision QA',
+    });
+
+    const revisionAudit = await pool.query(
+      `SELECT action FROM audit_log
+       WHERE entity = 'leases' AND entity_id = $1
+       ORDER BY id DESC LIMIT 1`,
+      [revisionLeaseId],
+    );
+    expect(revisionAudit.rows[0]?.action).toBe('REVISION');
+
+    const renewed = await request(app)
+      .post(`/api/leases/${revisionLeaseId}/renew`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({ endDate: '2035-12-31' });
+    expect(renewed.status).toBe(200);
+
+    const afterRenewal = await pool.query<{ year: number; amount: number }>(
+      `SELECT year, amount FROM due_dates WHERE lease_id = $1 ORDER BY due_date, id`,
+      [revisionLeaseId],
+    );
+    expect(afterRenewal.rows).toHaveLength(24);
+    const original = afterRenewal.rows.filter((row) => Number(row.year) === 2034);
+    const renewedDueDates = afterRenewal.rows.filter((row) => Number(row.year) === 2035);
+    expect(original.every((row) => Number(row.amount) === 100000)).toBe(true);
+    expect(renewedDueDates).toHaveLength(12);
+    expect(renewedDueDates.every((row) => Number(row.amount) === 120000)).toBe(true);
   });
 
   it('annule toute attribution si une écriture échoue au milieu de la transaction', async () => {
@@ -742,5 +1124,186 @@ describe('PostgreSQL integration on preuvileo_essais', () => {
       .set('Authorization', `Bearer ${agentSession}`)
       .send({ dateSortie: '2034-01-31' });
     expect(release.status).toBe(403);
+  });
+  it('gère les candidats et leur transformation avec le droit vacants', async () => {
+    const app = createApp(pool);
+    const unitId = await createVacantUnit('parcours-candidat', 75000);
+    const created = await request(app)
+      .post('/api/candidates')
+      .set('Authorization', `Bearer ${agentSession}`)
+      .send({
+        name: 'Parcours',
+        firstName: 'Candidat',
+        phone: '0700000001',
+        targetUnitId: unitId,
+        visitDate: '2033-01-02',
+        visitTime: '10:30',
+        contactChannel: 'WHATSAPP',
+      });
+    expect(created.status).toBe(201);
+    const candidateId = created.body.data.id;
+    expect(created.body.data.statutVisite).toBe('PLANIFIEE');
+    expect(created.body.data.logementViseId).toBe(unitId);
+
+    const listed = await request(app)
+      .get(`/api/candidates?logementViseId=${unitId}`)
+      .set('Authorization', `Bearer ${agentSession}`);
+    expect(listed.status).toBe(200);
+    expect(listed.body.data.some((item: { id: number }) => item.id === candidateId)).toBe(true);
+
+    const accepted = await request(app)
+      .patch(`/api/candidates/${candidateId}`)
+      .set('Authorization', `Bearer ${agentSession}`)
+      .send({ statutVisite: 'ACCEPTEE' });
+    expect(accepted.status).toBe(200);
+    expect(accepted.body.data.statutVisite).toBe('ACCEPTEE');
+
+    const fee = await request(app)
+      .post(`/api/candidates/${candidateId}/frais-visite`)
+      .set('Authorization', `Bearer ${agentSession}`)
+      .send({ montant: 5000, mode: 'ESPECES', date: '2033-01-02' });
+    expect(fee.status).toBe(201);
+    expect(fee.body.data.candidatId).toBe(candidateId);
+
+    const converted = await request(app)
+      .post(`/api/candidates/${candidateId}/transformation`)
+      .set('Authorization', `Bearer ${agentSession}`)
+      .send({
+        bail: {
+          dateEntree: '2033-02-01',
+          loyerConvenu: 75000,
+          moisCaution: 1,
+          montantCaution: 75000,
+          moisAvance: 0,
+          montantAvance: 0,
+          fraisEntree: 0,
+        },
+        modeVersementEntree: 'COMBINE',
+      });
+    expect(converted.status).toBe(201);
+    expect(converted.body.locataire.nom).toBe('Parcours');
+    const stored = await pool.query<{ converted: boolean; tenant_id: number }>(
+      'SELECT converted, tenant_id FROM candidates WHERE id = $1',
+      [candidateId],
+    );
+    expect(stored.rows[0].converted).toBe(true);
+    expect(Number(stored.rows[0].tenant_id)).toBe(converted.body.locataire.id);
+  });
+
+  it('gère les utilisateurs avec mot de passe temporaire et protège la directrice', async () => {
+    const app = createApp(pool);
+    const role = await pool.query<{ id: number; protected: boolean }>(
+      `SELECT id, protected FROM roles WHERE name = 'Agent'`,
+    );
+    const property = await pool.query<{ id: number }>(
+      'SELECT id FROM properties WHERE code = $1',
+      [propertyCode],
+    );
+    const identifier = `utilisateur.${suffix}`;
+    const created = await request(app)
+      .post('/api/users')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({
+        roleId: role.rows[0].id,
+        name: 'Nouveau',
+        firstName: 'Compte',
+        identifier,
+        allowedPropertyIds: [property.rows[0].id],
+        droitsPersonnalises: [{ module: 'VACANTS', level: 'LECTURE' }],
+      });
+    expect(created.status).toBe(201);
+    expect(typeof created.body.motDePasseTemporaire).toBe('string');
+    expect(created.body.motDePasseTemporaire.length).toBeGreaterThan(10);
+    expect(created.body.data.doitChangerMotDePasse).toBe(true);
+    expect(created.body.data.identifiant).toBe(identifier);
+    expect(created.body.data.proprietesAutorisees).toEqual([property.rows[0].id]);
+    const userId = created.body.data.id;
+
+    const updated = await request(app)
+      .patch(`/api/users/${userId}`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({ identifier: `${identifier}.modifie`, active: false });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.identifiant).toBe(`${identifier}.modifie`);
+    expect(updated.body.data.actif).toBe(false);
+
+    const audit = await request(app)
+      .get('/api/audit')
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(audit.status).toBe(200);
+    const entry = audit.body.data.find(
+      (item: { entity: string; entity_id: number; action: string }) =>
+        item.entity === 'users' && item.entity_id === userId && item.action === 'CREATION',
+    );
+    expect(entry).toBeTruthy();
+    const auditDetails = JSON.stringify(entry.details);
+    expect(auditDetails).not.toContain(created.body.motDePasseTemporaire);
+    expect(auditDetails).not.toMatch(/\$2[aby]\$/);
+
+    const listedBeforeDelete = await request(app)
+      .get('/api/users')
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(listedBeforeDelete.status).toBe(200);
+    expect(
+      listedBeforeDelete.body.data.some((item: { id: number }) => item.id === userId),
+    ).toBe(true);
+
+    const deleted = await request(app)
+      .delete(`/api/users/${userId}`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(deleted.status).toBe(204);
+
+    const listedAfterDelete = await request(app)
+      .get('/api/users')
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(listedAfterDelete.status).toBe(200);
+    expect(
+      listedAfterDelete.body.data.some((item: { id: number }) => item.id === userId),
+    ).toBe(false);
+
+    const deletionAudit = await request(app)
+      .get('/api/audit')
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(deletionAudit.status).toBe(200);
+    const deletionEntry = deletionAudit.body.data.find(
+      (item: { entity: string; entity_id: number; action: string }) =>
+        item.entity === 'users' && item.entity_id === userId && item.action === 'SUPPRESSION',
+    );
+    expect(deletionEntry).toBeTruthy();
+
+    const protectedDelete = await request(app)
+      .delete(`/api/users/${adminId}`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(protectedDelete.status).toBe(403);
+    expect(protectedDelete.body.error.code).toBe('PROTECTED_USER');
+
+    const forbidden = await request(app)
+      .get('/api/users')
+      .set('Authorization', `Bearer ${agentSession}`);
+    expect(forbidden.status).toBe(403);
+
+    const protectedUpdate = await request(app)
+      .patch(`/api/users/${adminId}`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({ active: false });
+    expect(protectedUpdate.status).toBe(403);
+    expect(protectedUpdate.body.error.code).toBe('PROTECTED_USER');
+
+    const protectedRole = await pool.query<{ id: number }>(
+      `SELECT id FROM roles WHERE protected = TRUE LIMIT 1`,
+    );
+    const rejected = await request(app)
+      .post('/api/users')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({
+        roleId: protectedRole.rows[0].id,
+        name: 'Directrice',
+        firstName: 'Bis',
+        identifier: `directrice.${suffix}`,
+        allowedPropertyIds: [],
+        droitsPersonnalises: [],
+      });
+    expect(rejected.status).toBe(422);
+    expect(rejected.body.error.code).toBe('PROTECTED_ROLE');
   });
 });

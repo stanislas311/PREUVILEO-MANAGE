@@ -10,6 +10,7 @@ import {
   digestToken,
   hashPassword,
   requireAuth,
+  requireDirectrice,
   requirePermission,
   verifyPassword,
 } from '../security/auth.js';
@@ -240,6 +241,7 @@ export function createAuthRouter(pool: DatabasePool): Router {
     '/reset-password',
     requireAuth(pool),
     requirePermission('ADMINISTRATION', 'MODIFICATION'),
+    requireDirectrice,
     async (request, response) => {
       const { userId, administratorPassword } = ResetPasswordSchema.parse(withAliases(request.body, {
         utilisateurId: 'userId',
@@ -278,7 +280,10 @@ export function createAuthRouter(pool: DatabasePool): Router {
           'REINITIALISATION_MOT_DE_PASSE',
           'users',
           target.id,
-          { identifier: target.first_name + ' ' + target.name },
+          {
+            avant: { identifiant: target.first_name + ' ' + target.name, doitChangerMotDePasse: false },
+            apres: { identifiant: target.first_name + ' ' + target.name, doitChangerMotDePasse: true, sessionsRevoquees: true },
+          },
         );
       });
       response.json({ motDePasseTemporaire: temporaryPassword });
@@ -289,6 +294,7 @@ export function createAuthRouter(pool: DatabasePool): Router {
     '/unlock',
     requireAuth(pool),
     requirePermission('ADMINISTRATION', 'MODIFICATION'),
+    requireDirectrice,
     async (request, response) => {
       const { userId, administratorPassword } = UnlockSchema.parse(withAliases(request.body, {
         utilisateurId: 'userId',

@@ -32,7 +32,7 @@ import { toast } from 'sonner';
 import { isApiConfigured } from '@/api/client';
 
 export const TenantDetailPage: React.FC = () => {
-  const { state, setActiveScreen, updateLocataire, addBail } = useAppStore();
+  const { state, setActiveScreen, updateLocataire, addBail, reviserLoyer } = useAppStore();
   const apiConfigured = isApiConfigured();
   const dateRef = state.config.dateReferenceSimulation;
   const dateParts = dateRef.split('-');
@@ -104,11 +104,15 @@ export const TenantDetailPage: React.FC = () => {
 
   const pieceIdentite = getConfigurationPieceIdentite(tenant.typeIdentite);
 
-  const handleApplyRentRevision = (nouveauLoyer: number, dateEffet: string, motif: string) => {
+  const handleApplyRentRevision = async (nouveauLoyer: number, dateEffet: string, motif: string) => {
     if (!bail) return;
-    bail.loyerConvenu = nouveauLoyer;
+    const result = await reviserLoyer(bail.id, { nouveauLoyer, dateEffet, motif });
+    if (!result.success) {
+      toast.error(result.message ?? 'La révision du loyer a échoué.');
+      return;
+    }
     toast.success(
-      `Loyer révisé à ${formatFCFA(nouveauLoyer)} à compter du ${dateEffet} (${motif}). Les échéances antérieures restent inchangées.`
+      `Loyer révisé à ${formatFCFA(nouveauLoyer)} à compter du ${dateEffet} (${motif}). Les échéances déjà générées restent inchangées.`
     );
   };
 
@@ -251,7 +255,7 @@ export const TenantDetailPage: React.FC = () => {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
-                  {!apiConfigured && (
+                  {verifierDroit(state.currentUser, 'LOCATAIRES', 'MODIFICATION') && (
                     <button
                       type="button"
                       onClick={() => setShowRentRevision(true)}
@@ -558,7 +562,7 @@ export const TenantDetailPage: React.FC = () => {
         />
       )}
 
-      {!apiConfigured && showRentRevision && bail && (
+      {showRentRevision && bail && (
         <RentRevisionModal
           isOpen={showRentRevision}
           onClose={() => setShowRentRevision(false)}

@@ -90,6 +90,7 @@ const chargerDonnees = async (): Promise<void> => {
     paymentActions.chargerPaiements(),
     paymentActions.chargerEcheances(),
     arrearsActions.chargerDossiersImpayes(),
+    accountingActions.chargerTravaux(),
   ]);
 };
 

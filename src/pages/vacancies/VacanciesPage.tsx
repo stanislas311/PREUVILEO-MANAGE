@@ -11,10 +11,11 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { formatFCFA } from '@/utils/currency';
 import { formatDateFR } from '@/utils/dateUtils';
-import type { Logement } from '@/types';
+import type { Candidat, Logement } from '@/types';
 import { getStatutLogementDerive } from '@/services/unitLifecycleService';
 import { estProprieteAutorisee } from '@/utils/permissions';
 import { isApiConfigured } from '@/api/client';
+import { UnitAttributionDrawer } from '@/components/modals/UnitAttributionDrawer';
 
 function daysVacant(dateLiberation: string | undefined, reference: string): number {
   if (!dateLiberation) return 0;
@@ -31,6 +32,8 @@ export const VacanciesPage: React.FC = () => {
     chargerProprietesEtLogements,
     chargerBaux,
     ajouterCandidat,
+    modifierStatutVisite,
+    encaisserFraisVisite,
   } = useAppStore();
   const [apiVacants, setApiVacants] = useState<Logement[]>([]);
   const [apiLoaded, setApiLoaded] = useState(false);
@@ -63,6 +66,10 @@ export const VacanciesPage: React.FC = () => {
   );
   const vacantUnits = isApiConfigured() ? apiVacants : [];
   const [showVisitForm, setShowVisitForm] = useState(false);
+  const [feeCandidate, setFeeCandidate] = useState<Candidat | null>(null);
+  const [feeAmount, setFeeAmount] = useState('5000');
+  const [feeMode, setFeeMode] = useState<'ESPECES' | 'MOBILE_MONEY'>('ESPECES');
+  const [attributionCandidat, setAttributionCandidat] = useState<Candidat | null>(null);
   const [candidate, setCandidate] = useState({
     nom: '',
     prenom: '',
@@ -110,6 +117,46 @@ export const VacanciesPage: React.FC = () => {
     setShowVisitForm(false);
   };
 
+  const unitLabelForCandidate = (candidat: Candidat): string => {
+    const unit = state.logements.find((item) => item.id === candidat.logementViseId);
+    return unit ? `${unit.designation}, ${unit.code}` : `Logement #${candidat.logementViseId}`;
+  };
+
+  const handleStatusChange = async (candidat: Candidat, statutVisite: Candidat['statutVisite']) => {
+    const result = await modifierStatutVisite(candidat.id, statutVisite);
+    if (result.success) {
+      toast.success('Le statut de la visite a été mis à jour.');
+    } else {
+      toast.error(result.message ?? 'La mise à jour du statut a échoué.');
+    }
+  };
+
+  const handleFeeSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!feeCandidate) return;
+    const montant = Number(feeAmount);
+    if (!Number.isSafeInteger(montant) || montant <= 0) {
+      toast.error('Le montant des frais de visite est invalide.');
+      return;
+    }
+    const result = await encaisserFraisVisite(feeCandidate.id, montant, feeMode);
+    if (result.success) {
+      toast.success('Les frais de visite ont été encaissés.');
+      setFeeCandidate(null);
+    } else {
+      toast.error(result.message ?? 'L’encaissement a échoué.');
+    }
+  };
+
+  const closeAttributionDrawer = (open: boolean) => {
+    if (open) return;
+    setAttributionCandidat(null);
+    if (isApiConfigured()) {
+      void chargerVacants()
+        .then(setApiVacants)
+        .catch(() => toast.error('Impossible de rafraîchir les logements vacants.'));
+    }
+  };
   const createVisit = async () => {
     const result = await ajouterCandidat(candidate);
     if (!result.success) {
@@ -216,6 +263,92 @@ export const VacanciesPage: React.FC = () => {
         )}
       </section>
 
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-[15px] font-semibold">Candidats</h2>
+          <span className="text-[12px] text-slate-500">Visites planifiées et suite du dossier</span>
+        </div>
+        {state.candidats.length ? (
+          <Card>
+            <CardContent className="overflow-x-auto p-0">
+              <table className="min-w-full text-left text-[12px]">
+                <thead className="bg-slate-50 text-slate-500 dark:bg-slate-800/60">
+                  <tr>
+                    <th className="px-3 py-2.5 font-medium">Candidat</th>
+                    <th className="px-3 py-2.5 font-medium">Logement</th>
+                    <th className="px-3 py-2.5 font-medium">Visite</th>
+                    <th className="px-3 py-2.5 font-medium">Statut</th>
+                    <th className="px-3 py-2.5 font-medium">Frais</th>
+                    <th className="px-3 py-2.5 font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.candidats.map((candidat) => {
+                    const fraisPayes = candidat.encaissementVisiteId != null;
+                    return (
+                      <tr key={candidat.id} className="border-t border-slate-100 dark:border-slate-800">
+                        <td className="px-3 py-2.5">
+                          <div className="font-medium">{candidat.prenom} {candidat.nom}</div>
+                          <div className="text-slate-500">{candidat.telephone}</div>
+                        </td>
+                        <td className="px-3 py-2.5">{unitLabelForCandidate(candidat)}</td>
+                        <td className="px-3 py-2.5">
+                          <div>{formatDateFR(candidat.dateVisite)}</div>
+                          <div className="text-slate-500">{candidat.heureVisite}</div>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <Select
+                            value={candidat.statutVisite}
+                            onChange={(event) => void handleStatusChange(candidat, event.target.value as Candidat['statutVisite'])}
+                            options={[
+                              { value: 'PLANIFIEE', label: 'Planifiée' },
+                              { value: 'EFFECTUEE', label: 'Effectuée' },
+                              { value: 'ACCEPTEE', label: 'Acceptée' },
+                              { value: 'ANNULEE', label: 'Annulée' },
+                            ]}
+                          />
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <span className={fraisPayes ? 'text-emerald-700' : 'text-slate-500'}>
+                            {fraisPayes ? 'Encaissés' : 'Non encaissés'}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={fraisPayes || candidat.statutVisite !== 'ACCEPTEE' || candidat.transformeEnLocataire}
+                              onClick={() => {
+                                setFeeAmount('5000');
+                                setFeeMode('ESPECES');
+                                setFeeCandidate(candidat);
+                              }}
+                            >
+                              {fraisPayes ? 'Frais encaissés' : 'Encaisser frais'}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              disabled={!fraisPayes || candidat.statutVisite !== 'ACCEPTEE' || candidat.transformeEnLocataire}
+                              onClick={() => setAttributionCandidat(candidat)}
+                            >
+                              {candidat.transformeEnLocataire ? 'Transformé' : 'Transformer'}
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card><CardContent className="p-5"><EmptyState title="Aucun candidat" description="Planifiez une visite pour suivre un candidat." /></CardContent></Card>
+        )}
+      </section>
+
       <Card>
         <CardHeader><CardTitle>État des logements</CardTitle></CardHeader>
         <CardContent className="space-y-2">
@@ -264,6 +397,47 @@ export const VacanciesPage: React.FC = () => {
           )}
         </form>
       </Modal>
+
+      <Modal
+        isOpen={Boolean(feeCandidate)}
+        onClose={() => setFeeCandidate(null)}
+        title="Encaisser les frais de visite"
+        subtitle={feeCandidate ? `${feeCandidate.prenom} ${feeCandidate.nom}, ${unitLabelForCandidate(feeCandidate)}` : undefined}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setFeeCandidate(null)}>Annuler</Button>
+            <Button variant="primary" type="submit" form="visit-fee-form">Encaisser</Button>
+          </>
+        }
+      >
+        <form id="visit-fee-form" onSubmit={handleFeeSubmit} className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label="Montant"
+            type="number"
+            min={1}
+            step={1}
+            value={feeAmount}
+            onChange={(event) => setFeeAmount(event.target.value)}
+            required
+          />
+          <Select
+            label="Mode"
+            value={feeMode}
+            onChange={(event) => setFeeMode(event.target.value as 'ESPECES' | 'MOBILE_MONEY')}
+            options={[
+              { value: 'ESPECES', label: 'Espèces' },
+              { value: 'MOBILE_MONEY', label: 'Mobile Money' },
+            ]}
+          />
+        </form>
+      </Modal>
+
+      <UnitAttributionDrawer
+        open={Boolean(attributionCandidat)}
+        onOpenChange={closeAttributionDrawer}
+        defaultLogementId={attributionCandidat?.logementViseId}
+        defaultCandidatId={attributionCandidat?.id}
+      />
 
     </div>
   );

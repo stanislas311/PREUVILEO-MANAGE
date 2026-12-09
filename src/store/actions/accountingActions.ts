@@ -20,8 +20,15 @@ import {
   genererVersementApi,
   validerVersementApi,
 } from '@/api/disbursements';
+import { chargerTravauxApi, creerTravauxApi, modifierTravauxApi } from '@/api/works';
 
 export function createAccountingActions(ctx: StoreContext) {
+  const chargerTravaux = async (): Promise<void> => {
+    if (!isApiConfigured()) return;
+    ctx.state.travaux = await chargerTravauxApi();
+    ctx.notify();
+  };
+
   const actualiserVersementsMois = async (mois: number, annee: number): Promise<Versement[]> => {
     if (isApiConfigured()) {
       ctx.state.versements = await chargerVersementsApi(mois, annee);
@@ -160,9 +167,22 @@ export function createAccountingActions(ctx: StoreContext) {
       : 'Accord du propriétaire requis pour tous les travaux.';
   };
 
-  const addTravaux = (
+  const addTravaux = async (
     data: Omit<Travaux, 'id'>
-  ): { success: boolean; message?: string; travaux?: Travaux } => {
+  ): Promise<{ success: boolean; message?: string; travaux?: Travaux }> => {
+    if (isApiConfigured()) {
+      try {
+        const t = await creerTravauxApi(data);
+        ctx.state.travaux = [...ctx.state.travaux, t];
+        ctx.notify();
+        return { success: true, travaux: t };
+      } catch (error) {
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'Enregistrement des travaux impossible.',
+        };
+      }
+    }
     const validation = validateWorkAllocation(data, ctx.state.baux);
     if (!validation.ok) return { success: false, message: validation.error };
     if (isMonthClosed(ctx.state.moisClotures, data.date)) {
@@ -184,10 +204,23 @@ export function createAccountingActions(ctx: StoreContext) {
     return { success: true, travaux: t };
   };
 
-  const updateTravaux = (
+  const updateTravaux = async (
     id: number,
     data: Omit<Travaux, 'id'>
-  ): { success: boolean; message?: string; travaux?: Travaux } => {
+  ): Promise<{ success: boolean; message?: string; travaux?: Travaux }> => {
+    if (isApiConfigured()) {
+      try {
+        const t = await modifierTravauxApi(id, data);
+        ctx.state.travaux = ctx.state.travaux.map((item) => (item.id === id ? t : item));
+        ctx.notify();
+        return { success: true, travaux: t };
+      } catch (error) {
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'Modification des travaux impossible.',
+        };
+      }
+    }
     const existing = ctx.state.travaux.find((t) => t.id === id);
     if (!existing) return { success: false, message: 'Ordre de travail introuvable.' };
     const validation = validateWorkAllocation(data, ctx.state.baux);
@@ -292,6 +325,7 @@ export function createAccountingActions(ctx: StoreContext) {
     genererVersementsMois,
     actualiserVersementsMois,
     validerVersement,
+    chargerTravaux,
     controlerAccordTravaux,
     addTravaux,
     updateTravaux,

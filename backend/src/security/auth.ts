@@ -135,6 +135,14 @@ export const requirePasswordChange: RequestHandler = (request, _response, next) 
   next();
 };
 
+export const requireDirectrice: RequestHandler = (request, _response, next) => {
+  if (!request.auth?.protectedRole) {
+    next(new ApiError(403, 'FORBIDDEN', 'Cette action est réservée à la directrice.'));
+    return;
+  }
+  next();
+};
+
 export async function audit(
   pool: Pool | PoolClient,
   userId: number,

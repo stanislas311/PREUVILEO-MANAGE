@@ -18,7 +18,6 @@ import {
 import ramiaIcon from '@/assets/logo/ramia-icon.png';
 import { cn } from '@/lib/utils';
 import { verifierDroit } from '@/utils/permissions';
-import { isApiConfigured } from '@/api/client';
 
 interface NavItem {
   id: string;
@@ -68,7 +67,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
   };
   const permittedNavItems = navItems.filter(
     (item) =>
-      (item.id !== 'works' || !isApiConfigured()) &&
       verifierDroit(state.currentUser, navPermissions[item.id], 'LECTURE')
   );
 

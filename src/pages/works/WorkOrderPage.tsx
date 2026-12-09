@@ -154,7 +154,7 @@ export const WorkOrderPage: React.FC = () => {
     return Object.keys(suivantes).length === 0;
   };
 
-  const enregistrer = (event: React.FormEvent) => {
+  const enregistrer = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!valider() || !logement || !propriete) return;
 
@@ -174,8 +174,8 @@ export const WorkOrderPage: React.FC = () => {
 
     const resultat =
       modeEdition && travailExistant
-        ? updateTravaux(travailExistant.id, donnees)
-        : addTravaux(donnees);
+        ? await updateTravaux(travailExistant.id, donnees)
+        : await addTravaux(donnees);
 
     if (!resultat.success) {
       toast.error(resultat.message ?? "Impossible d'enregistrer l'ordre de travail.");
@@ -494,7 +494,7 @@ export const WorkOrderPage: React.FC = () => {
         <Section
           icon={<Paperclip size={18} />}
           title="Justificatifs"
-          description="Références locales des devis, factures ou photos. Aucun fichier n'est téléversé."
+          description="Références des devis, factures ou photos. Aucun fichier n'est téléversé."
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1">

@@ -291,6 +291,18 @@ function formatMonthList(months: Array<{ month: number; year: number }>): string
     `${String(month).padStart(2, '0')}/${year}`).join(', ')}`;
 }
 
+function formatMoney(amount: number): string {
+  return String(Math.trunc(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
+function unitLabel(unit: Row): string {
+  const designation = String(unit.designation ?? '').trim();
+  const code = String(unit.code ?? '').trim();
+  if (!code) return designation;
+  if (!designation || designation === code) return code;
+  return `${designation} (${code})`;
+}
+
 function serializeLease(row: Row) {
   return {
     id: integer(row.id, 'bail'),
@@ -747,9 +759,9 @@ export async function assignUnit(
   const totalEntree = montantCaution + montantAvance + fraisEntree;
   const combined = modeVersement === 'COMBINE' && totalEntree > 0;
   const entryDetail = [
-    montantCaution > 0 ? `Caution ${bailInput.moisCaution} mois : ${montantCaution} FCFA` : null,
-    montantAvance > 0 ? `Avance ${bailInput.moisAvance} mois : ${montantAvance} FCFA` : null,
-    fraisEntree > 0 ? `Frais d'entrée : ${fraisEntree} FCFA` : null,
+    montantCaution > 0 ? `Caution ${bailInput.moisCaution} mois : ${formatMoney(montantCaution)} FCFA` : null,
+    montantAvance > 0 ? `Avance ${bailInput.moisAvance} mois : ${formatMoney(montantAvance)} FCFA` : null,
+    fraisEntree > 0 ? `Frais d'entrée : ${formatMoney(fraisEntree)} FCFA` : null,
   ].filter((item): item is string => item !== null);
   const entryCovered = [
     montantCaution > 0 ? `Caution ${bailInput.moisCaution} mois` : null,
@@ -767,22 +779,24 @@ export async function assignUnit(
     );
     const payment = rows[0];
     payments.push(payment);
-    const allocationResult = await allocateAdvance(
-      client,
-      leaseId,
-      Number(tenant.id),
-      Number(payment.id),
-      montantAvance,
-      bailInput.dateEntree,
-    );
-    allocations.push(...allocationResult.allocations);
-    advances.push(...allocationResult.advances);
+    if (montantAvance > 0) {
+      const allocationResult = await allocateAdvance(
+        client,
+        leaseId,
+        Number(tenant.id),
+        Number(payment.id),
+        montantAvance,
+        bailInput.dateEntree,
+      );
+      allocations.push(...allocationResult.allocations);
+      advances.push(...allocationResult.advances);
+    }
     const outstanding = await outstandingFor(client, leaseId);
     const covered = entryCovered.join(' + ');
     const custom = input.motifsQuittancesEntree?.combinee?.trim();
     const motif = custom
       ? `${custom} — ${entryDetail.join(' ; ')}`
-      : `${entryDetail.join(' ; ')}, ${unit.designation}, ${unit.code}`;
+      : `${entryDetail.join(' ; ')}, ${unitLabel(unit)}`;
     const receipt = await insertReceipt(client, {
       paymentId: Number(payment.id),
       lease,
@@ -814,8 +828,8 @@ export async function assignUnit(
         amount: montantCaution,
         coveredPeriod: covered,
         motif: custom
-          ? `${custom} — Caution : ${montantCaution} FCFA`
-          : `Caution : ${montantCaution} FCFA, ${unit.designation}, ${unit.code}`,
+          ? `${custom} — Caution : ${formatMoney(montantCaution)} FCFA`
+          : `Caution : ${formatMoney(montantCaution)} FCFA, ${unitLabel(unit)}`,
         advanceAmount: 0,
         outstanding,
         paidOn: bailInput.dateEntree,
@@ -852,8 +866,8 @@ export async function assignUnit(
         amount: montantAvance,
         coveredPeriod: covered,
         motif: custom
-          ? `${custom} — Avance : ${montantAvance} FCFA`
-          : `Avance : ${montantAvance} FCFA, ${covered}`,
+          ? `${custom} — Avance : ${formatMoney(montantAvance)} FCFA`
+          : `Avance : ${formatMoney(montantAvance)} FCFA, ${covered}`,
         advanceAmount: montantAvance,
         outstanding,
         paidOn: bailInput.dateEntree,
@@ -877,7 +891,7 @@ export async function assignUnit(
         lease,
         amount: fraisEntree,
         coveredPeriod: "Frais d'entrée",
-        motif: `Frais d'entrée : ${fraisEntree} FCFA, ${unit.designation}, ${unit.code}`,
+        motif: `Frais d'entrée : ${formatMoney(fraisEntree)} FCFA, ${unitLabel(unit)}`,
         advanceAmount: 0,
         outstanding,
         paidOn: bailInput.dateEntree,
@@ -1081,7 +1095,7 @@ export async function releaseUnit(
     echeanceIds: arrearsRows.map((row) => Number(row.id)),
   };
   const alerteImpayes = impayesSortie.existe
-    ? `${impayesSortie.nombreEcheances} échéance(s) impayée(s) pour un total de ${montantImpayes} FCFA subsiste(nt) à la sortie.`
+    ? `${impayesSortie.nombreEcheances} échéance(s) impayée(s) pour un total de ${formatMoney(montantImpayes)} FCFA subsiste(nt) à la sortie.`
     : undefined;
 
   const journal = await insertAudit(

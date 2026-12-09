@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -7,8 +7,8 @@ import { UserModalForm, type UserFormData } from '@/components/modals/UserModalF
 import { PropertyAssignmentModal } from '@/components/modals/PropertyAssignmentModal';
 import { TemporaryPasswordModal } from '@/components/modals/TemporaryPasswordModal';
 import { ExcelImportPanel } from '@/components/admin/ExcelImportPanel';
+import { useConfirmation } from '@/components/ui/confirmContext';
 import { verifierDroit } from '@/utils/permissions';
-import { isApiConfigured } from '@/api/client';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import {
@@ -25,11 +25,15 @@ type TemporaryAction =
 export const AdministrationPage: React.FC = () => {
   const {
     state,
+    chargerAdministration,
     addUser,
     updateUser,
     updateUserPropertiesScope,
+    debloquerUtilisateur,
     reinitialiserMotDePasse,
+    supprimerUtilisateur,
   } = useAppStore();
+  const requestConfirmation = useConfirmation();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('utilisateurs');
   const [showAddUser, setShowAddUser] = useState(false);
@@ -38,21 +42,55 @@ export const AdministrationPage: React.FC = () => {
   const [temporaryAction, setTemporaryAction] = useState<TemporaryAction | null>(null);
 
   const canModifyAdmin = verifierDroit(state.currentUser, 'ADMINISTRATION', 'MODIFICATION');
-  const peutAdministrer = canModifyAdmin && !isApiConfigured();
+  const peutAdministrer = canModifyAdmin;
 
-  const handleToggleActive = (user: Utilisateur) => {
+  useEffect(() => {
+    void chargerAdministration().catch((error: unknown) => {
+      toast.error(error instanceof Error ? error.message : 'Le chargement de l’administration a échoué.');
+    });
+  }, [chargerAdministration]);
+
+  const handleToggleActive = async (user: Utilisateur) => {
     if (user.role.protege) {
-      toast.error("Le compte de la directrice est protégé et ne peut pas être désactivé.");
+      toast.error('Le compte de la directrice est protégé et ne peut pas être désactivé.');
       return;
     }
-    updateUser(user.id, { actif: !user.actif });
+    const result = await updateUser(user.id, { actif: !user.actif });
+    if (result.success) {
+      toast.success(user.actif ? 'Le compte a été désactivé.' : 'Le compte a été activé.');
+    } else {
+      toast.error(result.message ?? 'La mise à jour du compte a échoué.');
+    }
   };
 
-  const handleUnlockUser = (user: Utilisateur) => {
-    updateUser(user.id, { bloque: false, echecsConnexion: 0 });
-    toast.success(`Le compte de ${user.prenom} ${user.nom} a été débloqué.`);
+  const handleDeleteUser = async (user: Utilisateur) => {
+    if (user.role.protege) {
+      toast.error('Le compte de la directrice est protégé et ne peut pas être supprimé.');
+      return;
+    }
+    const confirmed = await requestConfirmation({
+      title: 'Supprimer ce compte ?',
+      message: `Le compte de ${user.prenom} ${user.nom} ne pourra plus se connecter. L'historique de ses actions sera conservé.`,
+      confirmLabel: 'Supprimer',
+      cancelLabel: 'Annuler',
+    });
+    if (!confirmed) return;
+    const result = await supprimerUtilisateur(user.id);
+    if (result.success) {
+      toast.success('Le compte a été supprimé.');
+    } else {
+      toast.error(result.message ?? 'La suppression du compte a échoué.');
+    }
   };
 
+  const handleUnlockUser = async (user: Utilisateur) => {
+    const result = await debloquerUtilisateur(user.id);
+    if (result.success) {
+      toast.success(`Le compte de ${user.prenom} ${user.nom} a été débloqué.`);
+    } else {
+      toast.error(result.message ?? 'Le déblocage du compte a échoué.');
+    }
+  };
   const tabs: { id: AdminTab; label: string }[] = [
     { id: 'utilisateurs', label: `Comptes (${state.utilisateurs.length})` },
     { id: 'roles', label: 'Rôles & droits' },
@@ -218,6 +256,16 @@ export const AdministrationPage: React.FC = () => {
                               {u.actif ? 'Désactiver' : 'Activer'}
                             </Button>
                           )}
+                          {!u.role.protege && peutAdministrer && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 text-xs text-red-600"
+                              onClick={() => handleDeleteUser(u)}
+                            >
+                              Supprimer
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -260,7 +308,7 @@ export const AdministrationPage: React.FC = () => {
                     <td className="px-3 py-2.5 font-medium text-slate-900 dark:text-white">
                       {mod}
                     </td>
-                    <td className="px-3 py-2.5 font-medium text-emerald-700">✓ {dir}</td>
+                    <td className="px-3 py-2.5 font-medium text-emerald-700">Oui, {dir}</td>
                     <td className="px-3 py-2.5 text-[#0071D7]">{gest}</td>
                     <td className="px-3 py-2.5 text-slate-500">{cpt}</td>
                   </tr>
@@ -328,9 +376,14 @@ export const AdministrationPage: React.FC = () => {
         <UserModalForm
           isOpen={showAddUser}
           onClose={() => setShowAddUser(false)}
-          onSubmit={(data) => {
+          onSubmit={async (data) => {
             if (editingUser) {
-              updateUser(editingUser.id, data);
+              const result = await updateUser(editingUser.id, data);
+              if (result.success) {
+                toast.success('Le compte a été mis à jour.');
+              } else {
+                toast.error(result.message ?? 'La mise à jour du compte a échoué.');
+              }
               return;
             }
             setTemporaryAction({ mode: 'create', data });
@@ -373,7 +426,14 @@ export const AdministrationPage: React.FC = () => {
         <PropertyAssignmentModal
           isOpen={!!assignmentUser}
           onClose={() => setAssignmentUser(null)}
-          onSubmit={(userId, propIds) => updateUserPropertiesScope(userId, propIds)}
+          onSubmit={async (userId, propIds) => {
+            const result = await updateUserPropertiesScope(userId, propIds);
+            if (result.success) {
+              toast.success('Le périmètre du compte a été mis à jour.');
+            } else {
+              toast.error(result.message ?? 'La mise à jour du périmètre a échoué.');
+            }
+          }}
           user={assignmentUser}
           proprietes={state.proprietes}
         />

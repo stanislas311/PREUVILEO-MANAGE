@@ -396,3 +396,33 @@ export async function libererLogementApi(
   if (!result) throw new Error('Aucune réponse après la libération.');
   return result;
 }
+
+export async function convertirCandidatApi(
+  candidatId: number,
+  input: Omit<AttribuerLogementInput, 'logementId' | 'candidatId'>,
+): Promise<AttributionApiResult> {
+  const result = await apiRequest(
+    `/candidates/${candidatId}/transformation`,
+    decodeAttribution,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        locataireId: input.locataireId,
+        nouveauLocataire: input.nouveauLocataire
+          ? {
+              ...input.nouveauLocataire,
+              typeIdentite: input.nouveauLocataire.typeIdentite ?? 'CNI',
+              numeroIdentite: input.nouveauLocataire.numeroIdentite ?? '',
+            }
+          : undefined,
+        bail: input.bail,
+        modeVersementEntree: input.modeVersementEntree,
+        motifsQuittancesEntree: input.motifsQuittancesEntree,
+        fraisEntreeSplit: input.fraisEntreeSplit,
+        dureeMoisDefaut: input.dureeMoisDefaut,
+      }),
+    },
+  );
+  if (!result) throw new Error('Aucune rǸponse apr��s la transformation du candidat.');
+  return result;
+}

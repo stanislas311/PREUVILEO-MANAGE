@@ -95,6 +95,55 @@ export async function renouvelerBailApi(id: number, dateSortie: string): Promise
   });
 }
 
+export interface RevisionLoyer {
+  id: number;
+  bailId: number;
+  ancienLoyer: number;
+  nouveauLoyer: number;
+  dateEffet: string;
+  motif: string;
+  utilisateurId: number;
+  dateCreation: string;
+}
+
+function decodeRevision(value: unknown): RevisionLoyer {
+  if (
+    !isRecord(value)
+    || typeof value.dateEffet !== 'string'
+    || typeof value.motif !== 'string'
+  ) {
+    throw new Error('Données de révision de loyer API invalides.');
+  }
+  return {
+    id: integer(value.id, 'id révision'),
+    bailId: integer(value.bailId, 'id bail'),
+    ancienLoyer: integer(value.ancienLoyer, 'ancien loyer'),
+    nouveauLoyer: integer(value.nouveauLoyer, 'nouveau loyer'),
+    dateEffet: value.dateEffet.slice(0, 10),
+    motif: value.motif,
+    utilisateurId: integer(value.utilisateurId, 'id utilisateur'),
+    dateCreation: String(value.dateCreation ?? ''),
+  };
+}
+
+export async function reviserLoyerApi(
+  id: number,
+  input: { nouveauLoyer: number; dateEffet: string; motif: string },
+): Promise<RevisionLoyer> {
+  const revision = await apiRequest(
+    `/leases/${id}/revision`,
+    (payload) => {
+      if (!isRecord(payload) || !('data' in payload)) {
+        throw new Error('Réponse de révision de loyer API invalide.');
+      }
+      return decodeRevision(payload.data);
+    },
+    { method: 'POST', body: JSON.stringify(input) },
+  );
+  if (!revision) throw new Error('Aucune révision de loyer retournée.');
+  return revision;
+}
+
 export async function cloturerBailApi(id: number, dateSortie?: string): Promise<void> {
   await apiRequest(`/leases/${id}/close`, () => undefined, {
     method: 'POST',

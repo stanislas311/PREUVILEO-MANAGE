@@ -83,6 +83,14 @@ const LeaseSchema = z.object({
   advanceAmount: z.number().int().nonnegative(),
   entryFee: z.number().int().nonnegative(),
 });
+const LeaseRevisionSchema = z.object({
+  nouveauLoyer: z.number().int().positive(),
+  dateEffet: z.iso.date().refine(
+    (value) => value.endsWith('-01'),
+    'La date d’effet doit être le premier jour du mois.',
+  ),
+  motif: z.string().trim().min(1).max(500),
+});
 const AssignmentTenantSchema = z.object({
   nom: z.string().trim().min(1).max(160),
   prenom: z.string().trim().min(1).max(160),
@@ -185,6 +193,16 @@ async function paymentDayFor(client: DatabaseClient): Promise<number> {
   );
   const day = Number(rows[0]?.day);
   return Number.isInteger(day) && day >= 1 && day <= 28 ? day : 10;
+}
+
+function dateOnly(value: unknown): string {
+  if (value instanceof Date) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, '0');
+    const day = String(value.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  return String(value ?? '').slice(0, 10);
 }
 
 async function insertRentDueDates(
@@ -530,8 +548,8 @@ export function createCoreRouter(pool: DatabasePool): Router {
       }
       if (lease.status !== 'ACTIF') throw new ApiError(409, 'LEASE_NOT_ACTIVE', 'Seul un bail actif peut être renouvelé.');
       const start = lease.end_date
-        ? new Date(`${lease.end_date}T00:00:00.000Z`)
-        : new Date(`${lease.start_date}T00:00:00.000Z`);
+        ? new Date(`${dateOnly(lease.end_date)}T00:00:00.000Z`)
+        : new Date(`${dateOnly(lease.start_date)}T00:00:00.000Z`);
       start.setUTCDate(start.getUTCDate() + 1);
       const renewalStart = start.toISOString().slice(0, 10);
       if (endDate <= renewalStart) throw new ApiError(400, 'INVALID_DATE_RANGE', 'La nouvelle échéance doit être postérieure au bail actuel.');
@@ -542,6 +560,77 @@ export function createCoreRouter(pool: DatabasePool): Router {
       return { id: leaseId, endDate };
     });
     response.json({ data: result });
+  });
+
+  router.post(['/leases/:id/revision', '/baux/:id/revision'], requirePermission('LOCATAIRES', 'MODIFICATION'), async (request, response) => {
+    const leaseId = z.coerce.number().int().positive().parse(request.params.id);
+    const input = LeaseRevisionSchema.parse(request.body);
+    const revision = await withTransaction(pool, async (client) => {
+      const { rows } = await client.query<{
+        id: number;
+        property_id: number;
+        start_date: string;
+        agreed_rent: number;
+        status: string;
+      }>(
+        `SELECT l.id, l.start_date, l.agreed_rent, l.status, u.property_id
+         FROM leases l JOIN units u ON u.id = l.unit_id
+         WHERE l.id = $1 FOR UPDATE OF l`,
+        [leaseId],
+      );
+      const lease = rows[0];
+      if (!lease) throw new ApiError(404, 'NOT_FOUND', 'Bail introuvable.');
+      if (!withinPropertyScope(request.auth!, lease.property_id)) {
+        throw new ApiError(403, 'FORBIDDEN', 'Ce bail est hors du périmètre autorisé.');
+      }
+      if (lease.status !== 'ACTIF') throw new ApiError(409, 'LEASE_NOT_ACTIVE', 'Seul un bail actif peut être révisé.');
+      if (input.dateEffet < dateOnly(lease.start_date)) {
+        throw new ApiError(400, 'INVALID_DATE_RANGE', 'La date d’effet précède le début du bail.');
+      }
+      const oldRent = Number(lease.agreed_rent);
+      await client.query('UPDATE leases SET agreed_rent = $1 WHERE id = $2', [input.nouveauLoyer, leaseId]);
+      const { rows: created } = await client.query<{
+        id: number;
+        lease_id: number;
+        old_rent: number;
+        new_rent: number;
+        effective_date: string;
+        reason: string;
+        revised_by: number;
+        created_at: string | Date;
+      }>(
+        `INSERT INTO lease_rent_revisions
+         (lease_id, old_rent, new_rent, effective_date, reason, revised_by)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+        [leaseId, oldRent, input.nouveauLoyer, input.dateEffet, input.motif, request.auth!.userId],
+      );
+      await audit(
+        client,
+        request.auth!.userId,
+        `${request.auth!.firstName} ${request.auth!.name}`,
+        'REVISION',
+        'leases',
+        leaseId,
+        {
+          ancienLoyer: oldRent,
+          nouveauLoyer: input.nouveauLoyer,
+          dateEffet: input.dateEffet,
+          motif: input.motif,
+        },
+      );
+      const row = created[0];
+      return {
+        id: Number(row.id),
+        bailId: Number(row.lease_id),
+        ancienLoyer: Number(row.old_rent),
+        nouveauLoyer: Number(row.new_rent),
+        dateEffet: dateOnly(row.effective_date),
+        motif: row.reason,
+        utilisateurId: Number(row.revised_by),
+        dateCreation: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
+      };
+    });
+    response.status(201).json({ data: revision });
   });
 
   router.post(['/leases/:id/close', '/baux/:id/cloture'], requirePermission('LOCATAIRES', 'MODIFICATION'), async (request, response) => {

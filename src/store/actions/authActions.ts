@@ -1,4 +1,4 @@
-import type { ConfigurationApp, DroitFonction, Role, Utilisateur } from '@/types';
+import type { ConfigurationApp, Utilisateur } from '@/types';
 import { normalizeTheme } from '@/config/appConfig';
 import {
   validerNouveauMotDePasse,
@@ -16,6 +16,18 @@ import {
   ouvrirSessionApi,
   type ApiSessionUser,
 } from '@/api/auth';
+import {
+  chargerJournalApi,
+  chargerRolesApi,
+  chargerUtilisateursApi,
+  creerUtilisateurApi,
+  debloquerUtilisateurApi,
+  modifierUtilisateurApi,
+  reinitialiserMotDePasseApi,
+  supprimerUtilisateurApi,
+  type UtilisateurInput,
+  type UtilisateurUpdate,
+} from '@/api/admin';
 import {
   chargerApparenceApi,
   chargerSettingsSnapshotApi,
@@ -165,37 +177,99 @@ export function createAuthActions(ctx: StoreContext) {
     return { ok: false, message: 'La vérification du mot de passe administrateur est indisponible pour le moment.' };
   };
 
+  const remplacerUtilisateur = (utilisateur: Utilisateur) => {
+    ctx.state.utilisateurs = ctx.state.utilisateurs.map((item) =>
+      item.id === utilisateur.id ? utilisateur : item
+    );
+  };
+
+  const chargerAdministration = async (): Promise<void> => {
+    if (!isApiConfigured()) return;
+    const [utilisateurs, roles, journal] = await Promise.all([
+      chargerUtilisateursApi(),
+      chargerRolesApi(),
+      chargerJournalApi(),
+    ]);
+    ctx.state.utilisateurs = utilisateurs;
+    ctx.state.roles = roles;
+    ctx.state.journal = journal;
+    ctx.notify();
+  };
+
   const addUser = async (
-    input: {
-      identifiant: string;
-      nom: string;
-      prenom: string;
-      role: Role;
-      questionSecrete?: string;
-      reponseSecrete?: string;
-      proprietesAutorisees?: number[];
-      droitsPersonnalises?: DroitFonction[];
-    },
+    input: UtilisateurInput,
     motDePasseDirectrice: string
   ): Promise<
     | { success: true; user: Utilisateur; motDePasseTemporaire: string }
     | { success: false; message: string }
   > => {
-    void input;
-    void motDePasseDirectrice;
-    return { success: false, message: 'La création des utilisateurs est indisponible pour le moment.' };
+    if (!isApiConfigured()) {
+      return { success: false, message: 'La création des utilisateurs est indisponible pour le moment.' };
+    }
+    try {
+      const result = await creerUtilisateurApi(input, motDePasseDirectrice);
+      ctx.state.utilisateurs = [...ctx.state.utilisateurs, result.utilisateur];
+      ctx.notify();
+      return {
+        success: true,
+        user: result.utilisateur,
+        motDePasseTemporaire: result.motDePasseTemporaire,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'La création de l’utilisateur a échoué.',
+      };
+    }
   };
 
-  const updateUser = (id: number, modifs: Partial<Utilisateur>) => {
-    void id;
-    void modifs;
-    throw new Error('La modification des utilisateurs est indisponible pour le moment.');
+  const updateUser = async (
+    id: number,
+    modifs: UtilisateurUpdate
+  ): Promise<{ success: boolean; message?: string; user?: Utilisateur }> => {
+    if (!isApiConfigured()) {
+      return { success: false, message: 'La modification des utilisateurs est indisponible pour le moment.' };
+    }
+    try {
+      const utilisateur = await modifierUtilisateurApi(id, modifs);
+      remplacerUtilisateur(utilisateur);
+      ctx.notify();
+      return { success: true, user: utilisateur };
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'La modification de l’utilisateur a échoué.',
+      };
+    }
   };
 
-  const updateUserPropertiesScope = (userId: number, proprietesAutorisees: number[]) => {
-    void userId;
-    void proprietesAutorisees;
-    throw new Error('La modification des périmètres utilisateurs est indisponible pour le moment.');
+  const updateUserPropertiesScope = async (
+    userId: number,
+    proprietesAutorisees: number[]
+  ): Promise<{ success: boolean; message?: string; user?: Utilisateur }> => {
+    if (!isApiConfigured()) {
+      return { success: false, message: 'La modification des périmètres utilisateurs est indisponible pour le moment.' };
+    }
+    return updateUser(userId, { proprietesAutorisees });
+  };
+
+  const debloquerUtilisateur = async (
+    userId: number
+  ): Promise<{ success: boolean; message?: string; user?: Utilisateur }> => {
+    if (!isApiConfigured()) {
+      return { success: false, message: 'Le déblocage des utilisateurs est indisponible pour le moment.' };
+    }
+    try {
+      const utilisateur = await debloquerUtilisateurApi(userId);
+      remplacerUtilisateur(utilisateur);
+      ctx.notify();
+      return { success: true, user: utilisateur };
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Le déblocage du compte a échoué.',
+      };
+    }
   };
 
   const reinitialiserMotDePasse = async (
@@ -205,9 +279,40 @@ export function createAuthActions(ctx: StoreContext) {
     | { success: true; motDePasseTemporaire: string }
     | { success: false; message: string }
   > => {
-    void userId;
-    void motDePasseDirectrice;
-    return { success: false, message: 'La réinitialisation de mot de passe est indisponible pour le moment.' };
+    if (!isApiConfigured()) {
+      return { success: false, message: 'La réinitialisation de mot de passe est indisponible pour le moment.' };
+    }
+    try {
+      const motDePasseTemporaire = await reinitialiserMotDePasseApi(
+        userId,
+        motDePasseDirectrice
+      );
+      return { success: true, motDePasseTemporaire };
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'La réinitialisation a échoué.',
+      };
+    }
+  };
+
+  const supprimerUtilisateur = async (
+    userId: number
+  ): Promise<{ success: boolean; message?: string }> => {
+    if (!isApiConfigured()) {
+      return { success: false, message: 'La suppression des utilisateurs est indisponible pour le moment.' };
+    }
+    try {
+      await supprimerUtilisateurApi(userId);
+      ctx.state.utilisateurs = ctx.state.utilisateurs.filter((item) => item.id !== userId);
+      ctx.notify();
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'La suppression du compte a échoué.',
+      };
+    }
   };
 
   const changerMotDePasse = async (
@@ -330,10 +435,13 @@ export function createAuthActions(ctx: StoreContext) {
     lockSession,
     unlockSession,
     verifierMotDePasseDirectrice,
+    chargerAdministration,
     addUser,
     updateUser,
     updateUserPropertiesScope,
+    debloquerUtilisateur,
     reinitialiserMotDePasse,
+    supprimerUtilisateur,
     changerMotDePasse,
     chargerConfig,
     enregistrerConfig,

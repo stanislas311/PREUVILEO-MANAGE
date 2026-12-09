@@ -278,11 +278,11 @@ paths:
         $ref: '#/components/requestBodies/UserCreate'
       responses:
         '201':
-          description: Utilisateur créé.
+          description: Utilisateur crǸǸ avec un mot de passe temporaire.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                $ref: '#/components/schemas/UserCreated'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -328,7 +328,7 @@ paths:
         $ref: '#/components/requestBodies/UserUpdate'
       responses:
         '200':
-          description: Utilisateur modifié.
+          description: Utilisateur modifiǸ.
           content:
             application/json:
               schema:
@@ -343,6 +343,23 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    delete:
+      tags: [Administration]
+      operationId: deleteUser
+      summary: Supprimer un utilisateur
+      description: Le compte est retiré de la liste et ne peut plus se connecter. L'historique de ses actions est conservé. Le compte directrice ne peut pas être supprimé.
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      responses:
+        '204':
+          description: Utilisateur supprimé.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/UnexpectedError'
   /roles:
@@ -426,6 +443,32 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /audit:
+    get:
+      tags: [Administration]
+      operationId: getAuditLog
+      summary: Consulter le journal d'audit
+      description: Retourne les cent dernières opérations sensibles, de la plus récente à la plus ancienne.
+      x-required-permission: ADMINISTRATION:LECTURE
+      responses:
+        '200':
+          description: Journal d'audit.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditLogEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         default:
           $ref: '#/components/responses/UnexpectedError'
   /proprietaires:
@@ -1278,6 +1321,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Lease'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /baux/{bailId}/revision:
+    post:
+      tags: [Locataires et baux]
+      operationId: reviseLeaseRent
+      summary: Réviser le loyer d'un bail
+      description: >-
+        Met à jour le loyer convenu du bail et conserve l'historique. Aucune
+        échéance déjà générée n'est modifiée; le nouveau loyer ne s'appliquera
+        qu'aux échéances créées lors d'un prochain renouvellement.
+      x-required-permission: LOCATAIRES:MODIFICATION
+      parameters:
+        - $ref: '#/components/parameters/BailId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaseRentRevisionInput'
+      responses:
+        '201':
+          description: Loyer révisé et historique enregistré.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/LeaseRentRevision'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2806,6 +2892,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PublicSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         default:
           $ref: '#/components/responses/UnexpectedError'
   /settings/logo:
@@ -3658,6 +3746,27 @@ components:
           uniqueItems: true
           items:
             $ref: '#/components/schemas/Permission'
+    AuditLogEntry:
+      type: object
+      required: [id, user_id, user_name, occurred_at, action, entity, entity_id, details]
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        user_name:
+          type: string
+        occurred_at:
+          $ref: '#/components/schemas/DateTime'
+        action:
+          type: string
+        entity:
+          type: string
+        entity_id:
+          type: integer
+        details:
+          type: object
+          additionalProperties: true
     User:
       type: object
       required: [id, nom, prenom, identifiant, role, actif, echecsConnexion, bloque]
@@ -3691,9 +3800,18 @@ components:
           type: array
           items:
             type: integer
+    UserCreated:
+      type: object
+      required: [data, motDePasseTemporaire]
+      properties:
+        data:
+          $ref: '#/components/schemas/User'
+        motDePasseTemporaire:
+          type: string
+          description: Mot de passe temporaire à communiquer une seule fois. Un changement est exigé à la première connexion.
     UserCreateInput:
       type: object
-      required: [nom, prenom, identifiant, motDePasseInitial, roleId]
+      required: [nom, prenom, identifiant, roleId]
       properties:
         nom:
           type: string
@@ -3704,8 +3822,9 @@ components:
         identifiant:
           type: string
           minLength: 1
-        motDePasseInitial:
-          $ref: '#/components/schemas/Password'
+        motDePasseAdministrateur:
+          type: string
+          description: Mot de passe de la directrice, si une confirmation est demandée.
         roleId:
           type: integer
           minimum: 1
@@ -3715,6 +3834,10 @@ components:
           items:
             type: integer
             minimum: 1
+        droitsPersonnalises:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
     UserUpdateInput:
       type: object
       minProperties: 1
@@ -3723,6 +3846,9 @@ components:
           type: string
         prenom:
           type: string
+        identifiant:
+          type: string
+          minLength: 1
         roleId:
           type: integer
           minimum: 1
@@ -4277,6 +4403,41 @@ components:
           minimum: 0
         montantAvance:
           $ref: '#/components/schemas/NonNegativeMoney'
+    LeaseRentRevisionInput:
+      type: object
+      required: [nouveauLoyer, dateEffet, motif]
+      properties:
+        nouveauLoyer:
+          $ref: '#/components/schemas/PositiveMoney'
+        dateEffet:
+          allOf:
+            - $ref: '#/components/schemas/Date'
+          description: Premier jour d'un mois (AAAA-MM-01), sans prorata.
+        motif:
+          type: string
+          minLength: 1
+          maxLength: 500
+    LeaseRentRevision:
+      type: object
+      required: [id, bailId, ancienLoyer, nouveauLoyer, dateEffet, motif, utilisateurId, dateCreation]
+      properties:
+        id:
+          type: integer
+        bailId:
+          type: integer
+        ancienLoyer:
+          $ref: '#/components/schemas/PositiveMoney'
+        nouveauLoyer:
+          $ref: '#/components/schemas/PositiveMoney'
+        dateEffet:
+          $ref: '#/components/schemas/Date'
+        motif:
+          type: string
+        utilisateurId:
+          type: integer
+        dateCreation:
+          type: string
+          format: date-time
     LeaseAssignmentTerms:
       type: object
       required: [dateEntree, loyerConvenu, moisCaution, moisAvance]

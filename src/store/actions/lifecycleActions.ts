@@ -9,13 +9,14 @@ import {
 } from '@/services/unitLifecycleService';
 import type { StoreContext } from '../storeContext';
 import { isApiConfigured } from '@/api/client';
-import { attribuerLogementApi, libererLogementApi } from '@/api/unitLifecycle';
+import { attribuerLogementApi, convertirCandidatApi, libererLogementApi } from '@/api/unitLifecycle';
 import { chargerEcheancesApi } from '@/api/dueDates';
 import {
   chargerBauxApi,
   cloturerBailApi,
   creerBailApi,
   renouvelerBailApi,
+  reviserLoyerApi,
 } from '@/api/leases';
 import { toast } from 'sonner';
 
@@ -74,11 +75,11 @@ export function createLifecycleActions(ctx: StoreContext) {
       : 'Système';
     if (isApiConfigured()) {
       try {
-        const result = await attribuerLogementApi({
-          ...input,
-          utilisateurId,
-          utilisateurNom,
-        });
+        const payload = { ...input, utilisateurId, utilisateurNom };
+        const { candidatId, ...reste } = payload;
+        const result = candidatId
+          ? await convertirCandidatApi(candidatId, reste)
+          : await attribuerLogementApi(payload);
         ctx.state.baux = mergeById(ctx.state.baux, [result.bail]);
         ctx.state.logements = mergeById(ctx.state.logements, [result.logement]);
         ctx.state.locataires = mergeById(ctx.state.locataires, [result.locataire]);
@@ -291,6 +292,51 @@ export function createLifecycleActions(ctx: StoreContext) {
     await chargerBaux();
   };
 
+  const reviserLoyer = async (
+    id: number,
+    input: { nouveauLoyer: number; dateEffet: string; motif: string }
+  ): Promise<{ success: boolean; message?: string }> => {
+    if (!Number.isSafeInteger(input.nouveauLoyer) || input.nouveauLoyer <= 0) {
+      return { success: false, message: 'Le nouveau loyer doit être un montant positif.' };
+    }
+    if (!/^\d{4}-\d{2}-01$/.test(input.dateEffet)) {
+      return { success: false, message: 'La date d’effet doit être le premier jour du mois.' };
+    }
+    if (!input.motif.trim()) {
+      return { success: false, message: 'Le motif de la révision est obligatoire.' };
+    }
+    if (isApiConfigured()) {
+      try {
+        const revision = await reviserLoyerApi(id, input);
+        ctx.state.baux = ctx.state.baux.map((bail) =>
+          bail.id === id ? { ...bail, loyerConvenu: revision.nouveauLoyer } : bail
+        );
+        ctx.notify();
+        return { success: true };
+      } catch (error) {
+        return {
+          success: false,
+          message: error instanceof Error ? error.message : 'La révision du loyer a échoué.',
+        };
+      }
+    }
+    const bail = ctx.state.baux.find((item) => item.id === id);
+    if (!bail) return { success: false, message: 'Bail introuvable.' };
+    if (bail.statut !== 'ACTIF') return { success: false, message: 'Seul un bail actif peut être révisé.' };
+    const ancienLoyer = bail.loyerConvenu;
+    ctx.state.baux = ctx.state.baux.map((item) =>
+      item.id === id ? { ...item, loyerConvenu: input.nouveauLoyer } : item
+    );
+    ctx.logAction(
+      'Révision loyer',
+      'Bail',
+      id,
+      `Ancien ${ancienLoyer} FCFA, nouveau ${input.nouveauLoyer} FCFA, effet ${input.dateEffet}, motif ${input.motif.trim()}`
+    );
+    ctx.notify();
+    return { success: true };
+  };
+
   const cloturerBail = async (id: number, dateSortie?: string) => {
     await cloturerBailApi(id, dateSortie);
     await chargerBaux();
@@ -328,6 +374,7 @@ export function createLifecycleActions(ctx: StoreContext) {
     addBail,
     chargerBaux,
     renouvelerBail,
+    reviserLoyer,
     cloturerBail,
     ensureMonthOpen,
   };
