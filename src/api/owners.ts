@@ -85,6 +85,45 @@ export async function creerProprietaireApi(
   return response;
 }
 
+function decodeMandat(row: Record<string, unknown>, label: string): Mandat {
+  if (
+    !Number.isSafeInteger(Number(row.id))
+    || !Number.isSafeInteger(Number(row.owner_id))
+    || !Number.isSafeInteger(Number(row.property_id))
+  ) {
+    throw new Error(`Réponse ${label} du mandat API invalide.`);
+  }
+  return {
+    id: Number(row.id),
+    proprietaireId: Number(row.owner_id),
+    proprieteId: Number(row.property_id),
+    dateDebut: String(row.start_date).slice(0, 10),
+    dureeMois: Number(row.duration_months),
+    dateFin: String(row.end_date).slice(0, 10),
+    tauxCommission: Number(row.commission_percent),
+    actif: Boolean(row.active ?? true),
+  };
+}
+
+export async function chargerMandatsApi(): Promise<Mandat[]> {
+  const response = await apiRequest(
+    '/mandates',
+    (payload) => {
+      if (typeof payload !== 'object' || payload === null || !Array.isArray((payload as { data?: unknown }).data)) {
+        throw new Error('Réponse de liste des mandats API invalide.');
+      }
+      return (payload as { data: unknown[] }).data.map((row) => {
+        if (typeof row !== 'object' || row === null) {
+          throw new Error('Réponse de liste des mandats API invalide.');
+        }
+        return decodeMandat(row as Record<string, unknown>, 'de liste');
+      });
+    },
+  );
+  if (!response) throw new Error('Aucune réponse de la liste des mandats API.');
+  return response;
+}
+
 export async function creerMandatApi(input: Omit<Mandat, 'id' | 'actif'>): Promise<Mandat> {
   if (!Number.isSafeInteger(input.tauxCommission)) {
     throw new Error('L’API accepte uniquement un taux de commission entier.');
@@ -95,24 +134,11 @@ export async function creerMandatApi(input: Omit<Mandat, 'id' | 'actif'>): Promi
       if (typeof payload !== 'object' || payload === null || !('data' in payload)) {
         throw new Error('Réponse de création du mandat API invalide.');
       }
-      const row = (payload as { data: Record<string, unknown> }).data;
-      if (
-        !Number.isSafeInteger(Number(row.id))
-        || !Number.isSafeInteger(Number(row.owner_id))
-        || !Number.isSafeInteger(Number(row.property_id))
-      ) {
+      const row = (payload as { data: unknown }).data;
+      if (typeof row !== 'object' || row === null) {
         throw new Error('Réponse de création du mandat API invalide.');
       }
-      return {
-        id: Number(row.id),
-        proprietaireId: Number(row.owner_id),
-        proprieteId: Number(row.property_id),
-        dateDebut: String(row.start_date),
-        dureeMois: Number(row.duration_months),
-        dateFin: String(row.end_date),
-        tauxCommission: Number(row.commission_percent),
-        actif: Boolean(row.active ?? true),
-      };
+      return decodeMandat(row as Record<string, unknown>, 'de création');
     },
     {
       method: 'POST',

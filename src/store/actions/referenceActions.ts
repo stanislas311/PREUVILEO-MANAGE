@@ -1,7 +1,7 @@
 import type { Logement, Locataire, Mandat, Proprietaire, Propriete } from '@/types';
 import type { StoreContext } from '../storeContext';
 import { isApiConfigured } from '@/api/client';
-import { chargerProprietairesApi, creerMandatApi, creerProprietaireApi } from '@/api/owners';
+import { chargerMandatsApi, chargerProprietairesApi, creerMandatApi, creerProprietaireApi } from '@/api/owners';
 import { creerLogementApi } from '@/api/properties';
 import { chargerLocatairesApi, creerLocataireApi } from '@/api/tenants';
 
@@ -53,6 +53,12 @@ export function createReferenceActions(ctx: StoreContext) {
       p.id === id ? { ...p, archive: true } : p
     );
     ctx.logAction('Archivage propriétaire', 'Proprietaire', id, `Archivage logique`);
+    ctx.notify();
+  };
+
+  const chargerMandats = async () => {
+    if (!isApiConfigured()) return;
+    ctx.state.mandats = await chargerMandatsApi();
     ctx.notify();
   };
 
@@ -156,6 +162,7 @@ export function createReferenceActions(ctx: StoreContext) {
     updateProprietaire,
     archiveProprietaire,
     addMandat,
+    chargerMandats,
     addPropriete,
     addLogement,
     addLocataire,

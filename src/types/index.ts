@@ -6,6 +6,7 @@ export * from './payment';
 export * from './deposit';
 export * from './disbursement';
 export * from './work';
+export * from './files';
 export * from './arrears';
 export * from './vacancy';
 export * from './audit';

@@ -84,6 +84,7 @@ const chargerDonnees = async (): Promise<void> => {
   await Promise.allSettled([
     authActions.chargerConfig(),
     referenceActions.chargerProprietaires(),
+    referenceActions.chargerMandats(),
     propertyActions.chargerProprietesEtLogements(),
     referenceActions.chargerLocataires(),
     lifecycleActions.chargerBaux(),

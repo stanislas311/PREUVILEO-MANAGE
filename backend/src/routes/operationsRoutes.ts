@@ -81,6 +81,12 @@ const CandidateSchema = z.object({
   visitTime: z.string().regex(/^\d{2}:\d{2}$/),
   contactChannel: z.enum(['APPEL', 'WHATSAPP']),
 });
+const MandateListSchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  pageSize: z.coerce.number().int().positive().max(100).default(50),
+  proprietaireId: z.coerce.number().int().positive().optional(),
+  proprieteId: z.coerce.number().int().positive().optional(),
+});
 const CandidateListSchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(100).default(50),
@@ -247,6 +253,39 @@ export function createOperationsRouter(pool: DatabasePool): Router {
       return rows[0];
     });
     response.status(201).json({ data: created });
+  });
+
+  router.get(['/mandates', '/mandats'], requirePermission('PROPRIETAIRES', 'LECTURE'), async (request, response) => {
+    const query = MandateListSchema.parse(request.query);
+    const conditions = [
+      '(cardinality($1::bigint[]) = 0 OR m.property_id = ANY($1::bigint[]))',
+    ];
+    const values: unknown[] = [request.auth!.allowedPropertyIds];
+    if (query.proprietaireId !== undefined) {
+      values.push(query.proprietaireId);
+      conditions.push(`m.owner_id = $${values.length}`);
+    }
+    if (query.proprieteId !== undefined) {
+      values.push(query.proprieteId);
+      conditions.push(`m.property_id = $${values.length}`);
+    }
+    const count = await pool.query<{ total: number }>(
+      `SELECT count(*)::int AS total FROM mandates m WHERE ${conditions.join(' AND ')}`,
+      values,
+    );
+    const { rows } = await pool.query(
+      `SELECT m.* FROM mandates m
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY m.start_date DESC, m.id DESC
+       LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+      [...values, query.pageSize, (query.page - 1) * query.pageSize],
+    );
+    response.json({
+      data: rows,
+      page: query.page,
+      pageSize: query.pageSize,
+      total: count.rows[0]?.total ?? 0,
+    });
   });
 
   router.get('/vacants', requirePermission('VACANTS', 'LECTURE'), async (request, response) => {

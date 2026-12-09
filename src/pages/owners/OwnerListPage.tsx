@@ -4,10 +4,12 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/card';
 import { OwnerModalForm } from '@/components/modals/OwnerModalForm';
 import { PropertyDrawer } from '@/components/modals/PropertyDrawer';
+import { MandatFormModal } from '@/components/modals/MandatFormModal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Search, Plus, Building2, Phone, ChevronRight } from 'lucide-react';
 import { verifierDroit } from '@/utils/permissions';
 import { isApiConfigured } from '@/api/client';
+import type { Mandat } from '@/types';
 import { toast } from 'sonner';
 
 export const OwnerListPage: React.FC = () => {
@@ -15,8 +17,10 @@ export const OwnerListPage: React.FC = () => {
     state,
     setActiveScreen,
     addProprietaire,
+    addMandat,
     chargerProprietaires,
     chargerProprietesEtLogements,
+    chargerMandats,
   } = useAppStore();
 
   const [search, setSearch] = useState('');
@@ -29,10 +33,19 @@ export const OwnerListPage: React.FC = () => {
 
   const [showAddOwner, setShowAddOwner] = useState(false);
   const [showAddProperty, setShowAddProperty] = useState(false);
+  const [mandatContext, setMandatContext] = useState<{
+    proprieteId: number;
+    proprietaireId: number;
+    mandat: Mandat | null;
+  } | null>(null);
 
   useEffect(() => {
     if (!isApiConfigured()) return;
-    void Promise.all([chargerProprietaires(), chargerProprietesEtLogements()])
+    void Promise.all([
+      chargerProprietaires(),
+      chargerProprietesEtLogements(),
+      chargerMandats(),
+    ])
       .then(() => setLoadError(null))
       .catch(() => {
         const message = 'Impossible de charger les propriétaires et propriétés.';
@@ -40,7 +53,7 @@ export const OwnerListPage: React.FC = () => {
         toast.error(message);
       })
       .finally(() => setIsLoading(false));
-  }, [chargerProprietaires, chargerProprietesEtLogements]);
+  }, [chargerProprietaires, chargerProprietesEtLogements, chargerMandats]);
 
   const peutModifierProprietaires = verifierDroit(
     state.currentUser,
@@ -246,7 +259,43 @@ export const OwnerListPage: React.FC = () => {
                       </td>
 
                       <td className="px-5 py-3.5 text-[12px] text-slate-500">
-                        {owner.estRamiaGroup ? 'Patrimoine propre' : 'Non renseigné'}
+                        {owner.estRamiaGroup ? (
+                          'Patrimoine propre'
+                        ) : properties.length === 0 ? (
+                          'Aucune propriété'
+                        ) : (
+                          <div className="flex flex-col items-start gap-1.5">
+                            {properties.map((propriete) => {
+                              const mandat = state.mandats.find(
+                                (m) => m.proprieteId === propriete.id && m.actif
+                              ) ?? null;
+                              return (
+                                <div key={propriete.id} className="flex flex-wrap items-center gap-1.5">
+                                  <span>
+                                    {propriete.nom} : {mandat
+                                      ? `mandat #${mandat.id} · ${mandat.tauxCommission} %`
+                                      : 'aucun mandat'}
+                                  </span>
+                                  {peutModifierProprietaires && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setMandatContext({
+                                          proprieteId: propriete.id,
+                                          proprietaireId: owner.id,
+                                          mandat,
+                                        })
+                                      }
+                                      className="font-medium text-[#0071D7] hover:underline dark:text-[#7DC4FB]"
+                                    >
+                                      {mandat ? 'Gérer le contrat' : 'Créer le mandat'}
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </td>
 
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
@@ -312,6 +361,21 @@ export const OwnerListPage: React.FC = () => {
           onRequestNewOwner={() => {
             setShowAddOwner(true);
           }}
+        />
+      )}
+
+      {mandatContext && (
+        <MandatFormModal
+          isOpen
+          onClose={() => setMandatContext(null)}
+          onSubmit={async (data) => addMandat(data)}
+          proprietaires={state.proprietaires}
+          proprietes={state.proprietes.filter(
+            (p) => p.proprietaireId === mandatContext.proprietaireId
+          )}
+          defaultProprieteId={mandatContext.proprieteId}
+          mandat={mandatContext.mandat}
+          canModify={peutModifierProprietaires}
         />
       )}
 

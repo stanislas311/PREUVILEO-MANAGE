@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -7,17 +7,27 @@ import { Select } from '@/components/ui/Select';
 import { accordProprietaireRequis } from '@/services/lot3AccountingService';
 import { formatFCFA } from '@/utils/currency';
 import { cn } from '@/lib/utils';
-import type { Travaux } from '@/types';
+import { isApiConfigured } from '@/api/client';
+import {
+  ajouterJustificatifsTravauxApi,
+  listerJustificatifsTravauxApi,
+  supprimerJustificatifTravauxApi,
+  telechargerFichierApi,
+} from '@/api/files';
+import { verifierDroit } from '@/utils/permissions';
+import type { DocumentTravaux, Travaux } from '@/types';
 import {
   ArrowLeft,
   Building2,
   CalendarDays,
   ChevronRight,
   Coins,
+  Download,
   Paperclip,
   Plus,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Wrench,
   X,
 } from 'lucide-react';
@@ -56,7 +66,31 @@ export const WorkOrderPage: React.FC = () => {
     travailExistant?.justificatifs ?? []
   );
   const [justificatifSaisi, setJustificatifSaisi] = useState('');
+  const [fichiers, setFichiers] = useState<File[]>([]);
+  const [documents, setDocuments] = useState<DocumentTravaux[]>([]);
+  const [envoiDocuments, setEnvoiDocuments] = useState(false);
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
+  const peutModifierTravaux = verifierDroit(state.currentUser, 'TRAVAUX', 'MODIFICATION');
+
+  useEffect(() => {
+    if (!isApiConfigured() || !travailExistant) {
+      setDocuments([]);
+      return;
+    }
+    let annule = false;
+    void listerJustificatifsTravauxApi(travailExistant.id)
+      .then((items) => {
+        if (!annule) setDocuments(items);
+      })
+      .catch((error: unknown) => {
+        if (!annule) {
+          toast.error(error instanceof Error ? error.message : 'Impossible de charger les justificatifs.');
+        }
+      });
+    return () => {
+      annule = true;
+    };
+  }, [travailExistant?.id]);
 
   const unites = state.logements.filter((logement) => logement.proprieteId === proprieteId);
   const logement = unites.find((item) => item.id === logementId) ?? unites[0];
@@ -114,9 +148,36 @@ export const WorkOrderPage: React.FC = () => {
   };
 
   const ajouterJustificatifsFichiers = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const fichiers = Array.from(event.target.files ?? []);
-    fichiers.forEach((fichier) => ajouterJustificatif(fichier.name));
+    const selection = Array.from(event.target.files ?? []);
+    if (selection.length) {
+      setFichiers((precedent) => {
+        const cle = (f: File) => `${f.name}:${f.size}:${f.lastModified}`;
+        const existants = new Set(precedent.map(cle));
+        return [...precedent, ...selection.filter((f) => !existants.has(cle(f)))];
+      });
+      setErreurs((precedent) => ({ ...precedent, justificatifs: '' }));
+    }
     event.target.value = '';
+  };
+
+  const telechargerDocument = async (document: DocumentTravaux) => {
+    try {
+      await telechargerFichierApi(document.url, document.nomFichier);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Impossible de télécharger le justificatif.');
+    }
+  };
+
+  const supprimerDocument = async (document: DocumentTravaux) => {
+    if (!travailExistant || !peutModifierTravaux) return;
+    if (!window.confirm(`Supprimer le justificatif « ${document.nomFichier} » ?`)) return;
+    try {
+      await supprimerJustificatifTravauxApi(travailExistant.id, document.id);
+      setDocuments((precedent) => precedent.filter((item) => item.id !== document.id));
+      toast.success('Justificatif supprimé.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Impossible de supprimer le justificatif.');
+    }
   };
 
   const ajouterJustificatifSaisi = () => {
@@ -147,7 +208,7 @@ export const WorkOrderPage: React.FC = () => {
           ? `L'accord du propriétaire est obligatoire dès ${formatFCFA(seuilAccord)}.`
           : "L'accord du propriétaire est obligatoire pour tous les travaux.";
     }
-    if (justificatifs.length === 0) {
+    if (justificatifs.length === 0 && fichiers.length === 0) {
       suivantes.justificatifs = 'Ajoutez au moins un justificatif (devis, facture ou photo).';
     }
     setErreurs(suivantes);
@@ -177,9 +238,27 @@ export const WorkOrderPage: React.FC = () => {
         ? await updateTravaux(travailExistant.id, donnees)
         : await addTravaux(donnees);
 
-    if (!resultat.success) {
+    if (!resultat.success || !resultat.travaux) {
       toast.error(resultat.message ?? "Impossible d'enregistrer l'ordre de travail.");
       return;
+    }
+
+    if (isApiConfigured() && fichiers.length > 0) {
+      setEnvoiDocuments(true);
+      try {
+        await ajouterJustificatifsTravauxApi(resultat.travaux.id, fichiers);
+        setFichiers([]);
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? `Travaux enregistrés, mais justificatifs non envoyés : ${error.message}`
+            : 'Travaux enregistrés, mais justificatifs non envoyés.'
+        );
+        setEnvoiDocuments(false);
+        return;
+      } finally {
+        setEnvoiDocuments(false);
+      }
     }
 
     toast.success(
@@ -494,7 +573,7 @@ export const WorkOrderPage: React.FC = () => {
         <Section
           icon={<Paperclip size={18} />}
           title="Justificatifs"
-          description="Références des devis, factures ou photos. Aucun fichier n'est téléversé."
+          description="Références saisies et fichiers joints (devis, facture ou photo)."
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1">
@@ -532,11 +611,83 @@ export const WorkOrderPage: React.FC = () => {
                 id="travaux-fichiers"
                 type="file"
                 multiple
+                accept=".pdf,.docx,image/jpeg,image/png"
                 className="sr-only"
                 onChange={ajouterJustificatifsFichiers}
               />
             </div>
           </div>
+
+          {fichiers.length > 0 && (
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {fichiers.map((fichier) => (
+                <li
+                  key={`${fichier.name}:${fichier.size}:${fichier.lastModified}`}
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-[12px] text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
+                >
+                  <Paperclip size={12} className="shrink-0" />
+                  <span className="truncate">{fichier.name}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFichiers((precedent) =>
+                        precedent.filter(
+                          (item) =>
+                            `${item.name}:${item.size}:${item.lastModified}` !==
+                            `${fichier.name}:${fichier.size}:${fichier.lastModified}`
+                        )
+                      )
+                    }
+                    className="ml-0.5 rounded p-0.5 text-emerald-600 transition-colors hover:bg-emerald-100 hover:text-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-900"
+                    aria-label={`Retirer ${fichier.name}`}
+                  >
+                    <X size={12} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {documents.length > 0 && (
+            <ul className="mt-4 flex flex-col gap-2">
+              {documents.map((document) => (
+                <li
+                  key={document.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-[12px] dark:border-slate-700"
+                >
+                  <span className="min-w-0 truncate font-medium text-slate-700 dark:text-slate-200">
+                    {document.nomFichier}
+                    {document.taille ? (
+                      <span className="ml-1 font-normal text-slate-400">
+                        ({Math.ceil(document.taille / 1024)} Ko)
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      iconLeft={<Download size={13} />}
+                      onClick={() => telechargerDocument(document)}
+                    >
+                      Télécharger
+                    </Button>
+                    {peutModifierTravaux && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-red-600 hover:text-red-700"
+                        iconLeft={<Trash2 size={13} />}
+                        onClick={() => supprimerDocument(document)}
+                      >
+                        Supprimer
+                      </Button>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
 
           {justificatifs.length > 0 ? (
             <ul className="mt-4 flex flex-wrap gap-2">
@@ -558,11 +709,11 @@ export const WorkOrderPage: React.FC = () => {
                 </li>
               ))}
             </ul>
-          ) : (
+          ) : fichiers.length === 0 && documents.length === 0 ? (
             <p className="mt-3 rounded-lg border border-dashed border-slate-200 px-3 py-2 text-[12px] text-slate-500 dark:border-slate-700 dark:text-slate-400">
               Aucun justificatif ajouté.
             </p>
-          )}
+          ) : null}
           {erreurs.justificatifs && (
             <p className="mt-1.5 text-[12px] font-medium text-red-600 dark:text-red-400">
               {erreurs.justificatifs}
@@ -574,7 +725,7 @@ export const WorkOrderPage: React.FC = () => {
           <Button variant="outline" size="lg" onClick={annuler} type="button">
             Annuler
           </Button>
-          <Button variant="accent" size="lg" type="submit">
+          <Button variant="accent" size="lg" type="submit" loading={envoiDocuments}>
             {modeEdition ? 'Enregistrer les modifications' : 'Enregistrer'}
           </Button>
         </div>

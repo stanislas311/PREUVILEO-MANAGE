@@ -28,6 +28,9 @@ import { EtatDesLieux } from '@/types';
 import { travauxImputesSurCaution } from '@/services/lot3AccountingService';
 import { verifierDroit } from '@/utils/permissions';
 import { getConfigurationPieceIdentite } from '@/services/identityDocumentService';
+import { DocumentPanel } from '@/components/documents/DocumentPanel';
+import { TenantIdentityDocuments } from '@/components/tenants/TenantIdentityDocuments';
+import { InspectionsPanel } from '@/components/tenants/InspectionsPanel';
 import { toast } from 'sonner';
 import { isApiConfigured } from '@/api/client';
 
@@ -129,12 +132,11 @@ export const TenantDetailPage: React.FC = () => {
 
   const tabs = [
     { id: 'echeances' as const, label: `Échéances (${echeances.length})` },
-    ...(!apiConfigured
-      ? [
-          { id: 'etats_lieux' as const, label: `États des lieux (${inspections.length})` },
-          { id: 'documents' as const, label: 'Documents' },
-        ]
-      : []),
+    {
+      id: 'etats_lieux' as const,
+      label: apiConfigured ? 'États des lieux' : `États des lieux (${inspections.length})`,
+    },
+    { id: 'documents' as const, label: 'Documents' },
   ];
 
   return (
@@ -465,90 +467,138 @@ export const TenantDetailPage: React.FC = () => {
           )}
 
           {activeTab === 'etats_lieux' && (
-            <section className="rentila-card p-5">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="rentila-section-title">États des lieux</h3>
-                {bail && logement && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    iconLeft={<Camera size={15} />}
-                    onClick={() => setShowInspection(true)}
-                  >
-                    Nouvel EDL
-                  </Button>
-                )}
-              </div>
-              <div className="space-y-3">
-                {inspections.map((edl) => (
-                  <div
-                    key={edl.id}
-                    className="rounded-xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/40"
-                  >
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[14px] font-semibold text-slate-900 dark:text-white">
-                          {edl.type === 'ENTREE' ? "Entrée" : 'Sortie'}
+            apiConfigured ? (
+              bail ? (
+                <InspectionsPanel
+                  bailId={bail.id}
+                  canModify={verifierDroit(state.currentUser, 'LOCATAIRES', 'MODIFICATION')}
+                  logementDesignation={logement?.designation ?? ''}
+                  locataireNom={`${tenant.nom} ${tenant.prenom}`}
+                />
+              ) : (
+                <section className="rentila-card p-5">
+                  <h3 className="rentila-section-title">États des lieux</h3>
+                  <p className="mt-2 text-[13px] text-slate-400">
+                    Aucun contrat actif, l’état des lieux sera disponible dès la création du bail.
+                  </p>
+                </section>
+              )
+            ) : (
+              <section className="rentila-card p-5">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="rentila-section-title">États des lieux</h3>
+                  {bail && logement && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      iconLeft={<Camera size={15} />}
+                      onClick={() => setShowInspection(true)}
+                    >
+                      Nouvel EDL
+                    </Button>
+                  )}
+                </div>
+                <div className="space-y-3">
+                  {inspections.map((edl) => (
+                    <div
+                      key={edl.id}
+                      className="rounded-xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/40"
+                    >
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[14px] font-semibold text-slate-900 dark:text-white">
+                            {edl.type === 'ENTREE' ? "Entrée" : 'Sortie'}
+                          </span>
+                          <Badge variant="actif">Le {formatDateFR(edl.date)}</Badge>
+                        </div>
+                        <span className="text-[12px] font-medium text-[#0071D7]">
+                          Contradictoire signé
                         </span>
-                        <Badge variant="actif">Le {formatDateFR(edl.date)}</Badge>
                       </div>
-                      <span className="text-[12px] font-medium text-[#0071D7]">
-                        Contradictoire signé
-                      </span>
+                      <p className="text-[13px] text-slate-600 dark:text-slate-300">
+                        {edl.observations}
+                      </p>
                     </div>
-                    <p className="text-[13px] text-slate-600 dark:text-slate-300">
-                      {edl.observations}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </section>
+                  ))}
+                </div>
+              </section>
+            )
           )}
 
           {activeTab === 'documents' && (
-            <section className="rentila-card p-5">
-              <h3 className="rentila-section-title mb-4">Pièces & contrats</h3>
-              <div className="space-y-2.5">
-                {[
-                  {
-                    icon: <FileText size={18} className="text-[#0071D7]" />,
-                    title: 'Contrat de bail',
-                    meta: bail?.dateEntree ? `Signé le ${bail.dateEntree}` : 'Date non renseignée',
-                  },
-                  {
-                    icon: <Shield size={18} className="text-[#0071D7]" />,
-                    title: `Pièce d'identité (${pieceIdentite.label})`,
-                    meta: [
-                      `N° ${tenant.numeroIdentite}`,
-                      tenant.dateExpirationPiece
-                        ? `Expire le ${formatDateFR(tenant.dateExpirationPiece)}`
-                        : null,
-                      tenant.dateDelivrancePiece
-                        ? `Délivrée le ${formatDateFR(tenant.dateDelivrancePiece)}`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(', '),
-                  },
-                ].map((doc) => (
-                  <div
-                    key={doc.title}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-3.5 py-3 dark:border-slate-800"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      {doc.icon}
-                      <div>
-                        <div className="text-[13px] font-medium text-slate-900 dark:text-white">
-                          {doc.title}
-                        </div>
-                        <div className="text-[11px] text-slate-400">{doc.meta}</div>
-                      </div>
-                    </div>
-                    <span className="text-[12px] font-medium text-[#0071D7]">Archivé</span>
-                  </div>
-                ))}
+            apiConfigured ? (
+              <div className="flex flex-col gap-4">
+                <TenantIdentityDocuments
+                  locataireId={tenant.id}
+                  typeInitial={tenant.typeIdentite}
+                  canModify={verifierDroit(state.currentUser, 'LOCATAIRES', 'MODIFICATION')}
+                />
+                {bail ? (
+                  <DocumentPanel
+                    cible={{ bailId: bail.id }}
+                    title="Contrats du locataire"
+                    description={`Bail du ${formatDateFR(bail.dateEntree)}. Les anciennes versions restent consultables.`}
+                    categories={[
+                      { value: 'BAIL', label: 'Contrat de bail' },
+                      { value: 'AVENANT', label: 'Avenant au bail' },
+                      { value: 'AUTRE', label: 'Autre document du bail' },
+                    ]}
+                    canModify={verifierDroit(state.currentUser, 'LOCATAIRES', 'MODIFICATION')}
+                  />
+                ) : (
+                  <section className="rentila-card p-5">
+                    <h3 className="rentila-section-title">Contrats du locataire</h3>
+                    <p className="mt-2 text-[13px] text-slate-400">
+                      Aucun contrat actif, les pièces du bail seront disponibles après sa création.
+                    </p>
+                  </section>
+                )}
               </div>
-            </section>
+            ) : (
+              <section className="rentila-card p-5">
+                <h3 className="rentila-section-title mb-4">Pièces & contrats</h3>
+                <div className="space-y-2.5">
+                  {[
+                    {
+                      icon: <FileText size={18} className="text-[#0071D7]" />,
+                      title: 'Contrat de bail',
+                      meta: bail?.dateEntree ? `Signé le ${bail.dateEntree}` : 'Date non renseignée',
+                    },
+                    {
+                      icon: <Shield size={18} className="text-[#0071D7]" />,
+                      title: `Pièce d'identité (${pieceIdentite.label})`,
+                      meta: [
+                        `N° ${tenant.numeroIdentite}`,
+                        tenant.dateExpirationPiece
+                          ? `Expire le ${formatDateFR(tenant.dateExpirationPiece)}`
+                          : null,
+                        tenant.dateDelivrancePiece
+                          ? `Délivrée le ${formatDateFR(tenant.dateDelivrancePiece)}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(', '),
+                    },
+                  ].map((doc) => (
+                    <div
+                      key={doc.title}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-3.5 py-3 dark:border-slate-800"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        {doc.icon}
+                        <div>
+                          <div className="text-[13px] font-medium text-slate-900 dark:text-white">
+                            {doc.title}
+                          </div>
+                          <div className="text-[11px] text-slate-400">{doc.meta}</div>
+                        </div>
+                      </div>
+                      <span className="text-[12px] font-medium text-[#0071D7]">Archivé</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )
           )}
         </div>
       </div>

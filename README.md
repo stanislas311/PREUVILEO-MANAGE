@@ -94,7 +94,7 @@ Une partie du code, des tests et de la documentation a été produite avec l'ass
 
 - Le front fonctionne uniquement en mode API : sans `VITE_API_URL`, il affiche « API non configurée » et aucun état métier local n’est utilisé. L’authentification et une partie des modules sont branchés ; consulter [`docs/Front_API.md`](./docs/Front_API.md) pour les limites module par module.
 - Le serveur Express/PostgreSQL fournit les routes et migrations décrites par le contrat API; les migrations et scénarios nécessitant PostgreSQL doivent être exécutés avec un rôle de base configuré.
-- Les fichiers justificatifs de travaux et de procédure sont des références locales saisies, pas des fichiers téléversés vers un stockage central.
+- Les photos, pièces d’identité, états des lieux, justificatifs de travaux et documents versionnés sont téléversés et stockés sur le disque du serveur (pas encore sur un stockage objet externe). Les anciennes références textuelles restent affichées à côté des fichiers joints.
 - Les relances sont proposées/copier-coller; aucun SMS, WhatsApp ou courriel n'est envoyé automatiquement.
 - La réinitialisation/déverrouillage de mot de passe n’est pas exposée dans l’interface en mode API. Le compte de démonstration et son mot de passe ne constituent pas une configuration de production.
 - La restauration reconnaît le format courant `PREUVILEO_BACKUP_V1`; la migration de sauvegardes historiques n'est pas garantie.

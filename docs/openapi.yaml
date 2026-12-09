@@ -38,6 +38,8 @@ tags:
     description: Relevés propriétaires, versements et clôtures mensuelles.
   - name: Travaux
     description: Travaux, justificatifs et imputations financières.
+  - name: Documents et fichiers
+    description: Photos de propriété, pièces d'identité, états des lieux, justificatifs de travaux et documents versionnés.
   - name: Impayés
     description: Retards, dossiers de recouvrement, étapes et issues.
   - name: Vacants et candidats
@@ -818,9 +820,13 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/PropertyPhoto'
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PropertyPhoto'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -833,7 +839,7 @@ paths:
       tags: [Propriétés et logements]
       operationId: addPropertyPhoto
       summary: Ajouter une photo à une propriété
-      description: Le stockage réel est à définir en phase C; le contrat accepte le contenu binaire.
+      description: Le fichier est vérifié par signature réelle (JPEG, PNG ou WebP, 5 Mo maximum) puis stocké sur disque.
       x-required-permission: LOGEMENTS:MODIFICATION
       requestBody:
         required: true
@@ -856,7 +862,11 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PropertyPhoto'
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PropertyPhoto'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -881,6 +891,35 @@ paths:
         required: true
         schema:
           type: string
+    get:
+      tags: [Propriétés et logements]
+      operationId: downloadPropertyPhoto
+      summary: Télécharger une photo
+      x-required-permission: LOGEMENTS:LECTURE
+      responses:
+        '200':
+          description: Contenu binaire de la photo.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
     delete:
       tags: [Propriétés et logements]
       operationId: deletePropertyPhoto
@@ -889,6 +928,44 @@ paths:
       responses:
         '204':
           description: Photo supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /proprietes/{proprieteId}/photos/{photoId}/couverture:
+    parameters:
+      - $ref: '#/components/parameters/ProprieteId'
+      - name: photoId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [Propriétés et logements]
+      operationId: setPropertyCoverPhoto
+      summary: Définir la photo de couverture
+      x-required-permission: LOGEMENTS:MODIFICATION
+      responses:
+        '200':
+          description: Photo de couverture mise à jour.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [id, estCouverture]
+                    properties:
+                      id:
+                        type: string
+                      estCouverture:
+                        type: boolean
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -911,9 +988,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [idsOrdonnes]
+              required: [ids]
               properties:
-                idsOrdonnes:
+                ids:
                   type: array
                   items:
                     type: string
@@ -923,9 +1000,13 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/PropertyPhoto'
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PropertyPhoto'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1422,28 +1503,121 @@ paths:
         default:
           $ref: '#/components/responses/UnexpectedError'
   /baux/{bailId}/etats-des-lieux:
+    parameters:
+      - $ref: '#/components/parameters/BailId'
+    get:
+      tags: [Locataires et baux]
+      operationId: listInspections
+      summary: Lister les états des lieux d'un bail
+      x-required-permission: LOCATAIRES:LECTURE
+      responses:
+        '200':
+          description: États des lieux avec leurs photos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Inspection'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
     post:
       tags: [Locataires et baux]
       operationId: createInspection
-      summary: Enregistrer un état des lieux
+      summary: Enregistrer un état des lieux avec photos
       x-required-permission: LOCATAIRES:MODIFICATION
-      parameters:
-        - $ref: '#/components/parameters/BailId'
       requestBody:
         required: true
         content:
-          application/json:
+          multipart/form-data:
             schema:
-              $ref: '#/components/schemas/InspectionInput'
+              type: object
+              required: [type, date, observations]
+              properties:
+                type:
+                  type: string
+                  enum: [ENTREE, SORTIE]
+                date:
+                  $ref: '#/components/schemas/Date'
+                observations:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+                photos:
+                  type: array
+                  maxItems: 10
+                  items:
+                    type: string
+                    format: binary
       responses:
         '201':
           description: État des lieux enregistré.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Inspection'
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Inspection'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /baux/{bailId}/etats-des-lieux/{inspectionId}/photos/{photoId}:
+    parameters:
+      - $ref: '#/components/parameters/BailId'
+      - name: inspectionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - name: photoId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Locataires et baux]
+      operationId: downloadInspectionPhoto
+      summary: Télécharger une photo d'état des lieux
+      x-required-permission: LOCATAIRES:LECTURE
+      responses:
+        '200':
+          description: Contenu binaire de la photo.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3443,6 +3617,478 @@ paths:
           $ref: '#/components/responses/Conflict'
         default:
           $ref: '#/components/responses/UnexpectedError'
+  /locataires/{locataireId}/pieces-identite:
+    parameters:
+      - name: locataireId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Locataires et baux]
+      operationId: listIdentityDocuments
+      summary: Lister les pièces d'identité d'un locataire
+      x-required-permission: LOCATAIRES:LECTURE
+      responses:
+        '200':
+          description: Pièces d'identité du locataire.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/IdentityDocument'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Locataires et baux]
+      operationId: addIdentityDocument
+      summary: Ajouter une pièce d'identité
+      description: PDF, JPEG ou PNG (5 Mo maximum), vérifié par signature réelle.
+      x-required-permission: LOCATAIRES:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [type, fichier]
+              properties:
+                type:
+                  type: string
+                  enum: [CNI, Passeport, Attestation]
+                cote:
+                  type: string
+                  enum: [RECTO, VERSO]
+                fichier:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Pièce d'identité ajoutée.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/IdentityDocument'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /locataires/{locataireId}/pieces-identite/{documentId}:
+    parameters:
+      - name: locataireId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Locataires et baux]
+      operationId: downloadIdentityDocument
+      summary: Télécharger une pièce d'identité
+      x-required-permission: LOCATAIRES:LECTURE
+      responses:
+        '200':
+          description: Contenu binaire de la pièce.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    delete:
+      tags: [Locataires et baux]
+      operationId: deleteIdentityDocument
+      summary: Supprimer une pièce d'identité
+      x-required-permission: LOCATAIRES:MODIFICATION
+      responses:
+        '204':
+          description: Pièce supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /travaux/{travauxId}/justificatifs:
+    parameters:
+      - name: travauxId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Travaux]
+      operationId: listWorkDocuments
+      summary: Lister les justificatifs d'un ordre de travail
+      x-required-permission: TRAVAUX:LECTURE
+      responses:
+        '200':
+          description: Justificatifs du travaux.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkDocument'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Travaux]
+      operationId: addWorkDocuments
+      summary: Ajouter des justificatifs à un ordre de travail
+      description: PDF ou Word .docx (10 Mo), JPEG ou PNG (5 Mo), vérifiés par signature réelle.
+      x-required-permission: TRAVAUX:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [fichiers]
+              properties:
+                fichiers:
+                  type: array
+                  maxItems: 10
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        '201':
+          description: Justificatifs ajoutés.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkDocument'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /travaux/{travauxId}/justificatifs/{documentId}:
+    parameters:
+      - name: travauxId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Travaux]
+      operationId: downloadWorkDocument
+      summary: Télécharger un justificatif de travaux
+      x-required-permission: TRAVAUX:LECTURE
+      responses:
+        '200':
+          description: Contenu binaire du justificatif.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    delete:
+      tags: [Travaux]
+      operationId: deleteWorkDocument
+      summary: Supprimer un justificatif de travaux
+      x-required-permission: TRAVAUX:MODIFICATION
+      responses:
+        '204':
+          description: Justificatif supprimé.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /documents:
+    get:
+      tags: [Documents et fichiers]
+      operationId: listDocuments
+      summary: Lister les documents versionnés d'une cible
+      x-required-permission: Selon le module de la cible
+      parameters:
+        - name: bailId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: mandatId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: proprieteId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: proprietaireId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: locataireId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: categorie
+          in: query
+          schema:
+            type: string
+            maxLength: 80
+      responses:
+        '200':
+          description: Versions du document pour la cible et la catégorie.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DocumentRecord'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      tags: [Documents et fichiers]
+      operationId: addDocument
+      summary: Ajouter ou remplacer un document
+      description: PDF ou Word .docx (10 Mo), JPEG ou PNG (5 Mo), vérifiés par signature réelle.
+      x-required-permission: Selon le module de la cible
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [categorie, fichier]
+              properties:
+                bailId:
+                  type: integer
+                  minimum: 1
+                mandatId:
+                  type: integer
+                  minimum: 1
+                proprieteId:
+                  type: integer
+                  minimum: 1
+                proprietaireId:
+                  type: integer
+                  minimum: 1
+                locataireId:
+                  type: integer
+                  minimum: 1
+                categorie:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                remplaceDocumentId:
+                  type: integer
+                  minimum: 1
+                fichier:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Document ajouté ou nouvelle version créée.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DocumentRecord'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /documents/{documentId}/download:
+    parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Documents et fichiers]
+      operationId: downloadDocument
+      summary: Télécharger un document versionné
+      x-required-permission: Selon le module de la cible
+      responses:
+        '200':
+          description: Contenu binaire du document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /documents/{documentId}:
+    parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    delete:
+      tags: [Documents et fichiers]
+      operationId: deleteDocument
+      summary: Supprimer un document versionné
+      x-required-permission: Selon le module de la cible
+      responses:
+        '204':
+          description: Document supprimé.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
 components:
   securitySchemes:
     bearerAuth:
@@ -4040,6 +4686,92 @@ components:
           type: string
           format: uri
           description: URI d'accès au fichier stocké; `dataUrl` local non exposé dans cette API.
+    IdentityDocument:
+      type: object
+      required: [id, locataireId, typePiece, nomFichier, mimeType, taille, dateAjout, url]
+      properties:
+        id:
+          type: integer
+        locataireId:
+          type: integer
+        typePiece:
+          type: string
+          enum: [CNI, Passeport, Attestation]
+        cote:
+          type: string
+          enum: [RECTO, VERSO]
+        nomFichier:
+          type: string
+        mimeType:
+          type: string
+        taille:
+          type: integer
+          minimum: 0
+        ajouteParId:
+          type: integer
+        dateAjout:
+          $ref: '#/components/schemas/DateTime'
+        url:
+          type: string
+    WorkDocument:
+      type: object
+      required: [id, travauxId, nomFichier, mimeType, taille, dateAjout, url]
+      properties:
+        id:
+          type: integer
+        travauxId:
+          type: integer
+        nomFichier:
+          type: string
+        mimeType:
+          type: string
+        taille:
+          type: integer
+          minimum: 0
+        ajouteParId:
+          type: integer
+        dateAjout:
+          $ref: '#/components/schemas/DateTime'
+        url:
+          type: string
+    DocumentRecord:
+      type: object
+      required: [id, categorie, nomFichier, mimeType, taille, version, derniereVersion, dateAjout, url]
+      properties:
+        id:
+          type: integer
+        bailId:
+          type: integer
+        mandatId:
+          type: integer
+        proprieteId:
+          type: integer
+        proprietaireId:
+          type: integer
+        locataireId:
+          type: integer
+        categorie:
+          type: string
+        nomFichier:
+          type: string
+        mimeType:
+          type: string
+        taille:
+          type: integer
+          minimum: 0
+        version:
+          type: integer
+          minimum: 1
+        versionPrecedenteId:
+          type: integer
+        derniereVersion:
+          type: boolean
+        ajouteParId:
+          type: integer
+        dateAjout:
+          $ref: '#/components/schemas/DateTime'
+        url:
+          type: string
     Unit:
       type: object
       required: [id, code, proprieteId, designation, type, loyerMensuel, statut]
@@ -4517,7 +5249,7 @@ components:
           $ref: '#/components/schemas/NonNegativeMoney'
     Inspection:
       type: object
-      required: [id, bailId, type, date, observations, photos, responsableId]
+      required: [id, bailId, type, date, observations, photos, fichiers, responsableId]
       properties:
         id:
           type: integer
@@ -4532,10 +5264,32 @@ components:
           type: string
         photos:
           type: array
+          description: URL de téléchargement des photos.
           items:
             type: string
+        fichiers:
+          type: array
+          items:
+            $ref: '#/components/schemas/InspectionPhotoFile'
         responsableId:
           type: integer
+    InspectionPhotoFile:
+      type: object
+      required: [id, nomFichier, mimeType, taille, dateAjout, url]
+      properties:
+        id:
+          type: integer
+        nomFichier:
+          type: string
+        mimeType:
+          type: string
+        taille:
+          type: integer
+          minimum: 0
+        dateAjout:
+          $ref: '#/components/schemas/DateTime'
+        url:
+          type: string
     InspectionInput:
       type: object
       required: [type, date, observations]

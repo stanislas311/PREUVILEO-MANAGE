@@ -10,6 +10,7 @@ import { createAdminRouter } from './routes/adminRoutes.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createBackupRouter } from './routes/backupRoutes.js';
 import { createCoreRouter } from './routes/coreRoutes.js';
+import { createFileRouter } from './routes/fileRoutes.js';
 import { createPaymentRouter } from './routes/paymentRoutes.js';
 import { createOperationsRouter } from './routes/operationsRoutes.js';
 import { createSettingsRouter } from './routes/settingsRoutes.js';
@@ -45,6 +46,7 @@ export function createApp(pool: DatabasePool) {
   app.use('/api', createBackupRouter(pool));
   app.use('/api', createOperationsRouter(pool));
   app.use('/api', createCoreRouter(pool));
+  app.use('/api', createFileRouter(pool));
   app.use((_request, response) => {
     response.status(404).json({
       error: { code: 'NOT_FOUND', message: 'Route introuvable.' },

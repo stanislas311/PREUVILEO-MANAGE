@@ -88,7 +88,10 @@ export async function apiRequest<T>(
 
   const { headers: suppliedHeaders, token, ...requestOptions } = options;
   const headers = new Headers(suppliedHeaders);
-  if (requestOptions.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  const bodyIsFormData = typeof FormData !== 'undefined' && requestOptions.body instanceof FormData;
+  if (requestOptions.body && !bodyIsFormData && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
   const sessionToken = token ?? getApiSessionToken();
   if (sessionToken) headers.set('Authorization', `Bearer ${sessionToken}`);
   const response = await fetch(

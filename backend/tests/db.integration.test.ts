@@ -1306,4 +1306,353 @@ describe('PostgreSQL integration on preuvileo_essais', () => {
     expect(rejected.status).toBe(422);
     expect(rejected.body.error.code).toBe('PROTECTED_ROLE');
   });
+
+  it('stocke les photos de propriété, impose le type réel et gère l’ordre', async () => {
+    const app = createApp(pool);
+    const property = await pool.query<{ id: number }>(
+      'SELECT id FROM properties WHERE code = $1',
+      [propertyCode],
+    );
+    const propertyId = property.rows[0].id;
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('JFIF test')]);
+
+    const first = await request(app)
+      .post(`/api/properties/${propertyId}/photos`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .attach('fichier', jpeg, { filename: 'façade.jpg', contentType: 'image/jpeg' });
+    expect(first.status).toBe(201);
+    expect(first.body.data.estCouverture).toBe(true);
+    expect(first.body.data.ordre).toBe(0);
+    expect(first.body.data.nomFichier).toBe('façade.jpg');
+
+    const second = await request(app)
+      .post(`/api/properties/${propertyId}/photos`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .attach('fichier', jpeg, { filename: 'salon.jpg', contentType: 'image/jpeg' });
+    expect(second.status).toBe(201);
+    expect(second.body.data.estCouverture).toBe(false);
+    expect(second.body.data.ordre).toBe(1);
+
+    const listed = await request(app)
+      .get(`/api/properties/${propertyId}/photos`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(listed.status).toBe(200);
+    expect(listed.body.data).toHaveLength(2);
+
+    const download = await request(app)
+      .get(`/api/properties/${propertyId}/photos/${first.body.data.id}`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(download.status).toBe(200);
+    expect(download.headers['content-type']).toContain('image/jpeg');
+    expect(download.headers['content-disposition']).toContain('attachment');
+
+    const cover = await request(app)
+      .put(`/api/properties/${propertyId}/photos/${second.body.data.id}/cover`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(cover.status).toBe(200);
+    expect(cover.body.data.estCouverture).toBe(true);
+
+    const ordered = await request(app)
+      .put(`/api/properties/${propertyId}/photos/order`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({ ids: [second.body.data.id, first.body.data.id] });
+    expect(ordered.status).toBe(200);
+    expect(ordered.body.data.map((photo: { id: string; ordre: number }) => [photo.id, photo.ordre]))
+      .toEqual([[second.body.data.id, 0], [first.body.data.id, 1]]);
+
+    const refused = await request(app)
+      .post(`/api/properties/${propertyId}/photos`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .attach('fichier', Buffer.from('pas une image'), { filename: 'faux.jpg', contentType: 'image/jpeg' });
+    expect(refused.status).toBe(422);
+    expect(refused.body.error.code).toBe('FILE_TYPE_NOT_ALLOWED');
+
+    const removed = await request(app)
+      .delete(`/api/properties/${propertyId}/photos/${first.body.data.id}`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(removed.status).toBe(204);
+  });
+
+  it('gère les documents versionnés, le téléchargement forcé et l’audit', async () => {
+    const app = createApp(pool);
+    const pdf = Buffer.from('%PDF-1.4\n% document de test\n');
+    const docx = Buffer.concat([
+      Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+      Buffer.from('archive zip word/document.xml sans macro'),
+    ]);
+
+    const created = await request(app)
+      .post('/api/documents')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .field('bailId', String(leaseId))
+      .field('categorie', 'BAIL')
+      .attach('fichier', pdf, { filename: 'bail-signe.pdf', contentType: 'application/pdf' });
+    expect(created.status).toBe(201);
+    expect(created.body.data.version).toBe(1);
+    expect(created.body.data.derniereVersion).toBe(true);
+    expect(created.body.data.bailId).toBe(leaseId);
+
+    const replaced = await request(app)
+      .post('/api/documents')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .field('bailId', String(leaseId))
+      .field('categorie', 'BAIL')
+      .field('remplaceDocumentId', String(created.body.data.id))
+      .attach('fichier', docx, {
+        filename: 'bail-v2.docx',
+        contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      });
+    expect(replaced.status).toBe(201);
+    expect(replaced.body.data.version).toBe(2);
+    expect(replaced.body.data.versionPrecedenteId).toBe(created.body.data.id);
+    expect(replaced.body.data.mimeType).toContain('wordprocessingml');
+
+    const listed = await request(app)
+      .get(`/api/documents?bailId=${leaseId}&categorie=BAIL`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(listed.status).toBe(200);
+    expect(listed.body.data).toHaveLength(2);
+    const firstVersion = listed.body.data.find(
+      (document: { id: number }) => document.id === created.body.data.id,
+    );
+    expect(firstVersion.derniereVersion).toBe(false);
+
+    const download = await request(app)
+      .get(`/api/documents/${replaced.body.data.id}/download`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(download.status).toBe(200);
+    expect(download.headers['content-type']).toContain('wordprocessingml');
+    expect(download.headers['content-disposition']).toContain('attachment');
+    expect(download.headers['x-content-type-options']).toBe('nosniff');
+    expect(download.headers['cache-control']).toBe('no-store');
+
+    const refusedMacro = await request(app)
+      .post('/api/documents')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .field('bailId', String(leaseId))
+      .field('categorie', 'BAIL')
+      .attach('fichier', pdf, { filename: 'bail.docm', contentType: 'application/pdf' });
+    expect(refusedMacro.status).toBe(422);
+    expect(refusedMacro.body.error.code).toBe('FILE_TYPE_NOT_ALLOWED');
+
+    const refusedLegacyWord = await request(app)
+      .post('/api/documents')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .field('bailId', String(leaseId))
+      .field('categorie', 'BAIL')
+      .attach('fichier', pdf, { filename: 'bail.doc', contentType: 'application/msword' });
+    expect(refusedLegacyWord.status).toBe(422);
+    expect(refusedLegacyWord.body.error.code).toBe('FILE_TYPE_NOT_ALLOWED');
+
+    const refusedFake = await request(app)
+      .post('/api/documents')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .field('bailId', String(leaseId))
+      .field('categorie', 'BAIL')
+      .attach('fichier', Buffer.from('contenu texte'), { filename: 'faux.pdf', contentType: 'application/pdf' });
+    expect(refusedFake.status).toBe(422);
+    expect(refusedFake.body.error.code).toBe('FILE_TYPE_NOT_ALLOWED');
+
+    const oversized = Buffer.alloc(5 * 1024 * 1024 + 1);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(oversized);
+    const refusedSize = await request(app)
+      .post('/api/documents')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .field('bailId', String(leaseId))
+      .field('categorie', 'BAIL')
+      .attach('fichier', oversized, { filename: 'immense.png', contentType: 'image/png' });
+    expect(refusedSize.status).toBe(422);
+    expect(refusedSize.body.error.code).toBe('FILE_TOO_LARGE');
+
+    const forbidden = await request(app)
+      .get(`/api/documents?bailId=${leaseId}`)
+      .set('Authorization', `Bearer ${agentSession}`);
+    expect(forbidden.status).toBe(403);
+
+    const auditEntries = await request(app)
+      .get('/api/audit')
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(auditEntries.status).toBe(200);
+    const documentAudit = auditEntries.body.data.filter(
+      (entry: { entity: string; entity_id: number }) =>
+        entry.entity === 'DOCUMENT' && [created.body.data.id, replaced.body.data.id].includes(entry.entity_id),
+    );
+    expect(documentAudit.some((entry: { action: string }) => entry.action === 'AJOUT')).toBe(true);
+    expect(documentAudit.some((entry: { action: string }) => entry.action === 'REMPLACEMENT')).toBe(true);
+    expect(documentAudit.some((entry: { action: string }) => entry.action === 'TELECHARGEMENT')).toBe(true);
+
+    const removed = await request(app)
+      .delete(`/api/documents/${replaced.body.data.id}`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(removed.status).toBe(204);
+    const afterDelete = await request(app)
+      .get(`/api/documents?bailId=${leaseId}&categorie=BAIL`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(afterDelete.body.data.map((document: { id: number }) => document.id))
+      .not.toContain(replaced.body.data.id);
+  });
+
+  it('gère les pièces d’identité, le journal et le périmètre', async () => {
+    const app = createApp(pool);
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('piece identite')]);
+
+    const recto = await request(app)
+      .post(`/api/tenants/${tenantId}/identity-documents`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .field('type', 'CNI')
+      .field('cote', 'RECTO')
+      .attach('fichier', jpeg, { filename: 'cni-recto.jpg', contentType: 'image/jpeg' });
+    expect(recto.status).toBe(201);
+    expect(recto.body.data.cote).toBe('RECTO');
+
+    const verso = await request(app)
+      .post(`/api/tenants/${tenantId}/identity-documents`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .field('type', 'CNI')
+      .field('cote', 'VERSO')
+      .attach('fichier', jpeg, { filename: 'cni-verso.jpg', contentType: 'image/jpeg' });
+    expect(verso.status).toBe(201);
+    expect(verso.body.data.cote).toBe('VERSO');
+
+    const listed = await request(app)
+      .get(`/api/tenants/${tenantId}/identity-documents`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(listed.status).toBe(200);
+    expect(listed.body.data).toHaveLength(2);
+
+    const download = await request(app)
+      .get(`/api/tenants/${tenantId}/identity-documents/${recto.body.data.id}`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(download.status).toBe(200);
+    expect(download.headers['content-disposition']).toContain('attachment');
+
+    const withoutRight = await request(app)
+      .get(`/api/tenants/${tenantId}/identity-documents`)
+      .set('Authorization', `Bearer ${agentSession}`);
+    expect(withoutRight.status).toBe(403);
+
+    const managerRole = await pool.query<{ id: number }>(
+      `SELECT id FROM roles WHERE name = 'Gestionnaire'`,
+    );
+    const otherProperty = await pool.query<{ id: number }>(
+      `INSERT INTO properties (code, owner_id, name, address, locality)
+       SELECT $1, owner_id, 'Autre propriété', 'Autre adresse', 'TEST'
+       FROM properties WHERE code = $2
+       RETURNING id`,
+      [`TEST-OTHER-${suffix}`, propertyCode],
+    );
+    const scopedPassword = await bcrypt.hash(`Scope-${suffix}-Test`, 10);
+    const scopedUser = await pool.query<{ id: number }>(
+      `INSERT INTO users
+         (role_id, name, first_name, identifier, password_hash, allowed_property_ids)
+       VALUES ($1, 'Scope', 'Test', $2, $3, ARRAY[$4]::bigint[])
+       RETURNING id`,
+      [managerRole.rows[0].id, `scope.test.${suffix}`, scopedPassword, otherProperty.rows[0].id],
+    );
+    const scopedSession = `test-scope-${suffix}`;
+    await pool.query(
+      `INSERT INTO sessions (token_hash, user_id, expires_at)
+       VALUES ($1, $2, NOW() + INTERVAL '1 hour')`,
+      [digestToken(scopedSession), scopedUser.rows[0].id],
+    );
+    const outOfScope = await request(app)
+      .get(`/api/tenants/${tenantId}/identity-documents`)
+      .set('Authorization', `Bearer ${scopedSession}`);
+    expect(outOfScope.status).toBe(403);
+
+    const outOfScopeDocument = await request(app)
+      .post('/api/documents')
+      .set('Authorization', `Bearer ${scopedSession}`)
+      .field('locataireId', String(tenantId))
+      .field('categorie', 'IDENTITE')
+      .attach('fichier', jpeg, { filename: 'hors-perimetre.jpg', contentType: 'image/jpeg' });
+    expect(outOfScopeDocument.status).toBe(403);
+
+    const removed = await request(app)
+      .delete(`/api/tenants/${tenantId}/identity-documents/${verso.body.data.id}`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(removed.status).toBe(204);
+    const auditEntries = await request(app)
+      .get('/api/audit')
+      .set('Authorization', `Bearer ${adminSession}`);
+    const identityAudit = auditEntries.body.data.filter(
+      (entry: { entity: string; entity_id: number }) =>
+        entry.entity === 'PIECE_IDENTITE' && [recto.body.data.id, verso.body.data.id].includes(entry.entity_id),
+    );
+    expect(identityAudit.some((entry: { action: string }) => entry.action === 'AJOUT')).toBe(true);
+    expect(identityAudit.some((entry: { action: string }) => entry.action === 'TELECHARGEMENT')).toBe(true);
+    expect(identityAudit.some((entry: { action: string }) => entry.action === 'SUPPRESSION')).toBe(true);
+  });
+
+  it('gère les états des lieux et les justificatifs de travaux', async () => {
+    const app = createApp(pool);
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('etat des lieux')]);
+    const pdf = Buffer.from('%PDF-1.4\n% facture\n');
+
+    const created = await request(app)
+      .post(`/api/leases/${leaseId}/inspections`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .field('type', 'ENTREE')
+      .field('date', '2026-01-01')
+      .field('observations', 'Logement propre, compteurs relevés.')
+      .attach('photos', jpeg, { filename: 'entree-1.jpg', contentType: 'image/jpeg' })
+      .attach('photos', jpeg, { filename: 'entree-2.jpg', contentType: 'image/jpeg' });
+    expect(created.status).toBe(201);
+    expect(created.body.data.type).toBe('ENTREE');
+    expect(created.body.data.fichiers).toHaveLength(2);
+
+    const inspections = await request(app)
+      .get(`/api/leases/${leaseId}/inspections`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(inspections.status).toBe(200);
+    expect(inspections.body.data.some((item: { id: number }) => item.id === created.body.data.id)).toBe(true);
+
+    const photoDownload = await request(app)
+      .get(`/api/leases/${leaseId}/inspections/${created.body.data.id}/photos/${created.body.data.fichiers[0].id}`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(photoDownload.status).toBe(200);
+    expect(photoDownload.headers['content-type']).toContain('image/jpeg');
+
+    const unit = await pool.query<{ id: number }>(
+      `SELECT u.id FROM leases l JOIN units u ON u.id = l.unit_id WHERE l.id = $1`,
+      [leaseId],
+    );
+    const property = await pool.query<{ id: number }>(
+      'SELECT id FROM properties WHERE code = $1',
+      [propertyCode],
+    );
+    const work = await pool.query<{ id: number }>(
+      `INSERT INTO works (unit_id, property_id, description, amount, work_date, status)
+       VALUES ($1, $2, 'Réfection peinture', 50000, '2026-01-15', 'EN_COURS')
+       RETURNING id`,
+      [unit.rows[0].id, property.rows[0].id],
+    );
+
+    const workDocument = await request(app)
+      .post(`/api/works/${work.rows[0].id}/documents`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .attach('fichier', pdf, { filename: 'facture.pdf', contentType: 'application/pdf' });
+    expect(workDocument.status).toBe(201);
+    expect(workDocument.body.data[0].nomFichier).toBe('facture.pdf');
+
+    const workDocuments = await request(app)
+      .get(`/api/works/${work.rows[0].id}/documents`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(workDocuments.status).toBe(200);
+    expect(workDocuments.body.data).toHaveLength(1);
+
+    const download = await request(app)
+      .get(`/api/works/${work.rows[0].id}/documents/${workDocument.body.data[0].id}`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(download.status).toBe(200);
+    expect(download.headers['content-disposition']).toContain('attachment');
+
+    const withoutRight = await request(app)
+      .post(`/api/leases/${leaseId}/inspections`)
+      .set('Authorization', `Bearer ${agentSession}`)
+      .field('type', 'SORTIE')
+      .field('date', '2026-12-31')
+      .field('observations', 'Sortie');
+    expect(withoutRight.status).toBe(403);
+  });
 });

@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { UnitModalForm } from '@/components/modals/UnitModalForm';
 import { UnitAttributionDrawer } from '@/components/modals/UnitAttributionDrawer';
 import { UnitLiberationDrawer } from '@/components/modals/UnitLiberationDrawer';
+import { PropertyPhotosPanel } from '@/components/properties/PropertyPhotosPanel';
 import { verifierDroit } from '@/utils/permissions';
 import { formatFCFA } from '@/utils/currency';
 import { getStatutLogementDerive } from '@/services/unitLifecycleService';
@@ -203,6 +204,14 @@ export const PropertyDetailPage: React.FC = () => {
           </div>
         </div>
       </Card>
+
+      {/* 3bis. Photos de la propriété */}
+      {isApiConfigured() && (
+        <PropertyPhotosPanel
+          proprieteId={property.id}
+          canModify={verifierDroit(state.currentUser, 'LOGEMENTS', 'MODIFICATION')}
+        />
+      )}
 
       {/* 4. Logements de la propriété */}
       <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
