@@ -9,6 +9,7 @@ import { hasDuplicatePayment, planRentAllocation } from '../services/paymentLogi
 import {
   audit,
   requireAuth,
+  requireDirectrice,
   requirePasswordChange,
   requirePermission,
   withinPropertyScope,
@@ -291,7 +292,7 @@ export function createPaymentRouter(pool: DatabasePool): Router {
     });
   });
 
-  router.post(['/:id/cancel', '/:id/annulation'], requirePermission('PAIEMENTS', 'MODIFICATION'), async (request, response) => {
+  router.post(['/:id/cancel', '/:id/annulation'], requirePermission('PAIEMENTS', 'MODIFICATION'), requireDirectrice, async (request, response) => {
     const paymentId = z.coerce.number().int().positive().parse(request.params.id);
     const { reason } = CancellationSchema.parse(withAliases(request.body, { motif: 'reason' }));
     const result = await withTransaction(pool, async (client) => {

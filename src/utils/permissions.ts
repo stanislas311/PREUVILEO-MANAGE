@@ -13,8 +13,12 @@ export function verifierDroit(
     return false;
   }
 
-  if (utilisateur.role.nom === 'Administrateur' || utilisateur.role.protege) {
+  if (utilisateur.role.protege) {
     return true;
+  }
+
+  if (fonction === 'ADMINISTRATION') {
+    return false;
   }
 
   const droit = getDroitsEffectifs(utilisateur).find((d) => d.fonction === fonction);

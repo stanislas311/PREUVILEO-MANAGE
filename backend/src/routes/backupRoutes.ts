@@ -1,10 +1,11 @@
-import { Router, type RequestHandler } from 'express';
+import { Router } from 'express';
 import { z } from 'zod';
 import type { DatabasePool } from '../db/pool.js';
 import { ApiError } from '../http/errors.js';
 import {
   audit,
   requireAuth,
+  requireDirectrice,
   requirePasswordChange,
   verifyPassword,
 } from '../security/auth.js';
@@ -17,19 +18,10 @@ import {
   testBackupDirectory,
 } from '../services/backup.js';
 
-const requireAdmin: RequestHandler = (request, _response, next) => {
-  const auth = request.auth;
-  if (!auth || !(auth.roleName === 'Administrateur' || auth.protectedRole)) {
-    next(new ApiError(403, 'FORBIDDEN', 'Cette action est réservée à la directrice.'));
-    return;
-  }
-  next();
-};
-
 export function createBackupRouter(pool: DatabasePool): Router {
   const router = Router();
 
-  router.use('/backups', requireAuth(pool), requirePasswordChange, requireAdmin);
+  router.use('/backups', requireAuth(pool), requirePasswordChange, requireDirectrice);
 
   router.get('/backups', async (_request, response) => {
     response.json({ data: await listBackups(pool) });

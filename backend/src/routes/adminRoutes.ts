@@ -35,6 +35,17 @@ const RolePermissionsSchema = z.union([
     })).min(1),
   }).transform(({ droits }) => droits.map(({ module, niveau }) => ({ module, level: niveau }))),
 ]);
+function assertAdministrationReserved(permissions: Array<{ module: string; level: string }>): void {
+  if (permissions.some((permission) => (
+    permission.module === 'ADMINISTRATION' && permission.level !== 'AUCUN'
+  ))) {
+    throw new ApiError(
+      422,
+      'ADMINISTRATION_RESERVED',
+      'Le module Administration est réservé à la directrice.',
+    );
+  }
+}
 const CreateUserSchema = z.object({
   roleId: z.number().int().positive(),
   name: z.string().trim().min(1).max(160),
@@ -182,6 +193,7 @@ export function createAdminRouter(pool: DatabasePool): Router {
       proprietesAutorisees: 'allowedPropertyIds',
       motDePasseAdministrateur: 'administratorPassword',
     }));
+    assertAdministrationReserved(user.droitsPersonnalises);
     if (user.administratorPassword) {
       const administrator = await pool.query<{ password_hash: string }>(
         'SELECT password_hash FROM users WHERE id = $1',
@@ -269,6 +281,8 @@ export function createAdminRouter(pool: DatabasePool): Router {
           if (input.droitsPersonnalises !== undefined) {
             throw new ApiError(403, 'PROTECTED_USER', 'Les droits du compte directrice ne peuvent pas être restreints.');
           }
+        } else if (input.droitsPersonnalises !== undefined) {
+          assertAdministrationReserved(input.droitsPersonnalises);
         }
 
         if (input.roleId !== undefined && input.roleId !== Number(beforeRow.role_id)) {
@@ -461,6 +475,7 @@ export function createAdminRouter(pool: DatabasePool): Router {
       name: z.string().trim().min(1).max(120),
     }).parse(withAliases(request.body, { nom: 'name' }));
     const permissions = RolePermissionsSchema.parse(request.body);
+    assertAdministrationReserved(permissions);
     const created = await withTransaction(pool, async (client) => {
       const { rows } = await client.query<{ id: number }>(
         'INSERT INTO roles (name, protected) VALUES ($1, FALSE) RETURNING id',
@@ -509,6 +524,7 @@ export function createAdminRouter(pool: DatabasePool): Router {
         if (rows[0].protected) {
           throw new ApiError(403, 'PROTECTED_ROLE', 'Les droits du rôle protégé ne peuvent pas être modifiés.');
         }
+        assertAdministrationReserved(permissions);
         const beforeResult = await client.query<Row>(
           `SELECT r.id, r.name, r.protected, COALESCE(
             jsonb_object_agg(rp.module, rp.level) FILTER (WHERE rp.module IS NOT NULL), '{}'::jsonb

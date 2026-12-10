@@ -41,6 +41,7 @@ export function createSessionToken(): string {
 }
 
 export function canAccess(auth: AuthContext, module: string, required: 'LECTURE' | 'MODIFICATION'): boolean {
+  if (module === 'ADMINISTRATION' && !auth.protectedRole) return false;
   const actual = LEVEL_RANK[auth.rights.get(module) ?? 'AUCUN'] ?? 0;
   return actual >= LEVEL_RANK[required];
 }

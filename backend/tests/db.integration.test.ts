@@ -1307,6 +1307,112 @@ describe('PostgreSQL integration on preuvileo_essais', () => {
     expect(rejected.body.error.code).toBe('PROTECTED_ROLE');
   });
 
+  it('réserve les actions sensibles et l’administration à la directrice', async () => {
+    const app = createApp(pool);
+    const managerRole = await pool.query<{ id: number }>(
+      `SELECT id FROM roles WHERE name = 'Gestionnaire'`,
+    );
+    const managerPassword = await bcrypt.hash(`Manager-${suffix}-Test`, 10);
+    const manager = await pool.query<{ id: number }>(
+      `INSERT INTO users (role_id, name, first_name, identifier, password_hash)
+       VALUES ($1, 'Manager', 'Test', $2, $3)
+       ON CONFLICT (identifier) DO UPDATE SET password_hash = EXCLUDED.password_hash
+       RETURNING id`,
+      [managerRole.rows[0].id, `manager.rights.${suffix}`, managerPassword],
+    );
+    const managerSession = `test-manager-rights-${suffix}`;
+    await pool.query(
+      `INSERT INTO sessions (token_hash, user_id, expires_at)
+       VALUES ($1, $2, NOW() + INTERVAL '1 hour')`,
+      [digestToken(managerSession), manager.rows[0].id],
+    );
+    await pool.query(
+      `INSERT INTO user_permissions (user_id, module, level)
+       VALUES ($1, 'PARAMETRES', 'MODIFICATION'),
+              ($1, 'PAIEMENTS', 'MODIFICATION'),
+              ($1, 'VERSEMENTS', 'MODIFICATION')
+       ON CONFLICT (user_id, module) DO UPDATE SET level = EXCLUDED.level`,
+      [manager.rows[0].id],
+    );
+
+    const managerSettings = await request(app)
+      .get('/api/settings')
+      .set('Authorization', `Bearer ${managerSession}`);
+    expect(managerSettings.status).toBe(200);
+
+    const usersForbidden = await request(app)
+      .get('/api/users')
+      .set('Authorization', `Bearer ${managerSession}`);
+    expect(usersForbidden.status).toBe(403);
+
+    const payment = await request(app)
+      .post('/api/payments')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({ leaseId, tenantId, amount: 45678, paidOn: '2041-01-10', mode: 'ESPECES', kind: 'LOYER' });
+    expect(payment.status).toBe(201);
+    const cancelForbidden = await request(app)
+      .post(`/api/payments/${payment.body.data.paymentId}/cancel`)
+      .set('Authorization', `Bearer ${managerSession}`)
+      .send({ reason: 'Tentative gestionnaire QA' });
+    expect(cancelForbidden.status).toBe(403);
+    expect(cancelForbidden.body.error.message).toContain('directrice');
+
+    const disbursement = await pool.query<{ id: number }>(
+      `INSERT INTO disbursements
+         (owner_id, property_id, month, year, rent_collected, agency_fee, commission_percent,
+          work_amount, amount_to_pay, expected_date, status)
+       SELECT owner_id, id, 1, 2041, 100000, 0, 0, 0, 100000, '2041-02-15', 'A_VERSER'
+       FROM properties WHERE code = $1
+       ON CONFLICT (owner_id, property_id, year, month) DO UPDATE
+         SET status = 'A_VERSER', paid_date = NULL, payment_mode = NULL, reference = NULL,
+             validated_by = NULL
+       RETURNING id`,
+      [propertyCode],
+    );
+    const settleForbidden = await request(app)
+      .post(`/api/disbursements/${disbursement.rows[0].id}/settle`)
+      .set('Authorization', `Bearer ${managerSession}`)
+      .send({ paidDate: '2041-02-15', paymentMode: 'VIREMENT', reference: 'QA' });
+    expect(settleForbidden.status).toBe(403);
+    expect(settleForbidden.body.error.message).toContain('directrice');
+
+    const closureForbidden = await request(app)
+      .post('/api/month-closures')
+      .set('Authorization', `Bearer ${managerSession}`)
+      .send({ year: 2041, month: 2 });
+    expect(closureForbidden.status).toBe(403);
+    expect(closureForbidden.body.error.message).toContain('directrice');
+
+    const backupForbidden = await request(app)
+      .get('/api/backups')
+      .set('Authorization', `Bearer ${managerSession}`);
+    expect(backupForbidden.status).toBe(403);
+
+    const adminGrant = await request(app)
+      .post('/api/users')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({
+        roleId: managerRole.rows[0].id,
+        name: 'Admin',
+        firstName: 'Interdit',
+        identifier: `admin-interdit.${suffix}`,
+        allowedPropertyIds: [],
+        droitsPersonnalises: [{ module: 'ADMINISTRATION', level: 'MODIFICATION' }],
+      });
+    expect(adminGrant.status).toBe(422);
+    expect(adminGrant.body.error.code).toBe('ADMINISTRATION_RESERVED');
+
+    const roleGrant = await request(app)
+      .post('/api/roles')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({
+        name: `Rôle interdit ${suffix}`,
+        permissions: [{ module: 'ADMINISTRATION', level: 'MODIFICATION' }],
+      });
+    expect(roleGrant.status).toBe(422);
+    expect(roleGrant.body.error.code).toBe('ADMINISTRATION_RESERVED');
+  });
+
   it('stocke les photos de propriété, impose le type réel et gère l’ordre', async () => {
     const app = createApp(pool);
     const property = await pool.query<{ id: number }>(

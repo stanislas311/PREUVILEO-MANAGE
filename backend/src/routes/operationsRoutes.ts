@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { DatabaseClient, DatabasePool } from '../db/pool.js';
 import { withTransaction } from '../db/transaction.js';
 import { ApiError } from '../http/errors.js';
-import { audit, requireAuth, requirePasswordChange, requirePermission, withinPropertyScope } from '../security/auth.js';
+import { audit, requireAuth, requireDirectrice, requirePasswordChange, requirePermission, withinPropertyScope } from '../security/auth.js';
 import { ensureDisbursements } from '../services/disbursement.js';
 import { readSettingsConfig } from '../services/settings.js';
 import { assignUnit, type UnitAssignmentInput } from '../services/unitLifecycle.js';
@@ -844,6 +844,7 @@ export function createOperationsRouter(pool: DatabasePool): Router {
   router.post(
     ['/disbursements/:id/settle', '/versements/:id/validation'],
     requirePermission('VERSEMENTS', 'MODIFICATION'),
+    requireDirectrice,
     async (request, response) => {
     const id = z.coerce.number().int().positive().parse(request.params.id);
     const settlement = z.object({
@@ -876,6 +877,7 @@ export function createOperationsRouter(pool: DatabasePool): Router {
   router.post(
     ['/month-closures', '/mois/:year/:month/cloture'],
     requirePermission('VERSEMENTS', 'MODIFICATION'),
+    requireDirectrice,
     async (request, response) => {
     const input = request.path.startsWith('/mois/')
       ? MonthSchema.parse({

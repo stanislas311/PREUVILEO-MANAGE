@@ -22,7 +22,7 @@ export const ExcelImportPanel: React.FC = () => {
   const { state, appliquerImportExcel, annulerImportExcel } = useAppStore();
   const requestConfirmation = useConfirmation();
 
-  const isDirectrice = state.currentUser?.role.nom === 'Administrateur';
+  const isDirectrice = Boolean(state.currentUser?.role.protege);
 
   const [analyseResult, setAnalyseResult] = useState<AnalyseImportResult | null>(null);
   const [resolutions, setResolutions] = useState<Record<string, string>>({});
