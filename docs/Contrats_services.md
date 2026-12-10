@@ -355,25 +355,35 @@ Endpoints proposés :
 
 ### 4.9 Sauvegarde et restauration
 
-**Fichier** : `src/services/backupService.ts`.
+**Fichiers** : `backend/src/services/backup.ts`, `backend/src/routes/backupRoutes.ts` et `backend/src/server.ts`.
 
 ```ts
-construireDocumentSauvegarde(state, photos, createdAt?): string
-restaurerEtatSauvegarde(contents, session, dateRestauration): ...
+createBackup(pool, options): Promise<BackupRow>
+verifyBackupArchive(archivePath): Promise<VerifiedBackup>
+restoreVerifiedBackup(pool, verified): Promise<void>
+applyBackupRetention(pool, retention): Promise<void>
+removeBackup(pool, id): Promise<BackupRow>
 ```
 
 Règles :
 
-- Format `PREUVILEO_BACKUP_V1` avec `format`, `createdAt`, `state`, `photos`.
-- La restauration valide le JSON, les types et les références avant remplacement.
-- En phase C, la sauvegarde peut être un export serveur ou un fichier téléchargé ; la restauration reste réservée à la directrice et auditée.
+- Archive `.tar.gz` au format `PREUVILEO_BACKUP_ARCHIVE_V1`, contenant `manifest.json`, `database.dump` et `storage/`.
+- Le manifeste expose la date, les migrations appliquées, les tailles et l’empreinte SHA-256 vérifiée avant toute écriture.
+- Les anciens fichiers `.dump` ne sont pas restaurables depuis l’interface ; voir `docs/Front_API.md` pour la procédure manuelle avec `pg_restore` et la restauration séparée de `storage/`.
+- La restauration exige le mot de passe de la directrice et la confirmation `RESTAURER`, crée une sauvegarde de sécurité et réinsère les enregistrements de sauvegarde après remplacement de la base.
+- La rétention par défaut est de 30 sauvegardes manuelles et automatiques ; les sauvegardes de sécurité sont exclues de la rotation et supprimables manuellement avec confirmation.
+- La sauvegarde automatique est planifiée à 20:00 par défaut ; si l’heure est manquée, elle est rattrapée au prochain démarrage de l’application.
+- Toutes les routes ci-dessous sont réservées à la directrice et auditées.
 
-Endpoints proposés :
-
-| Méthode | Route | Droit | Description |
-|---|---|---|---|
-| `GET` | `/api/sauvegardes/export` | `ADMINISTRATION:MODIFICATION` | Téléchargement. |
-| `POST` | `/api/sauvegardes/restauration` | `ADMINISTRATION:MODIFICATION` | Restauration validée. |
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/api/backups` | Lister les sauvegardes. |
+| `POST` | `/api/backups` | Créer une sauvegarde manuelle. |
+| `GET` | `/api/backups/:id/download` | Télécharger une archive. |
+| `POST` | `/api/backups/:id/restore` | Restaurer une sauvegarde enregistrée. |
+| `POST` | `/api/backups/restore-upload` | Restaurer depuis un fichier téléversé avec progression. |
+| `DELETE` | `/api/backups/:id` | Supprimer une sauvegarde de sécurité. |
+| `POST` | `/api/backups/test-directory` | Vérifier un dossier de destination. |
 
 ### 4.10 Rapports et exports
 
@@ -444,8 +454,6 @@ Chaque service devra être représenté par une opération `operationId` stable 
 | `creerLocataireDepuisCandidat` | `convertCandidate` |
 | `analyserFichierExcel` | `analyzeImport` |
 | `annulerLotImport` | `rollbackImportBatch` |
-| `construireDocumentSauvegarde` | `exportBackup` |
-| `restaurerEtatSauvegarde` | `restoreBackup` |
 
 Le schéma OpenAPI devra réutiliser les noms de champs et les énumérations de `src/types/` pour éviter toute divergence front/back.
 
@@ -463,7 +471,7 @@ Le schéma OpenAPI devra réutiliser les noms de champs et les énumérations de
 
 ## 8. Adaptateurs locaux et simulations réellement utilisées
 
-Cette version ne possède pas de serveur ni de base distante. Les comportements ci-dessous décrivent les adaptateurs présents, et non des endpoints déjà implémentés.
+Cette version combine le backend PostgreSQL décrit ci-dessus et des adaptateurs locaux historiques encore présents pour certaines opérations. Le tableau ci-dessous décrit ces adaptateurs locaux; il ne liste pas les routes déjà branchées sur le backend.
 
 | Données / sortie | Adaptateur en phase A | Entrée / sortie et erreurs observables |
 |---|---|---|
@@ -473,7 +481,7 @@ Cette version ne possède pas de serveur ni de base distante. Les comportements 
 | PDF / documents imprimables | `QuittancePreview`, `ReleveProprietairePreview`, `LegalLetterPreview`, pages Rapports | Aucun PDF n'est généré par un service serveur : l'action appelle `window.print()` et délègue l'impression ou « enregistrer en PDF » au navigateur. Les styles A4 déterminent le document imprimable. L'export PDF en tant que fichier généré par le projet est **non réalisé**. |
 | Rapports Excel | `src/services/reportService.ts` | Les fonctions construisent des classeurs `xlsx` côté navigateur à partir des en-têtes, lignes ou de l'état applicatif fourni. La génération n'écrit pas en base distante; l'accès aux données doit rester soumis aux droits et au périmètre avant l'export. |
 | Import Excel | `src/services/excelImportService.ts`, `src/services/importBatchService.ts` | `analyserFichierExcel(buffer, fichierNom?)` retourne une analyse et ses anomalies sans écrire dans l'état. L'exécution et le rollback d'un lot sont orchestrés séparément par le store; en phase A, il n'y a pas de transaction PostgreSQL. |
-| Sauvegarde / restauration | `src/services/backupService.ts` | La sauvegarde sérialise l'état et les photos au format `PREUVILEO_BACKUP_V1`; la restauration valide le document avant de remplacer l'état et les photos locales. Ce fichier exporté est distinct d'une sauvegarde distante. |
+| Ancien adaptateur local de sauvegarde | `src/services/backupService.ts` | La sauvegarde sérialise encore l'état et les photos au format local `PREUVILEO_BACKUP_V1`; la restauration valide le document avant de remplacer l'état et les photos locales. Ce format local est distinct des archives serveur `PREUVILEO_BACKUP_ARCHIVE_V1` décrites en 4.9, seules restaurables depuis l'écran Paramètres. |
 
 ### Opérations locales complémentaires
 
