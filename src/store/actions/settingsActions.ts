@@ -6,8 +6,10 @@ import {
   enregistrerSectionApi,
   listerSauvegardesApi,
   restaurerSauvegardeApi,
+  restaurerSauvegardeDepuisFichierApi,
   snapshotVersConfiguration,
   supprimerLogoApi,
+  supprimerSauvegardeApi,
   telechargerSauvegardeApi,
   televerserLogoApi,
   testerDossierSauvegardeApi,
@@ -154,6 +156,37 @@ export function createSettingsActions(ctx: StoreContext) {
     }
   };
 
+  const restaurerSauvegardeDepuisFichier = async (
+    file: File,
+    password: string,
+    onProgress?: (percent: number) => void,
+  ): Promise<{ success: boolean; message?: string; safetyBackupId?: number }> => {
+    try {
+      const result = await restaurerSauvegardeDepuisFichierApi(file, password, onProgress);
+      await chargerParametres();
+      return { success: true, safetyBackupId: result.safetyBackupId };
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Impossible de restaurer ce fichier.',
+      };
+    }
+  };
+
+  const supprimerSauvegarde = async (
+    backup: BackupRecord,
+  ): Promise<{ success: boolean; message?: string }> => {
+    try {
+      await supprimerSauvegardeApi(backup.id);
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Impossible de supprimer la sauvegarde.',
+      };
+    }
+  };
+
   const testerDossierSauvegarde = async (
     path: string,
   ): Promise<{ success: boolean; message?: string; path?: string }> => {
@@ -178,6 +211,8 @@ export function createSettingsActions(ctx: StoreContext) {
     creerSauvegarde,
     telechargerSauvegarde,
     restaurerSauvegarde,
+    restaurerSauvegardeDepuisFichier,
+    supprimerSauvegarde,
     testerDossierSauvegarde,
   };
 }

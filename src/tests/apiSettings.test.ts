@@ -44,7 +44,7 @@ const snapshot = {
     maxEchecsConnexion: 5,
     dureeBlocageMinutes: 15,
   },
-  backup: { autoEnabled: true, autoHeure: '02:00', destination: '' },
+  backup: { autoEnabled: true, autoHeure: '20:00', destination: '', retention: 30 },
   updatedAt: '2026-12-06T09:00:00.000Z',
 };
 
@@ -65,7 +65,12 @@ describe('API paramètres', () => {
 
     expect(loaded.receipts.dernierNumeroEmis).toBe(4521);
     expect(loaded.identity.logoFileName).toBe('agency-logo.png');
-    expect(loaded.backup).toEqual({ autoEnabled: true, autoHeure: '02:00', destination: '' });
+    expect(loaded.backup).toEqual({
+      autoEnabled: true,
+      autoHeure: '20:00',
+      destination: '',
+      retention: 30,
+    });
 
     const config = snapshotVersConfiguration(loaded, 'dark');
     expect(config.nomAgence).toBe('RAMIA GROUP SARLU');
@@ -73,6 +78,66 @@ describe('API paramètres', () => {
     expect(config.toleranceRetardJours).toBe(90);
     expect(config.theme).toBe('dark');
     expect(fetchMock.mock.calls[0][0]).toBe('https://api.example.test/api/settings');
+  });
+
+  it('téléverse une sauvegarde avec progression et confirmation', async () => {
+    vi.stubEnv('VITE_API_URL', 'https://api.example.test/api');
+
+    class FakeXMLHttpRequest {
+      static instance: FakeXMLHttpRequest;
+      static body: FormData | null = null;
+      method = '';
+      url = '';
+      status = 200;
+      responseText = JSON.stringify({ data: { restored: true, safetyBackupId: 42 } });
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      upload = {
+        onprogress: null as ((event: { lengthComputable: boolean; loaded: number; total: number }) => void) | null,
+      };
+
+      constructor() {
+        FakeXMLHttpRequest.instance = this;
+      }
+
+      open(method: string, url: string): void {
+        this.method = method;
+        this.url = url;
+      }
+
+      setRequestHeader(): void {}
+
+      send(body: FormData): void {
+        FakeXMLHttpRequest.body = body;
+        this.onload?.();
+      }
+    }
+
+    vi.stubGlobal('XMLHttpRequest', FakeXMLHttpRequest);
+    vi.resetModules();
+
+    const { restaurerSauvegardeDepuisFichierApi } = await import('@/api/settings');
+    const progress: number[] = [];
+    const file = new File([new Uint8Array([1, 2, 3])], 'sauvegarde.tar.gz');
+    const result = await restaurerSauvegardeDepuisFichierApi(file, 'secret', (percent) => {
+      progress.push(percent);
+    });
+
+    expect(result.safetyBackupId).toBe(42);
+    expect(FakeXMLHttpRequest.instance.method).toBe('POST');
+    expect(FakeXMLHttpRequest.instance.url).toBe(
+      'https://api.example.test/api/backups/restore-upload',
+    );
+    expect(FakeXMLHttpRequest.body?.get('confirmation')).toBe('RESTAURER');
+    expect(FakeXMLHttpRequest.body?.get('password')).toBe('secret');
+    expect(FakeXMLHttpRequest.body?.get('fichier')).toStrictEqual(file);
+
+    FakeXMLHttpRequest.instance.upload.onprogress?.({
+      lengthComputable: true,
+      loaded: 5,
+      total: 10,
+    });
+    expect(progress).toEqual([50]);
   });
 
   it('enregistre une section via PUT avec le corps attendu', async () => {

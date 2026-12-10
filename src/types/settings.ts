@@ -71,6 +71,7 @@ export interface BackupSettings {
   autoEnabled: boolean;
   autoHeure: string;
   destination: string;
+  retention: number;
 }
 
 export interface SettingsSnapshot {

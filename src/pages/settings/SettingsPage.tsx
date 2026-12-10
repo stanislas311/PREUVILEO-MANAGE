@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/hooks/useTheme';
 import { normalizeTheme } from '@/config/appConfig';
@@ -28,6 +28,7 @@ import {
   Save,
   Sun,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { getSettingsSections, type SettingsSectionId } from './settingsSections';
 import { SettingsSectionList } from './SettingsSectionList';
@@ -74,6 +75,12 @@ interface BackupSectionProps {
     id: number,
     password: string,
   ) => Promise<{ success: boolean; message?: string; safetyBackupId?: number }>;
+  restaurerSauvegardeDepuisFichier: (
+    file: File,
+    password: string,
+    onProgress?: (percent: number) => void,
+  ) => Promise<{ success: boolean; message?: string; safetyBackupId?: number }>;
+  supprimerSauvegarde: (backup: BackupRecord) => Promise<{ success: boolean; message?: string }>;
   testerDossierSauvegarde: (
     path: string,
   ) => Promise<{ success: boolean; message?: string; path?: string }>;
@@ -88,6 +95,8 @@ const BackupSection: React.FC<BackupSectionProps> = ({
   creerSauvegarde,
   telechargerSauvegarde,
   restaurerSauvegarde,
+  restaurerSauvegardeDepuisFichier,
+  supprimerSauvegarde,
   testerDossierSauvegarde,
   enregistrerBackup,
 }) => {
@@ -97,11 +106,18 @@ const BackupSection: React.FC<BackupSectionProps> = ({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [autoEnabled, setAutoEnabled] = useState(backupSettings?.autoEnabled ?? true);
-  const [autoHeure, setAutoHeure] = useState(backupSettings?.autoHeure ?? '02:00');
+  const [autoHeure, setAutoHeure] = useState(backupSettings?.autoHeure ?? '20:00');
   const [destination, setDestination] = useState(backupSettings?.destination ?? '');
+  const [retention, setRetention] = useState(backupSettings?.retention ?? 30);
   const [directoryMessage, setDirectoryMessage] = useState<string | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<BackupRecord | null>(null);
   const [restorePassword, setRestorePassword] = useState('');
+  const [restoreConfirmation, setRestoreConfirmation] = useState('');
+  const [restoreFile, setRestoreFile] = useState<File | null>(null);
+  const [restoreFilePassword, setRestoreFilePassword] = useState('');
+  const [restoreFileConfirmation, setRestoreFileConfirmation] = useState('');
+  const [restoreProgress, setRestoreProgress] = useState<number | null>(null);
+  const restoreFileInputRef = useRef<HTMLInputElement>(null);
 
   const refreshBackups = async () => {
     setLoading(true);
@@ -124,8 +140,9 @@ const BackupSection: React.FC<BackupSectionProps> = ({
 
   useEffect(() => {
     setAutoEnabled(backupSettings?.autoEnabled ?? true);
-    setAutoHeure(backupSettings?.autoHeure ?? '02:00');
+    setAutoHeure(backupSettings?.autoHeure ?? '20:00');
     setDestination(backupSettings?.destination ?? '');
+    setRetention(backupSettings?.retention ?? 30);
   }, [backupSettings]);
 
   const handleSaveSettings = async (event: React.FormEvent) => {
@@ -134,8 +151,17 @@ const BackupSection: React.FC<BackupSectionProps> = ({
       toast.error('Votre rôle ne permet pas de modifier ces paramètres.');
       return;
     }
+    if (!Number.isInteger(retention) || retention < 1 || retention > 365) {
+      toast.error('Choisissez un nombre de sauvegardes entre 1 et 365.');
+      return;
+    }
     setBusy('settings');
-    const result = await enregistrerBackup({ autoEnabled, autoHeure, destination: destination.trim() });
+    const result = await enregistrerBackup({
+      autoEnabled,
+      autoHeure,
+      destination: destination.trim(),
+      retention,
+    });
     setBusy(null);
     if (result.success) {
       toast.success('Paramètres de sauvegarde enregistrés.');
@@ -192,6 +218,10 @@ const BackupSection: React.FC<BackupSectionProps> = ({
       toast.error('Le mot de passe de la directrice est requis.');
       return;
     }
+    if (restoreConfirmation !== 'RESTAURER') {
+      toast.error('Saisissez RESTAURER pour confirmer.');
+      return;
+    }
     const confirmed = await requestConfirmation({
       title: 'Restaurer cette sauvegarde ?',
       message:
@@ -207,9 +237,75 @@ const BackupSection: React.FC<BackupSectionProps> = ({
       toast.success('Sauvegarde restaurée. Les paramètres ont été rechargés.');
       setRestoreTarget(null);
       setRestorePassword('');
+      setRestoreConfirmation('');
       await refreshBackups();
     } else {
       toast.error(result.message ?? 'Impossible de restaurer la sauvegarde.');
+    }
+  };
+
+  const handleRestoreFile = async () => {
+    if (!restoreFile) {
+      toast.error('Sélectionnez une sauvegarde à restaurer.');
+      return;
+    }
+    if (!restoreFilePassword) {
+      toast.error('Le mot de passe de la directrice est requis.');
+      return;
+    }
+    if (restoreFileConfirmation !== 'RESTAURER') {
+      toast.error('Saisissez RESTAURER pour confirmer.');
+      return;
+    }
+
+    const confirmed = await requestConfirmation({
+      title: 'Restaurer depuis ce fichier ?',
+      message:
+        'Le fichier sera contrôlé avant tout remplacement. Les données actuelles seront remplacées et une sauvegarde de sécurité sera créée.',
+      confirmLabel: 'Restaurer',
+      cancelLabel: 'Annuler',
+    });
+    if (!confirmed) return;
+
+    setBusy('restore-file');
+    setRestoreProgress(0);
+    const result = await restaurerSauvegardeDepuisFichier(
+      restoreFile,
+      restoreFilePassword,
+      setRestoreProgress,
+    );
+    setBusy(null);
+    setRestoreProgress(null);
+    if (result.success) {
+      toast.success('Sauvegarde restaurée. Les paramètres ont été rechargés.');
+      setRestoreFile(null);
+      setRestoreFilePassword('');
+      setRestoreFileConfirmation('');
+      if (restoreFileInputRef.current) restoreFileInputRef.current.value = '';
+      await refreshBackups();
+    } else {
+      toast.error(result.message ?? 'Impossible de restaurer ce fichier.');
+    }
+  };
+
+  const handleDeleteSecurity = async (backup: BackupRecord) => {
+    const confirmed = await requestConfirmation({
+      title: 'Supprimer cette sauvegarde de sécurité ?',
+      message:
+        'Cette sauvegarde de sécurité sera supprimée définitivement. Cette action est irréversible.',
+      confirmLabel: 'Supprimer',
+      cancelLabel: 'Annuler',
+    });
+    if (!confirmed) return;
+
+    setBusy(`delete-${backup.id}`);
+    const result = await supprimerSauvegarde(backup);
+    setBusy(null);
+    if (result.success) {
+      toast.success('Sauvegarde de sécurité supprimée.');
+      await refreshBackups();
+    } else {
+      toast.error(result.message ?? 'Impossible de supprimer la sauvegarde.');
     }
   };
 
@@ -235,13 +331,13 @@ const BackupSection: React.FC<BackupSectionProps> = ({
             <span className="font-medium">Sauvegarde automatique quotidienne</span>
           </label>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Input
               label="Heure de la sauvegarde"
               type="time"
               value={autoHeure}
               onChange={(event) => setAutoHeure(event.target.value)}
-              helper="Format HH:MM (ex. 02:00)"
+              helper="Heure locale (ex. 20:00)"
               disabled={!canModify || !autoEnabled}
             />
             <Input
@@ -249,6 +345,16 @@ const BackupSection: React.FC<BackupSectionProps> = ({
               value={destination}
               onChange={(event) => setDestination(event.target.value)}
               helper="Dossier où enregistrer les sauvegardes"
+              disabled={!canModify}
+            />
+            <Input
+              label="Sauvegardes à conserver"
+              type="number"
+              min={1}
+              max={365}
+              value={String(retention)}
+              onChange={(event) => setRetention(Number(event.target.value))}
+              helper="Les sauvegardes de sécurité ne sont pas supprimées automatiquement."
               disabled={!canModify}
             />
           </div>
@@ -347,6 +453,9 @@ const BackupSection: React.FC<BackupSectionProps> = ({
                           ? 'Sécurité'
                           : 'Manuelle'}.
                       {backup.status === 'ECHEC' ? ' Échec.' : ''}
+                      {backup.status === 'OK' && backup.file_name.toLowerCase().endsWith('.dump')
+                        ? ' Ancienne sauvegarde : restauration manuelle nécessaire.'
+                        : ''}
                     </div>
                     {backup.error_message && (
                       <div className="mt-1 text-[12px] text-red-600 dark:text-red-400">
@@ -371,23 +480,42 @@ const BackupSection: React.FC<BackupSectionProps> = ({
                       variant="outline"
                       size="sm"
                       iconLeft={<RotateCcw size={14} />}
-                      disabled={!canManage || backup.status !== 'OK'}
+                      disabled={
+                        !canManage ||
+                        backup.status !== 'OK' ||
+                        backup.file_name.toLowerCase().endsWith('.dump')
+                      }
                       onClick={() => {
                         setRestoreTarget(backup);
                         setRestorePassword('');
+                        setRestoreConfirmation('');
                       }}
                     >
                       Restaurer
                     </Button>
+                    {backup.kind === 'SECURITE' && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        iconLeft={<Trash2 size={14} />}
+                        loading={busy === `delete-${backup.id}`}
+                        disabled={!canManage}
+                        onClick={() => void handleDeleteSecurity(backup)}
+                      >
+                        Supprimer
+                      </Button>
+                    )}
                   </div>
                 </div>
 
                 {restoreTarget?.id === backup.id && (
                   <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 dark:border-amber-800 dark:bg-amber-950/30">
                     <p className="mb-2 text-[12.5px] text-amber-800 dark:text-amber-300">
-                      Confirmez avec le mot de passe de la directrice pour restaurer cette sauvegarde.
+                      Confirmez avec le mot de passe de la directrice et saisissez RESTAURER pour
+                      restaurer cette sauvegarde.
                     </p>
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <Input
                         label="Mot de passe de la directrice"
                         type="password"
@@ -395,29 +523,36 @@ const BackupSection: React.FC<BackupSectionProps> = ({
                         onChange={(event) => setRestorePassword(event.target.value)}
                         autoComplete="current-password"
                       />
-                      <div className="flex gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setRestoreTarget(null);
-                            setRestorePassword('');
-                          }}
-                        >
-                          Annuler
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="primary"
-                          size="sm"
-                          loading={busy === `restore-${backup.id}`}
-                          disabled={!restorePassword}
-                          onClick={() => void handleRestore()}
-                        >
-                          Confirmer
-                        </Button>
-                      </div>
+                      <Input
+                        label="Saisissez RESTAURER"
+                        value={restoreConfirmation}
+                        onChange={(event) => setRestoreConfirmation(event.target.value)}
+                        autoComplete="off"
+                      />
+                    </div>
+                    <div className="mt-2 flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setRestoreTarget(null);
+                          setRestorePassword('');
+                          setRestoreConfirmation('');
+                        }}
+                      >
+                        Annuler
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        loading={busy === `restore-${backup.id}`}
+                        disabled={!restorePassword || restoreConfirmation !== 'RESTAURER'}
+                        onClick={() => void handleRestore()}
+                      >
+                        Confirmer
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -425,6 +560,92 @@ const BackupSection: React.FC<BackupSectionProps> = ({
             ))}
           </div>
         )}
+      </section>
+
+      <section className="rentila-card p-5 sm:p-6">
+        <div className="mb-4 flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0071D7]/10 text-[#0071D7] dark:bg-[#0071D7]/20 dark:text-[#7DC4FB]">
+            <Upload size={16} />
+          </span>
+          <h2 className="rentila-section-title">Restaurer depuis un fichier</h2>
+        </div>
+
+        <p className="mb-4 text-[13px] text-slate-500 dark:text-slate-400">
+          Choisissez un fichier de sauvegarde créé par l’application. Il sera contrôlé avant tout
+          remplacement.
+        </p>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12.5px] font-medium text-slate-700 dark:text-slate-200">
+              Fichier de sauvegarde
+            </span>
+            <input
+              ref={restoreFileInputRef}
+              type="file"
+              accept=".tar.gz,.tgz,application/gzip"
+              disabled={!canManage || busy === 'restore-file'}
+              onChange={(event) => setRestoreFile(event.target.files?.[0] ?? null)}
+              className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[12.5px] text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-[#0071D7]/10 file:px-2.5 file:py-1.5 file:text-[12px] file:font-medium file:text-[#0071D7] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:file:bg-[#0071D7]/20 dark:file:text-[#7DC4FB]"
+            />
+            <span className="text-[11.5px] text-slate-500 dark:text-slate-400">
+              Seuls les fichiers créés par l’application sont acceptés.
+            </span>
+          </label>
+          <Input
+            label="Mot de passe de la directrice"
+            type="password"
+            value={restoreFilePassword}
+            onChange={(event) => setRestoreFilePassword(event.target.value)}
+            autoComplete="current-password"
+            disabled={!canManage || busy === 'restore-file'}
+          />
+          <Input
+            label="Saisissez RESTAURER"
+            value={restoreFileConfirmation}
+            onChange={(event) => setRestoreFileConfirmation(event.target.value)}
+            autoComplete="off"
+            disabled={!canManage || busy === 'restore-file'}
+          />
+        </div>
+
+        {restoreProgress !== null && (
+          <div className="mt-4">
+            <div className="flex items-center justify-between text-[12px] font-medium text-slate-600 dark:text-slate-300">
+              <span>
+                {restoreProgress < 100
+                  ? 'Envoi du fichier…'
+                  : 'Vérification et restauration en cours…'}
+              </span>
+              <span>{restoreProgress}%</span>
+            </div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div
+                className="h-full rounded-full bg-[#0071D7] transition-all"
+                style={{ width: `${restoreProgress}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="mt-4 flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            iconLeft={<RotateCcw size={15} />}
+            loading={busy === 'restore-file'}
+            disabled={
+              !canManage ||
+              !restoreFile ||
+              !restoreFilePassword ||
+              restoreFileConfirmation !== 'RESTAURER'
+            }
+            onClick={() => void handleRestoreFile()}
+          >
+            Restaurer depuis ce fichier
+          </Button>
+        </div>
       </section>
     </>
   );
@@ -446,6 +667,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialSection = nul
     creerSauvegarde,
     telechargerSauvegarde,
     restaurerSauvegarde,
+    restaurerSauvegardeDepuisFichier,
+    supprimerSauvegarde,
     testerDossierSauvegarde,
     cloturerMois,
   } = useAppStore();
@@ -1053,6 +1276,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialSection = nul
           creerSauvegarde={creerSauvegarde}
           telechargerSauvegarde={telechargerSauvegarde}
           restaurerSauvegarde={restaurerSauvegarde}
+          restaurerSauvegardeDepuisFichier={restaurerSauvegardeDepuisFichier}
+          supprimerSauvegarde={supprimerSauvegarde}
           testerDossierSauvegarde={testerDossierSauvegarde}
           enregistrerBackup={(data) => enregistrerSection('backup', data)}
         />

@@ -11,7 +11,13 @@ import type {
   SettingsSnapshot,
 } from '@/types';
 import { DEFAULT_CONFIG, normalizeTheme } from '@/config/appConfig';
-import { apiDownload, apiRequest } from './client';
+import {
+  ApiClientError,
+  apiDownload,
+  apiRequest,
+  getApiBaseUrl,
+  getApiSessionToken,
+} from './client';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -145,8 +151,9 @@ function decodeBackup(value: unknown): BackupSettings {
   const source = isRecord(value) ? value : {};
   return {
     autoEnabled: boolean(source.autoEnabled, true),
-    autoHeure: text(source.autoHeure, '02:00'),
+    autoHeure: text(source.autoHeure, '20:00'),
     destination: text(source.destination, ''),
+    retention: Math.max(1, Math.min(365, Math.trunc(positiveNumber(source.retention, 30)))),
   };
 }
 
@@ -343,6 +350,63 @@ export async function restaurerSauvegardeApi(id: number, password: string): Prom
     { method: 'POST', body: JSON.stringify({ password, confirmation: 'RESTAURER' }) },
   );
   return result ?? { safetyBackupId: 0 };
+}
+
+export async function restaurerSauvegardeDepuisFichierApi(
+  file: File,
+  password: string,
+  onProgress?: (percent: number) => void,
+): Promise<{ safetyBackupId: number }> {
+  const baseUrl = getApiBaseUrl();
+  if (!baseUrl) throw new Error('Connexion au service impossible. Contactez l’administrateur.');
+
+  return new Promise((resolve, reject) => {
+    const formData = new FormData();
+    formData.append('fichier', file, file.name);
+    formData.append('password', password);
+    formData.append('confirmation', 'RESTAURER');
+
+    const request = new XMLHttpRequest();
+    request.open('POST', `${baseUrl}/backups/restore-upload`);
+    const token = getApiSessionToken();
+    if (token) request.setRequestHeader('Authorization', `Bearer ${token}`);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress?.(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+      }
+    };
+    request.onerror = () => {
+      reject(new Error('L’envoi de la sauvegarde a échoué. Vérifiez la connexion.'));
+    };
+    request.onload = () => {
+      let payload: unknown = null;
+      try {
+        payload = request.responseText ? JSON.parse(request.responseText) : null;
+      } catch {
+        payload = null;
+      }
+
+      if (request.status >= 200 && request.status < 300) {
+        const data = isRecord(payload) && isRecord(payload.data) ? payload.data : {};
+        resolve({ safetyBackupId: number(data.safetyBackupId, 0) });
+        return;
+      }
+
+      const error = isRecord(payload) && isRecord(payload.error) ? payload.error : {};
+      reject(new ApiClientError(
+        request.status,
+        typeof error.code === 'string' ? error.code : 'UPLOAD_FAILED',
+        typeof error.message === 'string'
+          ? error.message
+          : 'La restauration depuis ce fichier a échoué.',
+      ));
+    };
+    request.send(formData);
+  });
+}
+
+export async function supprimerSauvegardeApi(id: number): Promise<void> {
+  await apiRequest(`/backups/${id}`, () => undefined, { method: 'DELETE' });
 }
 
 export async function testerDossierSauvegardeApi(path: string): Promise<string> {

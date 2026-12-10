@@ -17,6 +17,7 @@ declare module 'formidable' {
   }
 
   export interface FormidableOptions {
+    uploadDir?: string;
     maxFileSize?: number;
     maxTotalFileSize?: number;
     maxFiles?: number;

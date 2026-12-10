@@ -47,8 +47,9 @@ export const SECURITY_DEFAULTS = {
 
 export const BACKUP_DEFAULTS = {
   autoEnabled: true,
-  autoHeure: '02:00',
+  autoHeure: '20:00',
   destination: '',
+  retention: 30,
 };
 
 const nullablePenaltyRate = z.preprocess(
@@ -164,6 +165,7 @@ export const BackupSchema = z.object({
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure attendue au format HH:MM.'),
   destination: z.string().trim().max(500).default(''),
+  retention: z.coerce.number().int().min(1).max(365).default(30),
 });
 
 export type IdentitySettings = z.infer<typeof IdentitySchema> & {
@@ -313,6 +315,13 @@ export function normalizeSettings(raw: unknown): SettingsConfig {
         typeof backupSource.autoEnabled === 'boolean' ? backupSource.autoEnabled : BACKUP_DEFAULTS.autoEnabled,
       autoHeure: text(backupSource.autoHeure, BACKUP_DEFAULTS.autoHeure),
       destination: text(backupSource.destination, BACKUP_DEFAULTS.destination),
+      retention: Math.max(
+        1,
+        Math.min(
+          365,
+          Math.trunc(positiveNumberOr(backupSource.retention, BACKUP_DEFAULTS.retention)),
+        ),
+      ),
     },
   };
 }

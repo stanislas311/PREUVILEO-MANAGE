@@ -146,7 +146,7 @@ export const requireDirectrice: RequestHandler = (request, _response, next) => {
 
 export async function audit(
   pool: Pool | PoolClient,
-  userId: number,
+  userId: number | null,
   userName: string,
   action: string,
   entity: string,

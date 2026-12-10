@@ -2910,62 +2910,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         default:
           $ref: '#/components/responses/UnexpectedError'
-  /sauvegardes/export:
-    get:
-      tags: [Sauvegardes]
-      operationId: exportBackup
-      summary: Télécharger une sauvegarde
-      x-required-permission: ADMINISTRATION:MODIFICATION
-      responses:
-        '200':
-          description: Sauvegarde JSON complète incluant les photos.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BackupDocument'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        default:
-          $ref: '#/components/responses/UnexpectedError'
-  /sauvegardes/restauration:
-    post:
-      tags: [Sauvegardes]
-      operationId: restoreBackup
-      summary: Valider et restaurer une sauvegarde
-      description: La restauration valide le format, les types et les références avant remplacement, puis écrit le journal d'audit.
-      x-required-permission: ADMINISTRATION:MODIFICATION
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/BackupDocument'
-      responses:
-        '200':
-          description: Sauvegarde restaurée.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [restauree]
-                properties:
-                  restauree:
-                    type: boolean
-                    const: true
-                  dateRestauration:
-                    $ref: '#/components/schemas/DateTime'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/BusinessRuleViolation'
-        default:
-          $ref: '#/components/responses/UnexpectedError'
   /journal:
     get:
       tags: [Journal d'audit]
@@ -3424,6 +3368,33 @@ paths:
           $ref: '#/components/responses/Forbidden'
         default:
           $ref: '#/components/responses/UnexpectedError'
+  /backups/{id}:
+    delete:
+      tags: [Sauvegardes]
+      operationId: deleteBackup
+      summary: Supprimer une sauvegarde de sécurité
+      description: Seules les sauvegardes de sécurité peuvent être supprimées manuellement.
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '204':
+          description: Sauvegarde supprimée.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
   /backups/{id}/download:
     get:
       tags: [Sauvegardes]
@@ -3501,6 +3472,65 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /backups/restore-upload:
+    post:
+      tags: [Sauvegardes]
+      operationId: restoreBackupUpload
+      summary: Restaurer une sauvegarde depuis un fichier
+      description: Reçoit un fichier .tar.gz de 5 Go maximum, vérifie le manifeste et l'empreinte SHA-256, puis restaure après création d'une sauvegarde de sécurité. Exige le mot de passe de la directrice et la confirmation RESTAURER.
+      x-required-permission: ADMINISTRATION:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [fichier, password, confirmation]
+              properties:
+                fichier:
+                  type: string
+                  format: binary
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+                confirmation:
+                  type: string
+                  const: RESTAURER
+      responses:
+        '200':
+          description: Sauvegarde restaurée.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [restored, safetyBackupId]
+                    properties:
+                      restored:
+                        type: boolean
+                        const: true
+                      safetyBackupId:
+                        type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        '413':
+          description: Fichier trop volumineux.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         default:
           $ref: '#/components/responses/UnexpectedError'
   /import/analyse:
@@ -6291,16 +6321,23 @@ components:
           maximum: 120
     BackupSettings:
       type: object
-      required: [autoEnabled, autoHeure, destination]
+      required: [autoEnabled, autoHeure, destination, retention]
       properties:
         autoEnabled:
           type: boolean
         autoHeure:
           type: string
           pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+          default: '20:00'
         destination:
           type: string
           maxLength: 500
+        retention:
+          type: integer
+          minimum: 1
+          maximum: 365
+          default: 30
+          description: Nombre de sauvegardes manuelles et automatiques conservées. Les sauvegardes de sécurité sont exclues de la rotation.
     SettingsSnapshot:
       type: object
       required: [identity, receipts, rules, security, updatedAt]
@@ -6406,23 +6443,6 @@ components:
         dataUrl:
           type: string
       description: Fournir soit dataBase64, soit dataUrl. PNG ou SVG, 2 Mo maximum.
-    BackupDocument:
-      type: object
-      required: [format, createdAt, state, photos]
-      properties:
-        format:
-          type: string
-          const: PREUVILEO_BACKUP_V1
-        createdAt:
-          $ref: '#/components/schemas/DateTime'
-        state:
-          type: object
-          description: Snapshot validé de l'état métier; secrets et jetons de session exclus.
-          additionalProperties: true
-        photos:
-          type: array
-          items:
-            $ref: '#/components/schemas/PropertyPhoto'
     ReportResult:
       type: object
       required: [type, data]

@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Gauge } from '@/components/ui/Gauge';
 import { propertyImage } from '@/data/media';
+import { toast } from 'sonner';
 import {
   Building2,
   Users,
@@ -40,7 +41,33 @@ const itemUp = {
 };
 
 export const DashboardPage: React.FC = () => {
-  const { state, setActiveScreen, ensureMonthOpen } = useAppStore();
+  const { state, setActiveScreen, ensureMonthOpen, creerSauvegarde, chargerPosteHote } =
+    useAppStore();
+  const [backupBusy, setBackupBusy] = React.useState(false);
+  const isDirectrice = Boolean(state.currentUser?.role.protege);
+  const hostStatus = state.hostStatus;
+  const backupStale = React.useMemo(() => {
+    if (!isDirectrice || !hostStatus) return false;
+    if (!hostStatus.lastBackupAt) return true;
+    const time = new Date(hostStatus.lastBackupAt).getTime();
+    return !Number.isFinite(time) || Date.now() - time > 24 * 60 * 60 * 1000;
+  }, [isDirectrice, hostStatus]);
+
+  React.useEffect(() => {
+    if (isDirectrice) void chargerPosteHote();
+  }, [isDirectrice, chargerPosteHote]);
+
+  const handleBackupNow = async () => {
+    setBackupBusy(true);
+    const result = await creerSauvegarde();
+    setBackupBusy(false);
+    if (result.success) {
+      toast.success('Sauvegarde créée.');
+    } else {
+      toast.error(result.message ?? 'Impossible de créer la sauvegarde.');
+    }
+  };
+
   React.useEffect(() => {
     const [y, mo] = state.config.dateReferenceSimulation.split('-').map(Number);
     ensureMonthOpen(mo, y);
@@ -82,6 +109,40 @@ export const DashboardPage: React.FC = () => {
           Encaisser un loyer
         </Button>
       </div>
+
+      {backupStale && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+                <AlertTriangle size={18} />
+              </span>
+              <div>
+                <p className="text-[13.5px] font-semibold text-amber-900 dark:text-amber-200">
+                  Aucune sauvegarde depuis hier. Sauvegardez maintenant.
+                </p>
+                <p className="text-[12.5px] text-amber-800 dark:text-amber-300">
+                  Une sauvegarde récente protège vos données.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              loading={backupBusy}
+              onClick={() => void handleBackupNow()}
+              className="self-start sm:self-auto"
+            >
+              Sauvegarder maintenant
+            </Button>
+          </div>
+        </motion.div>
+      )}
 
       {/* KPI */}
       <motion.div

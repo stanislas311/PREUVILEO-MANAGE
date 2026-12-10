@@ -53,8 +53,9 @@ describe('settings defaults', () => {
     });
     expect(settings.backup).toEqual({
       autoEnabled: true,
-      autoHeure: '02:00',
+      autoHeure: '20:00',
       destination: '',
+      retention: 30,
     });
   });
 
@@ -120,8 +121,12 @@ describe('settings validation', () => {
       maxEchecsConnexion: 2,
       dureeBlocageMinutes: 500,
     }).success).toBe(false);
-    expect(BackupSchema.safeParse({ autoEnabled: true, autoHeure: '02:00', destination: '' }).success).toBe(true);
+    expect(BackupSchema.safeParse({ autoEnabled: true, autoHeure: '20:00', destination: '' }).success).toBe(true);
     expect(BackupSchema.safeParse({ autoEnabled: true, autoHeure: '25:00', destination: '' }).success).toBe(false);
+    expect(BackupSchema.parse({ autoEnabled: true, autoHeure: '20:00', destination: '' }).retention).toBe(30);
+    expect(BackupSchema.safeParse({ autoEnabled: true, autoHeure: '20:00', destination: '', retention: 0 }).success).toBe(false);
+    expect(BackupSchema.safeParse({ autoEnabled: true, autoHeure: '20:00', destination: '', retention: 366 }).success).toBe(false);
+    expect(BackupSchema.parse({ autoEnabled: true, autoHeure: '20:00', destination: '', retention: '12' }).retention).toBe(12);
   });
 });
 

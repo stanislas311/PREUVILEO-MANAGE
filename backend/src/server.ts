@@ -13,22 +13,34 @@ const server = app.listen(config.PORT, () => {
 
 let automaticBackupRunning = false;
 
+function localDateKey(value: Date): string {
+  return [
+    value.getFullYear(),
+    String(value.getMonth() + 1).padStart(2, '0'),
+    String(value.getDate()).padStart(2, '0'),
+  ].join('-');
+}
+
 async function runAutomaticBackupIfDue(): Promise<void> {
   if (automaticBackupRunning) return;
   try {
     const settings = await readSettingsConfig(pool);
     if (!settings.backup.autoEnabled || !settings.backup.autoHeure) return;
+    const [hours, minutes] = settings.backup.autoHeure.split(':').map(Number);
     const now = new Date();
-    if (now.toTimeString().slice(0, 5) !== settings.backup.autoHeure) return;
+    const scheduled = new Date(now);
+    scheduled.setHours(hours, minutes, 0, 0);
 
     const { rows } = await pool.query<{ created_at: string }>(
       `SELECT created_at FROM backups
-       WHERE status = 'OK' AND kind = 'AUTOMATIQUE'
+       WHERE kind = 'AUTOMATIQUE' AND status = 'OK'
        ORDER BY created_at DESC, id DESC LIMIT 1`,
     );
     const lastRun = rows[0]?.created_at ? new Date(rows[0].created_at) : null;
-    const today = now.toISOString().slice(0, 10);
-    if (lastRun && lastRun.toISOString().slice(0, 10) === today) return;
+    if (lastRun && localDateKey(lastRun) === localDateKey(now)) return;
+
+    const isCatchUp = !lastRun || now.getTime() - lastRun.getTime() >= 24 * 60 * 60 * 1000;
+    if (now < scheduled && !isCatchUp) return;
 
     automaticBackupRunning = true;
     try {
@@ -36,6 +48,7 @@ async function runAutomaticBackupIfDue(): Promise<void> {
         userId: null,
         kind: 'AUTOMATIQUE',
         destination: settings.backup.destination,
+        retention: settings.backup.retention,
       });
       console.log('Sauvegarde automatique terminée.');
     } catch (error) {
@@ -47,6 +60,8 @@ async function runAutomaticBackupIfDue(): Promise<void> {
     console.error('Planificateur de sauvegarde indisponible:', error);
   }
 }
+
+void runAutomaticBackupIfDue();
 
 const backupTimer = setInterval(() => {
   void runAutomaticBackupIfDue();
