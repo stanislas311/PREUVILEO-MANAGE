@@ -42,6 +42,28 @@ Vite indique l’adresse locale à ouvrir (port configuré : `http://localhost:3
 | `node scripts/recette-playwright.mjs` | Lance les scénarios Playwright de recette (Chrome requis). |
 | `node scripts/audit-ui-pages.mjs` | Capture 16 écrans en thème clair et sombre à 1440×900 (Chrome requis). |
 
+## Dépendances ajoutées pour la rédaction de documents (Bloc 6)
+
+Toutes les versions ci-dessous étaient publiées depuis plus de 14 jours au moment de l’ajout et sont sous licence MIT. Aucun service externe n’est appelé à l’exécution.
+
+| Paquet | Version | Licence | Usage |
+|---|---|---|---|
+| `@tiptap/core` | 3.35.0 | MIT | Éditeur de texte riche. |
+| `@tiptap/extension-image` | 3.35.0 | MIT | Insertion d’images dans les modèles. |
+| `@tiptap/extension-table` | 3.35.0 | MIT | Tableaux des modèles. |
+| `@tiptap/pm` | 3.35.0 | MIT | Socle ProseMirror de l’éditeur. |
+| `@tiptap/react` | 3.35.0 | MIT | Intégration React de l’éditeur. |
+| `@tiptap/starter-kit` | 3.35.0 | MIT | Commandes de base (titres, gras, listes). |
+| `docx` | 9.16.0 | MIT | Génération des fichiers Word. |
+| `htmlparser2` | 12.0.0 | MIT | Analyse du texte enrichi pour le rendu PDF. |
+| `pdfkit` | 0.21.0 | MIT | Génération des PDF A4 hors ligne. |
+| `sanitize-html` | 2.18.2 | MIT | Nettoyage du texte enrichi avant enregistrement. |
+| `@types/pdfkit` | 0.17.7 | MIT | Types TypeScript de `pdfkit` (développement). |
+| `@types/sanitize-html` | 2.16.2 | MIT | Types TypeScript de `sanitize-html` (développement). |
+| `pdf-parse` | 1.1.4 | MIT | Vérification du texte des PDF dans les tests (développement). |
+
+Des versions transitives sont fixées dans `overrides` de `package.json` (`fflate`, `fast-equals`, `use-sync-external-store`, `linebreak`, `@noble/hashes`, `@noble/ciphers`, `fontkit`, `png-js`, `nanoid`, `prosemirror-*` et `@types/node` de `docx`), toutes sous licence MIT. La police Source Sans 3 utilisée par les PDF est embarquée dans `backend/assets/fonts/` sous licence OFL.
+
 ## Comptes et connexion (API)
 
 L’authentification est vérifiée par l’API dans la table `users` : le compte doit exister en base avant la connexion.
@@ -98,7 +120,8 @@ Une partie du code, des tests et de la documentation a été produite avec l'ass
 - Les relances sont proposées/copier-coller; aucun SMS, WhatsApp ou courriel n'est envoyé automatiquement.
 - La réinitialisation/déverrouillage de mot de passe n’est pas exposée dans l’interface en mode API. Le compte de démonstration et son mot de passe ne constituent pas une configuration de production.
 - La restauration reconnaît le format courant `PREUVILEO_BACKUP_V1`; la migration de sauvegardes historiques n'est pas garantie.
-- Les exports Excel sont générés localement. Les PDF sont produits par l'impression du navigateur.
+- Les exports Excel sont générés localement. Les quittances et états imprimables passent par l’impression du navigateur ; les documents rédigés du Bloc 6 sont exportés en Word et en PDF A4 par le serveur, sans accès réseau.
+- Le Bloc 6 étend le périmètre au-delà du cahier des charges initial : rédaction et versionnement des baux, avenants et mandats de gestion, génération de documents libres, export Word/PDF hors ligne et rebranchement du courrier d’impayé. Ces documents restent des modèles de travail à faire valider par la directrice avant signature ; aucune signature électronique n’est produite. Le détail est consigné dans [`Ecarts_maquette.md`](./Ecarts_maquette.md).
 - La recette des critères de performance sur 500 logements et des essais concurrents sur plusieurs postes doit être réalisée avec la direction.
 - Le déroulé de présentation en 10 minutes est décrit dans [`docs/Demo.md`](./docs/Demo.md).
 

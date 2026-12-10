@@ -1598,6 +1598,188 @@ describe('PostgreSQL integration on preuvileo_essais', () => {
       .not.toContain(replaced.body.data.id);
   });
 
+  it('génère des documents depuis un modèle, versionne les remplacements et refuse l’agent', async () => {
+    const app = createApp(pool);
+    const binaryParser = (
+      response: NodeJS.ReadableStream,
+      callback: (error: Error | null, body: Buffer) => void,
+    ) => {
+      const chunks: Buffer[] = [];
+      response.on('data', (chunk: Buffer) => chunks.push(chunk));
+      response.on('end', () => callback(null, Buffer.concat(chunks)));
+    };
+
+    const templates = await request(app)
+      .get('/api/document-templates?cible=BAIL')
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(templates.status).toBe(200);
+    const model = templates.body.data.find((item: { code: string }) => item.code === 'RELANCE_IMPAYE');
+    expect(model).toBeTruthy();
+
+    const prepared = await request(app)
+      .get(`/api/document-templates/${model.id}/prepare?bailId=${leaseId}`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(prepared.status).toBe(200);
+    expect(prepared.body.data.contenuHtml).toContain('Tenant');
+
+    const generated = await request(app)
+      .post('/api/documents/generated')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({
+        bailId: leaseId,
+        modeleId: model.id,
+        contenuHtml: '<h1>Relance</h1><p>Merci de régulariser votre situation.</p>',
+      });
+    expect(generated.status).toBe(201);
+    expect(generated.body.data.version).toBe(1);
+    expect(generated.body.data.modeleId).toBe(model.id);
+    expect(generated.body.data.categorie).toBe(model.categorie);
+    expect(generated.body.data.contenuDisponible).toBe(true);
+
+    const content = await request(app)
+      .get(`/api/documents/${generated.body.data.id}/content`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(content.status).toBe(200);
+    expect(content.body.data.contenuHtml).toContain('Merci de régulariser');
+
+    const exportedPdf = await request(app)
+      .get(`/api/documents/${generated.body.data.id}/export/pdf`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .buffer(true)
+      .parse(binaryParser);
+    expect(exportedPdf.status).toBe(200);
+    expect(exportedPdf.headers['content-type']).toContain('application/pdf');
+    expect(exportedPdf.body.subarray(0, 4).toString()).toBe('%PDF');
+
+    const exportedDocx = await request(app)
+      .get(`/api/documents/${generated.body.data.id}/export/docx`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .buffer(true)
+      .parse(binaryParser);
+    expect(exportedDocx.status).toBe(200);
+    expect(exportedDocx.headers['content-type']).toContain('wordprocessingml');
+    expect(exportedDocx.body.subarray(0, 2).toString()).toBe('PK');
+
+    const replaced = await request(app)
+      .post('/api/documents/generated')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({
+        bailId: leaseId,
+        modeleId: model.id,
+        contenuHtml: '<h1>Relance</h1><p>Deuxième version du courrier.</p>',
+        remplaceDocumentId: generated.body.data.id,
+      });
+    expect(replaced.status).toBe(201);
+    expect(replaced.body.data.version).toBe(2);
+    expect(replaced.body.data.versionPrecedenteId).toBe(generated.body.data.id);
+
+    const listed = await request(app)
+      .get(`/api/documents?bailId=${leaseId}&categorie=${encodeURIComponent(model.categorie)}`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(listed.status).toBe(200);
+    const previous = listed.body.data.find((item: { id: number }) => item.id === generated.body.data.id);
+    expect(previous.derniereVersion).toBe(false);
+
+    const free = await request(app)
+      .post('/api/documents/generated')
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({ bailId: leaseId, contenuHtml: '<p>Document libre rédigé sans modèle.</p>', nomFichier: 'note-libre.docx' });
+    expect(free.status).toBe(201);
+    expect(free.body.data.modeleId).toBeNull();
+    expect(free.body.data.categorie).toBe('Courrier');
+
+    const forbidden = await request(app)
+      .post('/api/documents/generated')
+      .set('Authorization', `Bearer ${agentSession}`)
+      .send({ bailId: leaseId, contenuHtml: '<p>Texte interdit.</p>' });
+    expect(forbidden.status).toBe(403);
+
+    const updatedTemplate = await request(app)
+      .put(`/api/document-templates/${model.id}`)
+      .set('Authorization', `Bearer ${adminSession}`)
+      .send({ contenuHtml: '<h1>Modèle de test</h1><p>Contenu modifié pour la vérification.</p>' });
+    expect(updatedTemplate.status).toBe(200);
+    expect(updatedTemplate.body.data.version).toBe(model.version + 1);
+
+    const templateVersions = await request(app)
+      .get(`/api/document-templates/${model.id}/versions`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(templateVersions.status).toBe(200);
+    expect(templateVersions.body.data[0].version).toBe(model.version + 1);
+
+    const restoredTemplate = await request(app)
+      .post(`/api/document-templates/${model.id}/restore`)
+      .set('Authorization', `Bearer ${adminSession}`);
+    expect(restoredTemplate.status).toBe(200);
+    expect(restoredTemplate.body.data.version).toBe(model.version + 2);
+    expect(restoredTemplate.body.data.contenuHtml).toBe(model.contenuHtml);
+
+    const refusedTemplate = await request(app)
+      .put(`/api/document-templates/${model.id}`)
+      .set('Authorization', `Bearer ${agentSession}`)
+      .send({ contenuHtml: '<p>Modification interdite.</p>' });
+    expect(refusedTemplate.status).toBe(403);
+  });
+
+  it('réserve la modification des modèles à la directrice et laisse un gestionnaire rédiger', async () => {
+    const app = createApp(pool);
+    const managerRole = await pool.query<{ id: number }>(
+      `INSERT INTO roles (name, protected) VALUES ($1, FALSE) RETURNING id`,
+      [`Test Paramètres ${suffix}`],
+    );
+    const managerRoleId = managerRole.rows[0].id;
+    await pool.query(
+      `INSERT INTO role_permissions (role_id, module, level)
+       VALUES ($1, 'PARAMETRES', 'MODIFICATION'), ($1, 'LOCATAIRES', 'MODIFICATION')`,
+      [managerRoleId],
+    );
+    const managerPassword = await bcrypt.hash(`Manager-${suffix}-Test`, 10);
+    const manager = await pool.query<{ id: number }>(
+      `INSERT INTO users (role_id, name, first_name, identifier, password_hash)
+       VALUES ($1, 'Gestionnaire', 'Test', $2, $3)
+       RETURNING id`,
+      [managerRoleId, `manager.test.${suffix}`, managerPassword],
+    );
+    const managerSession = `test-manager-${suffix}`;
+    await pool.query(
+      `INSERT INTO sessions (token_hash, user_id, expires_at)
+       VALUES ($1, $2, NOW() + INTERVAL '1 hour')`,
+      [digestToken(managerSession), manager.rows[0].id],
+    );
+
+    const templates = await request(app)
+      .get('/api/document-templates?cible=BAIL')
+      .set('Authorization', `Bearer ${managerSession}`);
+    expect(templates.status).toBe(200);
+    const model = templates.body.data.find((item: { code: string }) => item.code === 'RELANCE_IMPAYE');
+    expect(model).toBeTruthy();
+
+    const refusedUpdate = await request(app)
+      .put(`/api/document-templates/${model.id}`)
+      .set('Authorization', `Bearer ${managerSession}`)
+      .send({ contenuHtml: '<p>Modification interdite au gestionnaire.</p>' });
+    expect(refusedUpdate.status).toBe(403);
+    expect(refusedUpdate.body.error.code).toBe('FORBIDDEN');
+
+    const refusedRestore = await request(app)
+      .post(`/api/document-templates/${model.id}/restore`)
+      .set('Authorization', `Bearer ${managerSession}`);
+    expect(refusedRestore.status).toBe(403);
+    expect(refusedRestore.body.error.code).toBe('FORBIDDEN');
+
+    const generated = await request(app)
+      .post('/api/documents/generated')
+      .set('Authorization', `Bearer ${managerSession}`)
+      .send({
+        bailId: leaseId,
+        modeleId: model.id,
+        contenuHtml: '<h1>Relance</h1><p>Rédigée par le gestionnaire autorisé.</p>',
+      });
+    expect(generated.status).toBe(201);
+    expect(generated.body.data.categorie).toBe(model.categorie);
+    expect(generated.body.data.modeleId).toBe(model.id);
+  });
+
   it('gère les pièces d’identité, le journal et le périmètre', async () => {
     const app = createApp(pool);
     const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('piece identite')]);

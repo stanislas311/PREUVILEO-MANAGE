@@ -280,7 +280,7 @@ paths:
         $ref: '#/components/requestBodies/UserCreate'
       responses:
         '201':
-          description: Utilisateur crǸǸ avec un mot de passe temporaire.
+          description: Utilisateur créé avec un mot de passe temporaire.
           content:
             application/json:
               schema:
@@ -330,7 +330,7 @@ paths:
         $ref: '#/components/requestBodies/UserUpdate'
       responses:
         '200':
-          description: Utilisateur modifiǸ.
+          description: Utilisateur modifié.
           content:
             application/json:
               schema:
@@ -3933,7 +3933,7 @@ paths:
       tags: [Documents et fichiers]
       operationId: listDocuments
       summary: Lister les documents versionnés d'une cible
-      x-required-permission: Selon le module de la cible
+      x-required-permission: Module de la cible:LECTURE
       parameters:
         - name: bailId
           in: query
@@ -3995,7 +3995,7 @@ paths:
       operationId: addDocument
       summary: Ajouter ou remplacer un document
       description: PDF ou Word .docx (10 Mo), JPEG ou PNG (5 Mo), vérifiés par signature réelle.
-      x-required-permission: Selon le module de la cible
+      x-required-permission: Module de la cible:MODIFICATION
       requestBody:
         required: true
         content:
@@ -4066,7 +4066,7 @@ paths:
       tags: [Documents et fichiers]
       operationId: downloadDocument
       summary: Télécharger un document versionné
-      x-required-permission: Selon le module de la cible
+      x-required-permission: Module de la cible:LECTURE
       responses:
         '200':
           description: Contenu binaire du document.
@@ -4107,10 +4107,437 @@ paths:
       tags: [Documents et fichiers]
       operationId: deleteDocument
       summary: Supprimer un document versionné
-      x-required-permission: Selon le module de la cible
+      x-required-permission: Module de la cible:MODIFICATION
       responses:
         '204':
           description: Document supprimé.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /document-templates:
+    get:
+      tags: [Documents et fichiers]
+      operationId: listDocumentTemplates
+      summary: Lister les modèles de documents
+      description: |
+        Modèles rédigés par la direction. Une session valide suffit (aucun droit de module supplémentaire).
+        Erreurs: 401 UNAUTHENTICATED; 403 PASSWORD_CHANGE_REQUIRED; 400 VALIDATION_ERROR si `cible` est invalide.
+      x-required-permission: Session valide
+      parameters:
+        - name: cible
+          in: query
+          schema:
+            type: string
+            enum: [BAIL, MANDAT, DOCUMENT]
+        - name: targetKind
+          in: query
+          schema:
+            type: string
+            enum: [BAIL, MANDAT, DOCUMENT]
+      responses:
+        '200':
+          description: Liste des modèles triés par ordre puis par nom.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DocumentTemplate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /document-templates/{templateId}:
+    parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Documents et fichiers]
+      operationId: getDocumentTemplate
+      summary: Lire un modèle de document
+      description: |
+        Une session valide suffit. Erreurs: 400 VALIDATION_ERROR; 401 UNAUTHENTICATED;
+        403 PASSWORD_CHANGE_REQUIRED; 404 TEMPLATE_NOT_FOUND.
+      x-required-permission: Session valide
+      responses:
+        '200':
+          description: Modèle demandé.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DocumentTemplate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      tags: [Documents et fichiers]
+      operationId: updateDocumentTemplate
+      summary: Modifier un modèle de document
+      description: |
+        Réservé à la directrice (rôle protégé) avec PARAMETRES:MODIFICATION. Chaque modification crée une version.
+        Erreurs: 400 VALIDATION_ERROR; 401 UNAUTHENTICATED; 403 FORBIDDEN (droit ou rôle directrice);
+        403 PASSWORD_CHANGE_REQUIRED; 404 TEMPLATE_NOT_FOUND; 422 TEMPLATE_EMPTY.
+      x-required-permission: PARAMETRES:MODIFICATION + rôle directrice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                contenuHtml:
+                  type: string
+                  minLength: 1
+                  maxLength: 200000
+                contentHtml:
+                  type: string
+                  minLength: 1
+                  maxLength: 200000
+              description: Fournir `contenuHtml` ou `contentHtml`; le texte ne doit pas être vide.
+      responses:
+        '200':
+          description: Modèle mis à jour et versionné.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DocumentTemplate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /document-templates/{templateId}/prepare:
+    parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Documents et fichiers]
+      operationId: prepareDocumentTemplate
+      summary: Préparer un modèle rempli pour une cible
+      description: |
+        Remplit le modèle avec les données du bail, du mandat, de la propriété, du propriétaire ou du locataire.
+        Droit LECTURE du module de la cible, puis contrôle du périmètre de propriété.
+        Erreurs: 400 VALIDATION_ERROR; 401 UNAUTHENTICATED; 403 FORBIDDEN (droit, périmètre ou
+        PASSWORD_CHANGE_REQUIRED); 404 TEMPLATE_NOT_FOUND ou NOT_FOUND (cible); 422 DOCUMENT_TARGET_INVALID,
+        DOCUMENT_TARGET_REQUIRED ou TEMPLATE_TARGET_MISMATCH.
+      x-required-permission: Module de la cible:LECTURE
+      parameters:
+        - name: bailId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: mandatId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: proprieteId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: proprietaireId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: locataireId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Modèle rempli et échéances impayées intégrées.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DocumentPrepare'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /document-templates/{templateId}/restore:
+    parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      tags: [Documents et fichiers]
+      operationId: restoreDocumentTemplate
+      summary: Rétablir le contenu d'origine d'un modèle
+      description: |
+        Réservé à la directrice (rôle protégé) avec PARAMETRES:MODIFICATION; crée une nouvelle version.
+        Erreurs: 400 VALIDATION_ERROR; 401 UNAUTHENTICATED; 403 FORBIDDEN (droit ou rôle directrice);
+        403 PASSWORD_CHANGE_REQUIRED; 404 TEMPLATE_NOT_FOUND.
+      x-required-permission: PARAMETRES:MODIFICATION + rôle directrice
+      responses:
+        '200':
+          description: Modèle rétabli et versionné.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DocumentTemplate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /document-templates/{templateId}/versions:
+    parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Documents et fichiers]
+      operationId: listDocumentTemplateVersions
+      summary: Lister les versions d'un modèle
+      description: |
+        Droit PARAMETRES:LECTURE (la directrice n'est pas exigée pour la consultation).
+        Erreurs: 400 VALIDATION_ERROR; 401 UNAUTHENTICATED; 403 FORBIDDEN ou PASSWORD_CHANGE_REQUIRED;
+        404 TEMPLATE_NOT_FOUND.
+      x-required-permission: PARAMETRES:LECTURE
+      responses:
+        '200':
+          description: Versions du modèle, de la plus récente à la plus ancienne.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DocumentTemplateVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /documents/generated:
+    post:
+      tags: [Documents et fichiers]
+      operationId: generateDocument
+      summary: Générer un document Word depuis un modèle ou en texte libre
+      description: |
+        Crée une nouvelle version (Word .docx) rattachée à une cible. Le modèle est optionnel:
+        sans `modeleId`, le document est libre et rangé dans la catégorie fournie (`Courrier` par défaut).
+        Droit MODIFICATION du module de la cible, puis contrôle du périmètre de propriété.
+        Erreurs: 400 VALIDATION_ERROR; 401 UNAUTHENTICATED; 403 FORBIDDEN (droit, périmètre ou
+        PASSWORD_CHANGE_REQUIRED); 404 TEMPLATE_NOT_FOUND, NOT_FOUND (cible) ou DOCUMENT_NOT_FOUND
+        (remplacement); 422 DOCUMENT_CONTENT_REQUIRED, DOCUMENT_EMPTY, DOCUMENT_TARGET_INVALID,
+        DOCUMENT_TARGET_REQUIRED ou TEMPLATE_TARGET_MISMATCH.
+      x-required-permission: Module de la cible:MODIFICATION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeneratedDocumentInput'
+      responses:
+        '201':
+          description: Document Word créé et versionné.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DocumentRecord'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRuleViolation'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /documents/{documentId}/content:
+    parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Documents et fichiers]
+      operationId: getDocumentContent
+      summary: Lire le texte modifiable d'un document généré
+      description: |
+        Droit LECTURE du module de la cible et contrôle du périmètre.
+        Erreurs: 400 VALIDATION_ERROR; 401 UNAUTHENTICATED; 403 FORBIDDEN ou PASSWORD_CHANGE_REQUIRED;
+        404 NOT_FOUND; 409 DOCUMENT_CONTENT_MISSING si le document n'a pas de texte modifiable.
+      x-required-permission: Module de la cible:LECTURE
+      responses:
+        '200':
+          description: Contenu HTML et rattachement du document.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DocumentContent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /documents/{documentId}/export/pdf:
+    parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Documents et fichiers]
+      operationId: exportDocumentPdf
+      summary: Exporter un document généré en PDF
+      description: |
+        Droit LECTURE du module de la cible et contrôle du périmètre; l'action est auditée.
+        Erreurs: 400 VALIDATION_ERROR; 401 UNAUTHENTICATED; 403 FORBIDDEN ou PASSWORD_CHANGE_REQUIRED;
+        404 NOT_FOUND; 409 DOCUMENT_CONTENT_MISSING.
+      x-required-permission: Module de la cible:LECTURE
+      responses:
+        '200':
+          description: Fichier PDF du document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /documents/{documentId}/export/docx:
+    parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Documents et fichiers]
+      operationId: exportDocumentDocx
+      summary: Exporter le fichier Word d'un document
+      description: |
+        Droit LECTURE du module de la cible et contrôle du périmètre; l'action est auditée.
+        Erreurs: 400 VALIDATION_ERROR; 401 UNAUTHENTICATED; 403 FORBIDDEN ou PASSWORD_CHANGE_REQUIRED;
+        404 NOT_FOUND.
+      x-required-permission: Module de la cible:LECTURE
+      responses:
+        '200':
+          description: Fichier Word .docx du document.
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4794,6 +5221,10 @@ components:
           minimum: 1
         versionPrecedenteId:
           type: integer
+        modeleId:
+          type: integer
+        contenuDisponible:
+          type: boolean
         derniereVersion:
           type: boolean
         ajouteParId:
@@ -4802,6 +5233,168 @@ components:
           $ref: '#/components/schemas/DateTime'
         url:
           type: string
+    DocumentTemplate:
+      type: object
+      required: [id, code, nom, description, cible, categorie, contenuHtml, version, ordre, placeholders, dateCreation, dateModification]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        nom:
+          type: string
+        description:
+          type: string
+        cible:
+          type: string
+          enum: [BAIL, MANDAT, DOCUMENT]
+        categorie:
+          type: string
+        contenuHtml:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        ordre:
+          type: integer
+        placeholders:
+          type: array
+          items:
+            type: string
+        modifieParId:
+          type: integer
+        dateCreation:
+          $ref: '#/components/schemas/DateTime'
+        dateModification:
+          $ref: '#/components/schemas/DateTime'
+    DocumentTemplateVersion:
+      type: object
+      required: [id, modeleId, version, dateCreation]
+      properties:
+        id:
+          type: integer
+        modeleId:
+          type: integer
+        version:
+          type: integer
+          minimum: 1
+        creeParId:
+          type: integer
+        dateCreation:
+          $ref: '#/components/schemas/DateTime'
+    DocumentPrepare:
+      type: object
+      required: [modele, cible, contenuHtml, placeholders, impayes]
+      properties:
+        modele:
+          $ref: '#/components/schemas/DocumentTemplate'
+        cible:
+          type: object
+          required: [type, id, module, propertyIds]
+          properties:
+            type:
+              type: string
+              enum: [bail, mandat, propriete, proprietaire, locataire]
+            id:
+              type: integer
+            module:
+              type: string
+              enum: [LOCATAIRES, LOGEMENTS, PROPRIETAIRES]
+            propertyIds:
+              type: array
+              items:
+                type: integer
+        contenuHtml:
+          type: string
+        placeholders:
+          type: array
+          items:
+            type: string
+        impayes:
+          type: array
+          items:
+            type: object
+            required: [periode, dateLimite, montant, resteDu]
+            properties:
+              periode:
+                type: string
+                examples: ['1/2026']
+              dateLimite:
+                $ref: '#/components/schemas/Date'
+              montant:
+                $ref: '#/components/schemas/NonNegativeMoney'
+              resteDu:
+                $ref: '#/components/schemas/NonNegativeMoney'
+    DocumentContent:
+      type: object
+      required: [id, modeleId, contenuHtml, version, categorie]
+      properties:
+        id:
+          type: integer
+        modeleId:
+          type: integer
+        contenuHtml:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        categorie:
+          type: string
+    GeneratedDocumentInput:
+      type: object
+      description: |
+        Fournir un seul identifiant de cible et `contenuHtml` ou `contentHtml`.
+        Sans `modeleId`, le document est libre; `categorie` vaut `Courrier` par défaut.
+      properties:
+        bailId:
+          type: integer
+          minimum: 1
+        mandatId:
+          type: integer
+          minimum: 1
+        proprieteId:
+          type: integer
+          minimum: 1
+        proprietaireId:
+          type: integer
+          minimum: 1
+        locataireId:
+          type: integer
+          minimum: 1
+        modeleId:
+          type: integer
+          minimum: 1
+        templateId:
+          type: integer
+          minimum: 1
+        categorie:
+          type: string
+          minLength: 1
+          maxLength: 80
+        category:
+          type: string
+          minLength: 1
+          maxLength: 80
+        nomFichier:
+          type: string
+          maxLength: 150
+        fileName:
+          type: string
+          maxLength: 150
+        remplaceDocumentId:
+          type: integer
+          minimum: 1
+        replaceDocumentId:
+          type: integer
+          minimum: 1
+        contenuHtml:
+          type: string
+          minLength: 1
+          maxLength: 200000
+        contentHtml:
+          type: string
+          minLength: 1
+          maxLength: 200000
     Unit:
       type: object
       required: [id, code, proprieteId, designation, type, loyerMensuel, statut]

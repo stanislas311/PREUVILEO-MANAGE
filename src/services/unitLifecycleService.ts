@@ -414,7 +414,7 @@ export function libererLogementAtomic(
   if (!Number.isSafeInteger(loyerDemande) || loyerDemande < 0) {
     return {
       ok: false,
-      error: 'Le loyer demandǸ doit Ǧtre un entier positif ou nul en FCFA.',
+      error: 'Le loyer demandé doit être un entier positif ou nul en FCFA.',
     };
   }
 

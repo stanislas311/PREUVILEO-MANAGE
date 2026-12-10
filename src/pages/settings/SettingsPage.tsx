@@ -18,6 +18,7 @@ import {
   ChevronRight,
   Database,
   Download,
+  FileText,
   Hash,
   Lock,
   Monitor,
@@ -34,6 +35,7 @@ import { getSettingsSections, type SettingsSectionId } from './settingsSections'
 import { SettingsSectionList } from './SettingsSectionList';
 import { SettingsIdentityForm } from './forms/SettingsIdentityForm';
 import { SettingsRulesForm } from './forms/SettingsRulesForm';
+import { DocumentTemplatesPanel } from '@/components/documents/DocumentTemplatesPanel';
 
 const THEME_OPTIONS: { id: AppThemeMode; label: string; icon: React.ReactNode }[] = [
   { id: 'light', label: 'Clair', icon: <Sun size={14} /> },
@@ -1144,6 +1146,20 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialSection = nul
           seuilAccordTravaux={seuilAccordTravaux}
           setSeuilAccordTravaux={setSeuilAccordTravaux}
         />
+      )}
+
+      {activeSection === 'modeles' && (
+        <section className="rentila-card p-5 sm:p-6">
+          <div className="mb-4 flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0071D7]/10 text-[#0071D7] dark:bg-[#0071D7]/20 dark:text-[#7DC4FB]">
+              <FileText size={16} />
+            </span>
+            <h2 className="rentila-section-title">Modèles de documents</h2>
+          </div>
+          <DocumentTemplatesPanel
+            canModify={canModifySettings && Boolean(state.currentUser?.role.protege)}
+          />
+        </section>
       )}
 
       {activeSection === 'apparence' && (

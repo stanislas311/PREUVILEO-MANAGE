@@ -423,6 +423,6 @@ export async function convertirCandidatApi(
       }),
     },
   );
-  if (!result) throw new Error('Aucune rǸponse apr��s la transformation du candidat.');
+  if (!result) throw new Error('Aucune réponse après la transformation du candidat.');
   return result;
 }

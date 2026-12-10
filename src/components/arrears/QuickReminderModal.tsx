@@ -95,7 +95,7 @@ export const QuickReminderModal: React.FC<QuickReminderModalProps> = ({
         </div>
 
         <p className="text-[11px] text-slate-400 dark:text-slate-500">
-          💡 Aucun SMS ni message WhatsApp n&apos;est envoyé de manière autonome par l&apos;application. Copiez le texte ci-dessus et transmettez-le via votre canal de communication habituel.
+          Aucun SMS ni message WhatsApp n&apos;est envoyé de manière autonome par l&apos;application. Copiez le texte ci-dessus et transmettez-le via votre canal de communication habituel.
         </p>
       </div>
     </Modal>

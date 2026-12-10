@@ -4,11 +4,13 @@ import {
   ajouterDocumentApi,
   listerDocumentsApi,
   supprimerDocumentApi,
+  telechargerExportDocumentApi,
   telechargerFichierApi,
 } from '@/api/files';
 import { Button } from '@/components/ui/Button';
-import { Download, FileText, History, Trash2, Upload } from 'lucide-react';
+import { Download, FileDown, FileText, History, PenLine, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
+import { DocumentEditorModal } from './DocumentEditorModal';
 
 export interface DocumentCategorie {
   value: string;
@@ -50,6 +52,8 @@ export const DocumentPanel: React.FC<DocumentPanelProps> = ({
   const [chargement, setChargement] = useState(enabled);
   const [envoi, setEnvoi] = useState(false);
   const [historique, setHistorique] = useState(false);
+  const [editeurOuvert, setEditeurOuvert] = useState(false);
+  const [documentEdite, setDocumentEdite] = useState<DocumentRattache | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -114,6 +118,36 @@ export const DocumentPanel: React.FC<DocumentPanelProps> = ({
     }
   };
 
+  const telechargerPdf = async (document: DocumentRattache) => {
+    try {
+      await telechargerExportDocumentApi(
+        document.id,
+        'pdf',
+        document.nomFichier.replace(/\.docx$/i, '.pdf'),
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Impossible de télécharger le PDF.');
+    }
+  };
+
+  const ouvrirRedaction = () => {
+    setDocumentEdite(null);
+    setEditeurOuvert(true);
+  };
+
+  const ouvrirModification = (document: DocumentRattache) => {
+    if (!document.contenuDisponible) {
+      toast.error('Ce document ne contient pas de texte modifiable.');
+      return;
+    }
+    setDocumentEdite(document);
+    setEditeurOuvert(true);
+  };
+
+  const documentEnregistre = (document: DocumentRattache) => {
+    setDocuments((precedent) => [document, ...precedent]);
+  };
+
   return (
     <section className="rentila-card p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -165,6 +199,15 @@ export const DocumentPanel: React.FC<DocumentPanelProps> = ({
           >
             Ajouter un document
           </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            iconLeft={<PenLine size={14} />}
+            onClick={ouvrirRedaction}
+          >
+            Rédiger un document
+          </Button>
           <span className="w-full text-[11px] text-slate-400">
             PDF et Word .docx jusqu’à 10 Mo, images JPEG ou PNG jusqu’à 5 Mo. Les fichiers .doc et .docm sont refusés.
           </span>
@@ -204,6 +247,28 @@ export const DocumentPanel: React.FC<DocumentPanelProps> = ({
                 >
                   <Download size={15} />
                 </button>
+                {document.contenuDisponible && (
+                  <button
+                    type="button"
+                    onClick={() => void telechargerPdf(document)}
+                    className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-[#FC5A0F] dark:hover:bg-slate-800"
+                    title="Télécharger le PDF"
+                    aria-label={`Télécharger le PDF de ${document.nomFichier}`}
+                  >
+                    <FileDown size={15} />
+                  </button>
+                )}
+                {canModify && document.derniereVersion && document.contenuDisponible && (
+                  <button
+                    type="button"
+                    onClick={() => ouvrirModification(document)}
+                    className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-[#0071D7] dark:hover:bg-slate-800"
+                    title="Modifier le texte et enregistrer une nouvelle version"
+                    aria-label={`Modifier ${document.nomFichier}`}
+                  >
+                    <PenLine size={15} />
+                  </button>
+                )}
                 {canModify && document.derniereVersion && (
                   <label
                     className="cursor-pointer rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-[#0071D7] dark:hover:bg-slate-800"
@@ -236,6 +301,15 @@ export const DocumentPanel: React.FC<DocumentPanelProps> = ({
             </div>
           ))}
         </div>
+      )}
+      {enabled && (
+        <DocumentEditorModal
+          isOpen={editeurOuvert}
+          cible={cible}
+          existing={documentEdite}
+          onClose={() => setEditeurOuvert(false)}
+          onSaved={documentEnregistre}
+        />
       )}
     </section>
   );

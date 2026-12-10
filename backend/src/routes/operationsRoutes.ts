@@ -600,9 +600,9 @@ export function createOperationsRouter(pool: DatabasePool): Router {
       const unit = units[0];
       if (!unit) throw new ApiError(404, 'NOT_FOUND', 'Logement introuvable.');
       if (!withinPropertyScope(request.auth!, unit.property_id)) {
-        throw new ApiError(403, 'FORBIDDEN', 'Ce logement est hors du pǸrim��tre autorisǸ.');
+        throw new ApiError(403, 'FORBIDDEN', 'Ce logement est hors du périmètre autorisé.');
       }
-      if (unit.status !== 'VACANT') throw new ApiError(409, 'UNIT_NOT_VACANT', 'Le logement n�?Test pas vacant.');
+      if (unit.status !== 'VACANT') throw new ApiError(409, 'UNIT_NOT_VACANT', "Le logement n'est pas vacant.");
       const { rows } = await client.query(
         `INSERT INTO candidates
          (name, first_name, phone, target_unit_id, visit_date, visit_time, contact_channel,
@@ -641,10 +641,10 @@ export function createOperationsRouter(pool: DatabasePool): Router {
       const candidate = rows[0];
       if (!candidate) throw new ApiError(404, 'NOT_FOUND', 'Candidat introuvable.');
       if (!withinPropertyScope(request.auth!, Number(candidate.property_id))) {
-        throw new ApiError(403, 'FORBIDDEN', 'Ce candidat est hors du pǸrim��tre autorisǸ.');
+        throw new ApiError(403, 'FORBIDDEN', 'Ce candidat est hors du périmètre autorisé.');
       }
       if (candidate.converted === true) {
-        throw new ApiError(409, 'CANDIDATE_CONVERTED', 'Un candidat transformǸ ne peut plus Ǧtre modifiǸ.');
+        throw new ApiError(409, 'CANDIDATE_CONVERTED', 'Un candidat transformé ne peut plus être modifié.');
       }
       const before = {
         statutVisite: candidate.visit_status,
@@ -699,17 +699,17 @@ export function createOperationsRouter(pool: DatabasePool): Router {
       const candidate = rows[0];
       if (!candidate) throw new ApiError(404, 'NOT_FOUND', 'Candidat introuvable.');
       if (!withinPropertyScope(request.auth!, Number(candidate.property_id))) {
-        throw new ApiError(403, 'FORBIDDEN', 'Ce candidat est hors du pǸrim��tre autorisǸ.');
+        throw new ApiError(403, 'FORBIDDEN', 'Ce candidat est hors du périmètre autorisé.');
       }
       if (candidate.visit_status !== 'ACCEPTEE') {
-        throw new ApiError(422, 'CANDIDATE_NOT_ACCEPTED', 'Le candidat doit avoir acceptǸ la visite.');
+        throw new ApiError(422, 'CANDIDATE_NOT_ACCEPTED', 'Le candidat doit avoir accepté la visite.');
       }
       if (candidate.converted === true) {
-        throw new ApiError(409, 'CANDIDATE_CONVERTED', 'Un candidat transformǸ ne peut plus Ǧtre encaissǸ.');
+        throw new ApiError(409, 'CANDIDATE_CONVERTED', 'Un candidat transformé ne peut plus être encaissé.');
       }
       const existing = await client.query('SELECT 1 FROM visit_payments WHERE candidate_id = $1', [candidateId]);
       if (existing.rowCount) {
-        throw new ApiError(409, 'VISIT_FEE_ALREADY_PAID', 'Les frais de visite ont dǸj�� ǸtǸ encaissǸs.');
+        throw new ApiError(409, 'VISIT_FEE_ALREADY_PAID', 'Les frais de visite ont déjà été encaissés.');
       }
       const { rows: paymentRows } = await client.query<Row>(
         `INSERT INTO visit_payments (candidate_id, amount, paid_on, mode, created_by)
@@ -746,7 +746,7 @@ export function createOperationsRouter(pool: DatabasePool): Router {
       const candidate = rows[0];
       if (!candidate) throw new ApiError(404, 'NOT_FOUND', 'Candidat introuvable.');
       if (!withinPropertyScope(request.auth!, Number(candidate.property_id))) {
-        throw new ApiError(403, 'FORBIDDEN', 'Ce candidat est hors du pǸrim��tre autorisǸ.');
+        throw new ApiError(403, 'FORBIDDEN', 'Ce candidat est hors du périmètre autorisé.');
       }
       return assignUnit(client, request.auth!, Number(candidate.target_unit_id), {
         ...input,

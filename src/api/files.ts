@@ -1,11 +1,16 @@
 import type {
   CibleDocument,
+  DocumentContent,
   DocumentRattache,
+  DocumentTemplate,
+  DocumentTemplateTarget,
+  DocumentTemplateVersion,
   DocumentTravaux,
   EtatDesLieuxApi,
   FichierInspection,
   PhotoProprieteApi,
   PieceIdentiteDocument,
+  PreparedDocument,
 } from '@/types';
 import { apiDownload, apiRequest } from './client';
 
@@ -138,9 +143,85 @@ function decodeDocument(row: Record<string, unknown>): DocumentRattache {
     version: integer(row.version, 'version'),
     versionPrecedenteId: optionalInteger(row.versionPrecedenteId),
     derniereVersion: row.derniereVersion !== false,
+    modeleId: optionalInteger(row.modeleId),
+    contenuDisponible: row.contenuDisponible === true,
     ajouteParId: integer(row.ajouteParId, 'auteur'),
     dateAjout: text(row.dateAjout, 'date ajout'),
     url: text(row.url, 'adresse document'),
+  };
+}
+
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+function decodeTemplate(row: Record<string, unknown>): DocumentTemplate {
+  const target = String(row.cible);
+  if (!['BAIL', 'MANDAT', 'DOCUMENT'].includes(target)) {
+    throw new Error('Cible de modèle invalide.');
+  }
+  return {
+    id: integer(row.id, 'id modèle'),
+    code: text(row.code, 'code modèle'),
+    nom: text(row.nom, 'nom modèle'),
+    description: text(row.description, 'description modèle'),
+    cible: target as DocumentTemplateTarget,
+    categorie: text(row.categorie, 'catégorie modèle'),
+    contenuHtml: text(row.contenuHtml, 'contenu modèle'),
+    version: integer(row.version, 'version modèle'),
+    ordre: integer(row.ordre, 'ordre modèle'),
+    placeholders: stringArray(row.placeholders),
+    modifieParId: optionalInteger(row.modifieParId),
+    dateCreation: text(row.dateCreation, 'date création modèle'),
+    dateModification: text(row.dateModification, 'date modification modèle'),
+  };
+}
+
+function decodePrepared(payload: unknown): PreparedDocument {
+  const data = one(payload, 'préparation document');
+  if (!isRecord(data.modele) || !isRecord(data.cible)) {
+    throw new Error('Réponse de préparation invalide.');
+  }
+  const type = String(data.cible.type);
+  const module = String(data.cible.module);
+  if (!['bail', 'mandat', 'propriete', 'proprietaire', 'locataire'].includes(type)
+    || !['LOCATAIRES', 'LOGEMENTS', 'PROPRIETAIRES'].includes(module)) {
+    throw new Error('Cible de document invalide.');
+  }
+  const impayes = Array.isArray(data.impayes)
+    ? data.impayes.map((item) => {
+      if (!isRecord(item)) throw new Error('Ligne d’impayé invalide.');
+      return {
+        periode: text(item.periode, 'période'),
+        dateLimite: text(item.dateLimite, 'date limite'),
+        montant: Number(item.montant),
+        resteDu: Number(item.resteDu),
+      };
+    })
+    : [];
+  return {
+    modele: decodeTemplate(data.modele),
+    cible: {
+      type: type as PreparedDocument['cible']['type'],
+      id: integer(data.cible.id, 'id cible'),
+      module: module as PreparedDocument['cible']['module'],
+      propertyIds: Array.isArray(data.cible.propertyIds)
+        ? data.cible.propertyIds.map((value) => integer(value, 'propriété'))
+        : [],
+    },
+    contenuHtml: text(data.contenuHtml, 'contenu document'),
+    placeholders: stringArray(data.placeholders),
+    impayes,
+  };
+}
+
+function decodeVersion(row: Record<string, unknown>): DocumentTemplateVersion {
+  return {
+    id: integer(row.id, 'id version'),
+    modeleId: integer(row.modeleId, 'id modèle'),
+    version: integer(row.version, 'version'),
+    creeParId: optionalInteger(row.creeParId),
+    dateCreation: text(row.dateCreation, 'date version'),
   };
 }
 
@@ -319,4 +400,111 @@ export async function ajouterDocumentApi(
 
 export async function supprimerDocumentApi(documentId: number): Promise<void> {
   await apiRequest(`/documents/${documentId}`, () => undefined, { method: 'DELETE' });
+}
+
+export async function listerModelesDocumentsApi(
+  cible?: DocumentTemplateTarget,
+): Promise<DocumentTemplate[]> {
+  const query = cible ? `?cible=${encodeURIComponent(cible)}` : '';
+  const data = await apiRequest(`/document-templates${query}`, (payload) => rows(payload, 'modèles'));
+  return (data ?? []).map(decodeTemplate);
+}
+
+export async function preparerModeleDocumentApi(
+  modeleId: number,
+  cible: CibleDocument,
+): Promise<PreparedDocument> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(cibleEntries(cible))) params.set(key, String(value));
+  const data = await apiRequest(
+    `/document-templates/${modeleId}/prepare?${params.toString()}`,
+    decodePrepared,
+  );
+  if (!data) throw new Error('Aucun document préparé.');
+  return data;
+}
+
+export async function mettreAJourModeleDocumentApi(
+  modeleId: number,
+  contenuHtml: string,
+): Promise<DocumentTemplate> {
+  const data = await apiRequest(
+    `/document-templates/${modeleId}`,
+    (payload) => decodeTemplate(one(payload, 'modification modèle')),
+    { method: 'PUT', body: JSON.stringify({ contenuHtml }) },
+  );
+  if (!data) throw new Error('Aucun modèle enregistré.');
+  return data;
+}
+
+export async function restaurerModeleDocumentApi(modeleId: number): Promise<DocumentTemplate> {
+  const data = await apiRequest(
+    `/document-templates/${modeleId}/restore`,
+    (payload) => decodeTemplate(one(payload, 'restauration modèle')),
+    { method: 'POST' },
+  );
+  if (!data) throw new Error('Aucun modèle restauré.');
+  return data;
+}
+
+export async function listerVersionsModeleDocumentApi(
+  modeleId: number,
+): Promise<DocumentTemplateVersion[]> {
+  const data = await apiRequest(
+    `/document-templates/${modeleId}/versions`,
+    (payload) => rows(payload, 'versions modèle'),
+  );
+  return (data ?? []).map(decodeVersion);
+}
+
+export async function genererDocumentDepuisModeleApi(
+  cible: CibleDocument,
+  input: {
+    modeleId?: number;
+    categorie?: string;
+    contenuHtml: string;
+    nomFichier?: string;
+    remplaceDocumentId?: number;
+  },
+): Promise<DocumentRattache> {
+  const data = await apiRequest(
+    '/documents/generated',
+    (payload) => decodeDocument(one(payload, 'création document')),
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        ...cibleEntries(cible),
+        modeleId: input.modeleId,
+        categorie: input.categorie,
+        contenuHtml: input.contenuHtml,
+        nomFichier: input.nomFichier,
+        remplaceDocumentId: input.remplaceDocumentId,
+      }),
+    },
+  );
+  if (!data) throw new Error('Aucun document créé.');
+  return data;
+}
+
+export async function chargerContenuDocumentApi(documentId: number): Promise<DocumentContent> {
+  const data = await apiRequest(`/documents/${documentId}/content`, (payload) => {
+    const row = one(payload, 'contenu document');
+    return {
+      id: integer(row.id, 'id document'),
+      modeleId: optionalInteger(row.modeleId),
+      contenuHtml: text(row.contenuHtml, 'contenu document'),
+      version: integer(row.version, 'version document'),
+      categorie: text(row.categorie, 'catégorie document'),
+    };
+  });
+  if (!data) throw new Error('Aucun contenu de document.');
+  return data;
+}
+
+export async function telechargerExportDocumentApi(
+  documentId: number,
+  format: 'pdf' | 'docx',
+  fileName: string,
+): Promise<void> {
+  await telechargerFichierApi(`/documents/${documentId}/export/${format}`, fileName);
 }

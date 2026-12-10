@@ -113,6 +113,17 @@ Captures : [Impayés](./captures/impayes@1x.png) · [Import Excel](./captures/im
 - `scripts/recette-playwright.mjs` : 11 parcours automatisés réussis, avec capture à la réussite et arrêt à la première erreur. Le scénario de restauration compare l’état complet hors journal d’audit et vérifie l’absence de navigation.
 - PDF A4 produit par Playwright : [fiche de caisse du 28/10/2026](./captures/fiche-caisse-2026-10-28.pdf). Les exports PDF des listes restent imprimés par le navigateur.
 
+### Bloc 6 — rédaction de documents (hors périmètre initial)
+
+Le cahier des charges initial (§3.2) prévoyait la rédaction des baux et mandats hors de l’application. Le Bloc 6 étend explicitement ce périmètre :
+
+- Modèles intégrés et modifiables par la directrice uniquement : bail d’habitation, avenant au bail, contrat de mandat de gestion, courrier de relance, attestations de loyer et de caution. Chaque modification ou rétablissement crée une version et un événement d’audit.
+- Édition dans l’application avec un éditeur de texte (titres, gras, italique, listes, tableaux, saut de page), génération de documents libres sans modèle, export Word et PDF entièrement hors ligne, puis versionnement et rattachement au bail, au mandat, à la propriété, au propriétaire ou au locataire.
+- Le courrier d’impayé existant est rebranché sur ce mécanisme : le texte affiché peut être ouvert dans l’éditeur puis enregistré dans les documents du bail.
+- Les trois modèles de bail, d’avenant et de mandat conservent la mention « Modèle à faire valider par la directrice avant usage ». Aucune signature électronique n’est produite ; les documents restent des travaux à relire et à valider avant signature.
+- Un gestionnaire peut rédiger un document depuis un modèle s’il possède le droit du module concerné, mais ne peut ni modifier ni rétablir les modèles : ces deux actions restent réservées à la directrice (rôle protégé).
+- La génération PDF utilise la police Source Sans 3 embarquée (licence OFL) dans `backend/assets/fonts/` ; aucune ressource réseau n’est requise.
+
 ### Inventaire des tests exécutés
 
 Validation finale : **47 tests réussis, 0 échec, 11 fichiers** (`npm test`); le build TypeScript/Vite réussit également (`npm run build`).

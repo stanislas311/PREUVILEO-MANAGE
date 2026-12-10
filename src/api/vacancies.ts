@@ -67,7 +67,7 @@ function decodeCandidate(value: unknown): Candidat {
     statutVisite: value.visit_status as Candidat['statutVisite'],
     transformeEnLocataire: value.converted === true,
     locataireId: value.tenant_id == null ? undefined : integer(value.tenant_id, 'id locataire'),
-    enregistreParId: integer(value.created_by, 'crǸǸ par'),
+    enregistreParId: integer(value.created_by, 'créé par'),
     dateEnregistrement: typeof value.created_at === 'string' ? value.created_at : '',
     encaissementVisiteId: value.encaissementVisiteId == null
       ? undefined
@@ -81,7 +81,7 @@ function decodeVisitPayment(value: unknown): EncaissementVisite {
     || typeof value.dateEncaissement !== 'string'
     || (value.mode !== 'ESPECES' && value.mode !== 'MOBILE_MONEY')
   ) {
-    throw new Error('DonnǸes de frais de visite API invalides.');
+    throw new Error('Données de frais de visite API invalides.');
   }
   return {
     id: integer(value.id, 'id encaissement'),
@@ -145,12 +145,12 @@ export async function chargerCandidatsApi(
     `/candidates?${params.toString()}`,
     (payload) => {
       if (!isRecord(payload) || !Array.isArray(payload.data)) {
-        throw new Error('RǸponse de liste des candidats API invalide.');
+        throw new Error('Réponse de liste des candidats API invalide.');
       }
       return payload.data.map(decodeCandidate);
     },
   );
-  if (!candidats) throw new Error('Aucune liste de candidats re��ue.');
+  if (!candidats) throw new Error('Aucune liste de candidats reçue.');
   return candidats;
 }
 
@@ -167,13 +167,13 @@ export async function modifierCandidatApi(
     `/candidates/${candidatId}`,
     (payload) => {
       if (!isRecord(payload) || !('data' in payload)) {
-        throw new Error('RǸponse de modification du candidat API invalide.');
+        throw new Error('Réponse de modification du candidat API invalide.');
       }
       return decodeCandidate(payload.data);
     },
     { method: 'PATCH', body: JSON.stringify(modifications) },
   );
-  if (!candidat) throw new Error('Aucun candidat re��u apr��s modification.');
+  if (!candidat) throw new Error('Aucun candidat reçu après modification.');
   return candidat;
 }
 
@@ -185,12 +185,12 @@ export async function encaisserFraisVisiteApi(
     `/candidates/${candidatId}/frais-visite`,
     (payload) => {
       if (!isRecord(payload) || !('data' in payload)) {
-        throw new Error('RǸponse d�?Tencaissement de visite API invalide.');
+        throw new Error("Réponse d'encaissement de visite API invalide.");
       }
       return decodeVisitPayment(payload.data);
     },
     { method: 'POST', body: JSON.stringify(paiement) },
   );
-  if (!encaissement) throw new Error('Aucun encaissement re��u apr��s enregistrement.');
+  if (!encaissement) throw new Error('Aucun encaissement reçu après enregistrement.');
   return encaissement;
 }

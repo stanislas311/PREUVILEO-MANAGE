@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import type { Locataire, Logement, Proprietaire, Bail, Echeance } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { formatFCFA } from '@/utils/currency';
@@ -6,8 +6,10 @@ import { formatDateFR } from '@/utils/dateUtils';
 import { numberToFrenchWords } from '@/utils/numberToWords';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { Printer, X, FileText, AlertCircle } from 'lucide-react';
+import { Printer, X, FileText, AlertCircle, PenLine } from 'lucide-react';
+import { toast } from 'sonner';
 import { Modal } from '@/components/ui/Modal';
+import { DocumentEditorModal } from '@/components/documents/DocumentEditorModal';
 import ramiaLogo from '@/assets/logo/ramia-logo.png';
 
 export type TypeCourrier = 'SOMMATION' | 'MISE_EN_DEMEURE';
@@ -40,6 +42,16 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
   const { state } = useAppStore();
   const agence = state.config;
   const handlePrint = () => window.print();
+  const printRef = useRef<HTMLDivElement>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorHtml, setEditorHtml] = useState('');
+
+  const handleEdit = () => {
+    const node = printRef.current;
+    if (!node) return;
+    setEditorHtml(node.innerHTML);
+    setEditorOpen(true);
+  };
 
   const titreDocument =
     type === 'SOMMATION'
@@ -49,6 +61,7 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
   const refCourrier = `${type === 'SOMMATION' ? 'SOM' : 'MED'}-${dateReference.substring(0, 4)}-${String(locataire.id).padStart(4, '0')}`;
 
   return (
+    <>
     <Modal
       isOpen
       onClose={onClose}
@@ -76,6 +89,14 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
             <Button
               variant="outline"
               size="sm"
+              iconLeft={<PenLine size={14} />}
+              onClick={handleEdit}
+            >
+              Modifier et enregistrer
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               iconLeft={<Printer size={14} />}
               onClick={handlePrint}
             >
@@ -93,6 +114,14 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
             Fermer
           </Button>
           <Button
+            variant="outline"
+            size="sm"
+            iconLeft={<PenLine size={15} />}
+            onClick={handleEdit}
+          >
+            Modifier et enregistrer
+          </Button>
+          <Button
             variant="primary"
             size="sm"
             iconLeft={<Printer size={15} />}
@@ -105,6 +134,7 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
     >
       <div className="flex justify-center">
           <div
+            ref={printRef}
             id="courrier-print"
             data-print-root
             className="print-sheet relative w-full max-w-[210mm] min-h-[297mm] bg-white p-8 sm:p-10 md:p-12 shadow-md border border-slate-200/80 rounded-sm text-slate-900 flex flex-col justify-between dark:bg-slate-900 dark:text-slate-100 dark:border-slate-800"
@@ -284,5 +314,18 @@ export const LegalLetterPreview: React.FC<LegalLetterPreviewProps> = ({
           </div>
       </div>
     </Modal>
+    <DocumentEditorModal
+      isOpen={editorOpen}
+      cible={{ bailId: bail.id }}
+      initialHtml={editorHtml}
+      initialTitle={titreDocument}
+      defaultCategorie="Courrier"
+      onClose={() => setEditorOpen(false)}
+      onSaved={() => {
+        toast.success('Courrier enregistré dans les documents du bail.');
+        setEditorOpen(false);
+      }}
+    />
+    </>
   );
 };

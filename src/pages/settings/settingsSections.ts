@@ -2,6 +2,7 @@ export type SettingsSectionId =
   | 'identite'
   | 'numerotation'
   | 'regles'
+  | 'modeles'
   | 'apparence'
   | 'securite'
   | 'sauvegarde';
@@ -31,6 +32,12 @@ export function getSettingsSections(): SettingsSectionDefinition[] {
       title: 'Règles de gestion locative',
       description:
         'Taux de commission, date limite de paiement, tolérance d’impayé, pénalités et seuil travaux.',
+    },
+    {
+      id: 'modeles',
+      title: 'Modèles de documents',
+      description:
+        'Baux, mandats, attestations et courriers. Seule la directrice peut modifier les modèles.',
     },
     {
       id: 'apparence',
